@@ -298,6 +298,8 @@
   .kv dd { margin: 2px 0 0; }
   .more-list { display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
   .more-list .btn { padding: 12px 14px; }
+  #syncBtn.spin svg { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 
   @media (max-width: 640px) {
     .cal { gap: 3px; }
@@ -344,6 +346,7 @@
     <div class="top-row">
       <span class="brand"><span class="logo" id="logo"></span><span>Planner</span></span>
       <div class="search-box" id="searchBox"><input id="search" class="search" type="search" placeholder="Search everything…  ( / )" aria-label="Search"></div>
+ <button id="syncBtn" class="icon-btn" aria-label="Sync with Google" hidden></button>
       <button id="quickAddBtn" class="icon-btn primary" title="Quick add (n)" aria-label="Quick add"></button>
       <button id="themeBtn" class="icon-btn" title="Light / dark mode" aria-label="Theme"></button>
     </div>
@@ -479,6 +482,7 @@ function normalizeTask(raw) {
   t.attachments = Array.isArray(t.attachments) ? t.attachments : [];
   t.focusDate = keyOrNull(t.focusDate); t.links = cleanLinks(t.links);
   t.meetingId = str(t.meetingId) || null;
+  t.googleId = str(t.googleId) || null; t.googleListId = str(t.googleListId) || null; t.googleSyncedAt = isoOrNull(t.googleSyncedAt);
   return t;
 }
 function normalizeRoutine(raw) {
@@ -526,6 +530,8 @@ function normalizeEvent(raw) {
   e.repeat = oneOf(e.repeat, EVENT_REPEATS, 'none');
   e.repeatUntil = e.repeat === 'none' ? null : keyOrNull(e.repeatUntil);
   e.links = cleanLinks(e.links);
+  e.source = e.source === 'google' ? 'google' : 'planner';
+  e.googleId = str(e.googleId) || null; e.googleSyncedAt = isoOrNull(e.googleSyncedAt);
   return e;
 }
 const NORMALIZERS = {
@@ -577,6 +583,7 @@ function loadState() {
 function saveState() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
   catch (e) { console.error(e); toast('Could not save. Browser storage may be full.'); }
+  if (typeof scheduleGoogleSync === 'function') scheduleGoogleSync();
 }
 function upsertItem(collection, item) {
   const n = NORMALIZERS[collection]({ ...item, updatedAt: nowIso() });
@@ -667,6 +674,7 @@ const ICONS = {
   star: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   pin: 'M12 17v5M9 3h6l-1 7 4 3v2H6v-2l4-3z',
+  sync: 'M21 12a9 9 0 0 1-15.5 6.3L3 16M3 12a9 9 0 0 1 15.5-6.3L21 8M21 3v5h-5M3 21v-5h5',
 };
 function icon(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -911,7 +919,7 @@ document.getElementById('themeBtn').addEventListener('click', () => {
 const TABS = [
   ['today', 'Today', 'Today'], ['inbox', 'Inbox', 'Inbox'], ['personal', 'Personal', 'Personal'], ['work', 'Work', 'Work'],
   ['calendar', 'Calendar', 'Calendar'], ['routines', 'Routines', 'Routines'], ['notes', 'Notes', 'Notes'],
-  ['problems', 'Problems', 'Problems'], ['progress', 'Progress', 'Progress'], ['bin', 'Recycle bin', 'Bin'], ['backup', 'Backup', 'Backup'],
+  ['problems', 'Problems', 'Problems'], ['progress', 'Progress', 'Progress'], ['bin', 'Recycle bin', 'Bin'], ['backup', 'Backup & sync', 'Backup'],
 ];
 const MOBILE_TABS = ['today', 'inbox', 'personal', 'work', 'calendar']; // the rest go under "More" on phones
 function goTab(id) { clearSearch(); ui.tab = id; saveUi(); closeDialog(); render(); window.scrollTo(0, 0); }
@@ -1970,7 +1978,8 @@ function renderBackup() {
   const file = el('input', { type: 'file', accept: '.json,application/json' });
   const paste = el('textarea', { placeholder: 'Or paste backup JSON here' });
   return [
-    el('h2', { style: 'margin-bottom:12px' }, 'Backup'),
+    el('h2', { style: 'margin-bottom:12px' }, 'Backup and sync'),
+    googleCard(),
     el('div', { class: 'card' },
       el('h3', {}, 'Save a backup'),
       el('p', { class: 'muted small', style: 'margin-top:0' },
@@ -1993,6 +2002,322 @@ function renderBackup() {
           importBackup(text, mode.value);
         } }, 'Import'))),
   ];
+}
+
+/* ---------- Google Calendar and Google Tasks sync ----------
+   Runs fully in the browser with Google Identity Services (no server, no secret).
+   The OAuth client ID is not a secret. The access token lives in memory only.
+   Tasks: Inbox <-> your default Google Tasks list, Personal and Work <-> lists the planner creates.
+   Google Tasks has one level of subtasks, so deeper branches are flattened under their main task there.
+   Calendar: planner events <-> your primary Google Calendar. Google events in a window around today are imported. */
+const GOOGLE_CLIENT_ID = ''; // optional: paste your OAuth client ID here so every device has it
+const GOOGLE_KEY = 'planner.google.v1';
+const GOOGLE_SCOPES = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/tasks';
+const G_LIST_TITLES = { personal: 'Personal (Planner)', work: 'Work (Planner)' };
+function loadGoogle() {
+  const d = { clientId: '', connected: false, calendar: true, tasks: true, lists: {}, lastSyncAt: null, lastError: null };
+  try { return { ...d, ...(JSON.parse(localStorage.getItem(GOOGLE_KEY)) || {}) }; } catch { return d; }
+}
+let gs = loadGoogle();
+const saveGoogle = () => { try { localStorage.setItem(GOOGLE_KEY, JSON.stringify(gs)); } catch {} };
+const googleClientId = () => (gs.clientId || GOOGLE_CLIENT_ID).trim();
+let gToken = null, gTokenExp = 0, gSyncing = false, gAutoTimer = null;
+const hasToken = () => gToken && Date.now() < gTokenExp - 60000;
+const tms = v => (v ? Date.parse(v) || 0 : 0);
+const localChanged = x => tms(x.updatedAt) > tms(x.googleSyncedAt);
+
+function loadGis() {
+  return new Promise((ok, fail) => {
+    if (window.google && google.accounts && google.accounts.oauth2) return ok();
+    let s = document.getElementById('gis');
+    if (!s) { s = document.createElement('script'); s.id = 'gis'; s.src = 'https://accounts.google.com/gsi/client'; s.async = true; document.head.append(s); }
+    s.addEventListener('load', () => ok());
+    s.addEventListener('error', () => fail(new Error('Could not load Google sign-in. Check your connection.')));
+  });
+}
+async function getGoogleToken(interactive) {
+  if (hasToken()) return gToken;
+  if (!interactive) return null;
+  if (!googleClientId()) throw new Error('Add your Google OAuth client ID first.');
+  await loadGis();
+  return new Promise((ok, fail) => {
+    const client = google.accounts.oauth2.initTokenClient({
+      client_id: googleClientId(), scope: GOOGLE_SCOPES,
+      callback: r => {
+        if (r.error) return fail(new Error(r.error_description || r.error));
+        if (!google.accounts.oauth2.hasGrantedAllScopes(r, ...GOOGLE_SCOPES.split(' '))) return fail(new Error('Please allow both Calendar and Tasks access.'));
+        gToken = r.access_token; gTokenExp = Date.now() + (Number(r.expires_in) || 3600) * 1000; ok(gToken);
+      },
+      error_callback: e => fail(new Error(e && e.type === 'popup_closed' ? 'Sign-in window was closed.' : 'Google sign-in failed or the popup was blocked.')),
+    });
+    client.requestAccessToken({ prompt: gs.connected ? '' : 'consent' });
+  });
+}
+async function gfetch(method, url, body) {
+  const res = await fetch(url, { method, headers: { Authorization: `Bearer ${gToken}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined });
+  if (res.status === 401) { gToken = null; throw new Error('Google sign-in expired. Press Sync again.'); }
+  if (method === 'DELETE' && (res.status === 404 || res.status === 410)) return null;
+  if (!res.ok) { let m = ''; try { m = (await res.json()).error.message; } catch {} throw new Error(`Google said ${res.status}${m ? ': ' + m : ''}`); }
+  return res.status === 204 ? null : res.json().catch(() => null);
+}
+async function gfetchAll(url, key = 'items') {
+  const out = []; let page = '';
+  for (let i = 0; i < 50; i++) {
+    const r = await gfetch('GET', url + (page ? `&pageToken=${encodeURIComponent(page)}` : ''));
+    out.push(...((r && r[key]) || []));
+    if (!r || !r.nextPageToken) break;
+    page = r.nextPageToken;
+  }
+  return out;
+}
+// Write a synced copy without bumping updatedAt (so it does not look like a local edit).
+function putSynced(collection, item) { state[collection][item.id] = NORMALIZERS[collection](item); }
+
+/* Tasks */
+const TASKS_API = 'https://tasks.googleapis.com/tasks/v1';
+async function ensureTaskLists() {
+  const lists = await gfetchAll(`${TASKS_API}/users/@me/lists?maxResults=100`);
+  const def = await gfetch('GET', `${TASKS_API}/users/@me/lists/@default`);
+  const out = { inbox: def.id };
+  for (const [sec, title] of Object.entries(G_LIST_TITLES)) {
+    let l = lists.find(x => x.id === gs.lists[sec]) || lists.find(x => x.title === title);
+    if (!l) l = await gfetch('POST', `${TASKS_API}/users/@me/lists`, { title });
+    out[sec] = l.id;
+  }
+  gs.lists = out; saveGoogle();
+  return out;
+}
+const rootOf = t => ancestorsOf(t)[0] || null;
+function taskBody(t) {
+  const notes = [t.notes, t.links.join('\n')].filter(Boolean).join('\n\n').slice(0, 8000);
+  return { title: (t.title || 'Untitled').slice(0, 1000), notes, status: t.status === 'done' ? 'completed' : 'needsAction',
+    due: t.dueDate ? `${t.dueDate}T00:00:00.000Z` : null };
+}
+async function syncTasks(stats) {
+  const lists = await ensureTaskLists();
+  const listSec = Object.fromEntries(Object.entries(lists).map(([s, id]) => [id, s]));
+  const remote = new Map();
+  for (const [sec, id] of Object.entries(lists)) {
+    for (const r of await gfetchAll(`${TASKS_API}/lists/${encodeURIComponent(id)}/tasks?maxResults=100&showCompleted=true&showHidden=true&showDeleted=true`))
+      remote.set(r.id, { ...r, _list: id, _sec: sec });
+  }
+  const byGid = new Map(allTasks().filter(t => t.googleId).map(t => [t.googleId, t]));
+  const created = [];
+  // 1. Pull changes made in Google Tasks.
+  for (const r of remote.values()) {
+    const local = byGid.get(r.id);
+    if (r.deleted) {
+      if (local && !local.deletedAt && !localChanged(local)) { putSynced('tasksById', { ...local, deletedAt: nowIso(), googleId: null, googleSyncedAt: null }); stats.pulled++; }
+      continue;
+    }
+    if (!local) {
+      if (r.status === 'completed') continue; // don't flood the planner with old finished Google tasks
+      const t = newTask({ title: r.title || 'Untitled', notes: r.notes || '', section: r._sec, dueDate: r.due ? r.due.slice(0, 10) : null,
+        googleId: r.id, googleListId: r._list, googleSyncedAt: r.updated, sortOrder: nextSortOrder(null, r._sec) });
+      t.updatedAt = r.updated; putSynced('tasksById', t); created.push([t.id, r.parent]); stats.pulled++;
+      continue;
+    }
+    if (tms(r.updated) > tms(local.googleSyncedAt) && !(localChanged(local) && tms(local.updatedAt) > tms(r.updated))) {
+      const done = r.status === 'completed';
+      const status = done ? 'done' : (local.status === 'done' ? 'todo' : local.status);
+      const linkText = local.links.join('\n');
+      let notes = r.notes || '';
+      if (linkText && notes.endsWith(linkText)) notes = notes.slice(0, -linkText.length).trimEnd();
+      putSynced('tasksById', { ...local, title: r.title || local.title, notes, status, dueDate: r.due ? r.due.slice(0, 10) : null,
+        completedAt: done ? (local.completedAt || r.completed || nowIso()) : null, updatedAt: r.updated, googleSyncedAt: r.updated });
+      stats.pulled++;
+    }
+  }
+  for (const [id, parentGid] of created) {
+    const p = parentGid && byGid.get(parentGid);
+    if (p && p.section === getTask(id).section) putSynced('tasksById', { ...getTask(id), parentId: p.id });
+  }
+  // Tasks removed from Google entirely.
+  for (const t of allTasks()) {
+    if (t.googleId && listSec[t.googleListId] && !remote.has(t.googleId) && !t.deletedAt) {
+      if (!localChanged(t)) { putSynced('tasksById', { ...t, deletedAt: nowIso(), googleId: null, googleSyncedAt: null }); stats.pulled++; }
+      else putSynced('tasksById', { ...t, googleId: null, googleSyncedAt: null });
+    }
+  }
+  saveState();
+  // 2. Push local changes, parents first.
+  const ordered = allTasks().sort((a, b) => ancestorsOf(a).length - ancestorsOf(b).length);
+  for (const t0 of ordered) {
+    const t = getTask(t0.id);
+    if (!t) continue;
+    const hidden = t.deletedAt || !isVisible(t);
+    if (hidden) {
+      if (t.googleId) { await gfetch('DELETE', `${TASKS_API}/lists/${encodeURIComponent(t.googleListId)}/tasks/${encodeURIComponent(t.googleId)}`); putSynced('tasksById', { ...t, googleId: null, googleListId: null, googleSyncedAt: null }); stats.pushed++; }
+      continue;
+    }
+    const list = lists[t.section], root = rootOf(t);
+    const parentGid = root && root.googleId && root.googleListId === list ? root.googleId : null;
+    if (t.googleId && t.googleListId !== list) {
+      await gfetch('DELETE', `${TASKS_API}/lists/${encodeURIComponent(t.googleListId)}/tasks/${encodeURIComponent(t.googleId)}`);
+      t.googleId = null;
+    }
+    if (!t.googleId) {
+      const r = await gfetch('POST', `${TASKS_API}/lists/${encodeURIComponent(list)}/tasks${parentGid ? `?parent=${encodeURIComponent(parentGid)}` : ''}`, taskBody(t));
+      putSynced('tasksById', { ...t, googleId: r.id, googleListId: list, googleSyncedAt: new Date(Math.max(tms(t.updatedAt), tms(r.updated))).toISOString() });
+      stats.pushed++;
+    } else if (localChanged(t)) {
+      const r = await gfetch('PATCH', `${TASKS_API}/lists/${encodeURIComponent(list)}/tasks/${encodeURIComponent(t.googleId)}`, taskBody(t));
+      const rem = remote.get(t.googleId);
+      if (rem && (rem.parent || null) !== parentGid) await gfetch('POST', `${TASKS_API}/lists/${encodeURIComponent(list)}/tasks/${encodeURIComponent(t.googleId)}/move${parentGid ? `?parent=${encodeURIComponent(parentGid)}` : ''}`);
+      putSynced('tasksById', { ...t, googleSyncedAt: new Date(Math.max(tms(t.updatedAt), tms(r.updated))).toISOString() });
+      stats.pushed++;
+    }
+  }
+  saveState();
+}
+
+/* Calendar */
+const CAL_API = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+const userTz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+const hhmm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const plusMin = (t, n) => { const m = Math.min(toMin(t) + n, 23 * 60 + 59); return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; };
+function rrule(e) {
+  if (e.repeat === 'none') return undefined;
+  const freq = { daily: 'FREQ=DAILY', weekdays: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', weekly: 'FREQ=WEEKLY', monthly: 'FREQ=MONTHLY' }[e.repeat];
+  const until = e.repeatUntil ? `;UNTIL=${e.repeatUntil.replace(/-/g, '')}${e.startTime ? 'T235959Z' : ''}` : '';
+  return [`RRULE:${freq}${until}`];
+}
+function eventBody(e) {
+  const body = { summary: e.title || 'Untitled', location: e.location,
+    description: [e.notes, e.links.join('\n')].filter(Boolean).join('\n\n'),
+    extendedProperties: { private: { plannerKind: e.kind, plannerSection: e.section } } };
+  const ownTimes = e.source !== 'google' || e.repeat === 'none';
+  if (ownTimes) {
+    if (e.startTime) {
+      const end = e.endTime && toMin(e.endTime) > toMin(e.startTime) ? e.endTime : plusMin(e.startTime, 30);
+      body.start = { dateTime: `${e.date}T${e.startTime}:00`, timeZone: userTz() };
+      body.end = { dateTime: `${e.date}T${end}:00`, timeZone: userTz() };
+    } else { body.start = { date: e.date }; body.end = { date: addDays(e.date, 1) }; }
+  }
+  if (e.source !== 'google') { body.recurrence = rrule(e) || []; body.extendedProperties.private.plannerId = e.id; }
+  return body;
+}
+function fromGoogleEvent(item) {
+  const p = (item.extendedProperties && item.extendedProperties.private) || {};
+  const f = { title: item.summary || '(no title)', location: item.location || '', notes: item.description || '',
+    kind: oneOf(p.plannerKind, EVENT_KINDS, 'event'), section: oneOf(p.plannerSection, OWNER_SECTIONS, 'personal'),
+    repeat: 'none', repeatUntil: null };
+  if (item.start && item.start.date) {
+    f.date = item.start.date; f.startTime = null; f.endTime = null;
+    const days = item.end && item.end.date ? daysBetween(item.start.date, item.end.date) : 1;
+    if (days > 1) { f.repeat = 'daily'; f.repeatUntil = addDays(item.end.date, -1); }
+  } else if (item.start && item.start.dateTime) {
+    const s = new Date(item.start.dateTime), en = item.end && item.end.dateTime ? new Date(item.end.dateTime) : null;
+    f.date = dateKey(s); f.startTime = hhmm(s); f.endTime = en && dateKey(en) === f.date ? hhmm(en) : null;
+  }
+  return f;
+}
+async function syncCalendar(stats) {
+  const from = new Date(parseKey(addDays(todayKey(), -60))).toISOString(), to = new Date(parseKey(addDays(todayKey(), 400))).toISOString();
+  const items = await gfetchAll(`${CAL_API}?singleEvents=true&showDeleted=true&maxResults=2500&timeMin=${encodeURIComponent(from)}&timeMax=${encodeURIComponent(to)}`);
+  const byGid = new Map(allEvents().filter(e => e.googleId).map(e => [e.googleId, e]));
+  for (const item of items) {
+    const p = (item.extendedProperties && item.extendedProperties.private) || {};
+    if (p.plannerId && item.recurringEventId) continue; // an occurrence of a repeating planner event
+    const local = p.plannerId ? state.eventsById[p.plannerId] : byGid.get(item.id);
+    if (item.status === 'cancelled') {
+      if (local && !local.deletedAt && !localChanged(local)) { putSynced('eventsById', { ...local, deletedAt: nowIso(), googleId: null, googleSyncedAt: null }); stats.pulled++; }
+      continue;
+    }
+    if (!local) {
+      if (p.plannerId) continue; // deleted for good in the planner
+      const e = newEvent({ ...fromGoogleEvent(item), source: 'google', googleId: item.id, googleSyncedAt: item.updated });
+      e.createdAt = item.created || e.createdAt; e.updatedAt = item.updated; putSynced('eventsById', e); stats.pulled++;
+      continue;
+    }
+    if (tms(item.updated) > tms(local.googleSyncedAt) && !(localChanged(local) && tms(local.updatedAt) > tms(item.updated))) {
+      const f = fromGoogleEvent(item);
+      const keep = local.source !== 'google' && local.repeat !== 'none'; // keep a repeating planner event's own schedule
+      const linkText = local.links.join('\n');
+      let notes = f.notes;
+      if (linkText && notes.endsWith(linkText)) notes = notes.slice(0, -linkText.length).trimEnd();
+      putSynced('eventsById', { ...local, title: f.title, location: f.location, notes, kind: f.kind, section: f.section,
+        ...(keep ? {} : { date: f.date, startTime: f.startTime, endTime: f.endTime, repeat: local.source === 'google' ? f.repeat : 'none', repeatUntil: local.source === 'google' ? f.repeatUntil : null }),
+        googleId: local.googleId || item.id, updatedAt: item.updated, googleSyncedAt: item.updated });
+      stats.pulled++;
+    }
+  }
+  saveState();
+  for (const e0 of allEvents()) {
+    const e = state.eventsById[e0.id];
+    if (e.deletedAt) {
+      if (e.googleId) { await gfetch('DELETE', `${CAL_API}/${encodeURIComponent(e.googleId)}`); putSynced('eventsById', { ...e, googleId: null, googleSyncedAt: null }); stats.pushed++; }
+      continue;
+    }
+    if (!e.googleId) {
+      const r = await gfetch('POST', CAL_API, eventBody(e));
+      putSynced('eventsById', { ...e, googleId: r.id, googleSyncedAt: new Date(Math.max(tms(e.updatedAt), tms(r.updated))).toISOString() });
+      stats.pushed++;
+    } else if (localChanged(e)) {
+      const r = await gfetch('PATCH', `${CAL_API}/${encodeURIComponent(e.googleId)}`, eventBody(e));
+      putSynced('eventsById', { ...e, googleSyncedAt: new Date(Math.max(tms(e.updatedAt), tms(r.updated))).toISOString() });
+      stats.pushed++;
+    }
+  }
+  saveState();
+}
+
+async function googleSync(interactive) {
+  if (gSyncing) return;
+  if (!googleClientId() || !(gs.calendar || gs.tasks)) return;
+  try { if (!(await getGoogleToken(interactive))) return; }
+  catch (e) { gs.lastError = e.message; saveGoogle(); if (interactive) toast(e.message); render(); return; }
+  gSyncing = true; renderSyncBtn();
+  const stats = { pulled: 0, pushed: 0 };
+  try {
+    if (gs.tasks) await syncTasks(stats);
+    if (gs.calendar) await syncCalendar(stats);
+    gs.connected = true; gs.lastSyncAt = nowIso(); gs.lastError = null;
+    if (interactive || stats.pulled) toast(`Google sync done: ${stats.pulled} in, ${stats.pushed} out`);
+  } catch (e) {
+    console.error(e); gs.lastError = e.message; toast(`Sync stopped: ${e.message}`);
+  } finally {
+    gSyncing = false; saveGoogle(); saveState(); render();
+  }
+}
+// After a local change, sync again shortly (only while signed in; never opens a popup by itself).
+function scheduleGoogleSync() {
+  if (gSyncing || !hasToken()) return;
+  clearTimeout(gAutoTimer); gAutoTimer = setTimeout(() => googleSync(false), 15000);
+}
+setInterval(() => { if (hasToken() && !document.hidden) googleSync(false); }, 5 * 60000);
+function renderSyncBtn() {
+  const b = document.getElementById('syncBtn');
+  b.hidden = !googleClientId();
+  b.classList.toggle('spin', gSyncing);
+  b.title = gSyncing ? 'Syncing with Google…' : gs.lastSyncAt ? `Sync with Google (last: ${new Date(gs.lastSyncAt).toLocaleString()})` : 'Sync with Google';
+}
+function googleCard() {
+  const idInput = el('input', { type: 'text', value: gs.clientId, placeholder: '1234567890-abc.apps.googleusercontent.com', style: 'width:100%' });
+  const box = (key, label) => el('label', { class: 'row' }, el('input', { type: 'checkbox', checked: gs[key],
+    onchange: e => { gs[key] = e.target.checked; saveGoogle(); } }), label);
+  const status = gs.lastError ? el('p', { class: 'small', style: 'color:var(--danger)' }, `Last problem: ${gs.lastError}`)
+    : gs.lastSyncAt ? el('p', { class: 'small muted' }, `Last synced ${new Date(gs.lastSyncAt).toLocaleString()}.${hasToken() ? ' Signed in; syncs automatically while this tab is open.' : ''}`) : null;
+  return el('div', { class: 'card' },
+    el('h3', {}, 'Google Calendar and Google Tasks'),
+    el('p', { class: 'muted small', style: 'margin-top:0' },
+      'Two-way sync. Inbox uses your default Google Tasks list; Personal and Work get their own lists. ',
+      'Google Tasks only has one level of subtasks, so deeper branches show under their main task there. ',
+      'Events sync with your main Google Calendar (60 days back, about a year ahead).'),
+    field('OAuth client ID (from Google Cloud, not a secret)', idInput),
+    el('div', { class: 'row', style: 'margin-bottom:10px' }, box('tasks', 'Sync tasks'), box('calendar', 'Sync calendar')),
+    status,
+    el('div', { class: 'row' },
+      el('button', { class: 'btn primary', onclick: () => {
+        gs.clientId = idInput.value.trim(); saveGoogle();
+        if (!googleClientId()) { toast('Paste your OAuth client ID first'); return; }
+        googleSync(true);
+      } }, gs.connected ? 'Sync now' : 'Connect Google and sync'),
+      gs.connected || gToken ? el('button', { class: 'btn', onclick: () => {
+        if (gToken && window.google) google.accounts.oauth2.revoke(gToken, () => {});
+        gToken = null; gs.connected = false; saveGoogle(); render(); toast('Disconnected from Google');
+      } }, 'Disconnect') : null));
 }
 
 /* ---------- Search ---------- */
@@ -2044,7 +2369,7 @@ document.getElementById('search').addEventListener('input', e => {
 function render() {
   const view = document.getElementById('view');
   const focusedId = document.activeElement && document.activeElement.closest && document.activeElement.closest('.inline-add') ? 'inline' : null;
-  renderTabs(); renderBanner();
+  renderTabs(); renderBanner(); renderSyncBtn();
   let content;
   if (search) content = renderSearch();
   else switch (ui.tab) {
@@ -2082,6 +2407,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && to
 document.getElementById('logo').append(icon('check'));
 document.getElementById('searchBox').prepend(icon('search'));
 document.getElementById('quickAddBtn').append(icon('plus'));
+document.getElementById('syncBtn').append(icon('sync'));
+document.getElementById('syncBtn').addEventListener('click', () => googleSync(true));
+if (googleClientId() && gs.connected) loadGis().catch(() => {}); // preload so the sign-in popup opens straight from a click
 document.getElementById('dlgClose').append(icon('close'));
 applyTheme();
 render();
