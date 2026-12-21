@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Planner</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --text: #1d2330; --muted: #677085; --line: #d9dde5;
+    --accent: #3b6fe0; --accent-soft: #e6edfc; --danger: #c93b3b; --danger-soft: #fbe9e9;
+    --todo: #8a93a6; --doing: #2f7fd8; --stuck: #d1652c; --done: #2c9a5a;
+    --high: #d84040; --medium: #d6a019; --low: #4f9ad6;
+    --shadow: 0 1px 2px rgba(20,30,50,.06), 0 2px 8px rgba(20,30,50,.05);
+    --radius: 10px;
+  }
+  [data-theme="dark"] {
+    --bg: #12151b; --panel: #1b2029; --text: #e6e9ef; --muted: #98a1b3; --line: #313846;
+    --accent: #6c97f2; --accent-soft: #233150; --danger: #ef6a6a; --danger-soft: #3a2224;
+    --todo: #8f98ab; --doing: #5aa2ef; --stuck: #ef8a52; --done: #4cc07d;
+    --shadow: 0 1px 2px rgba(0,0,0,.3);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 14px; }
+
+  header.top { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .top-row { display: flex; gap: 8px; align-items: center; padding: 10px 0 6px; }
+  .brand { font-weight: 700; font-size: 18px; margin-right: 4px; }
+  .search { flex: 1; min-width: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); }
+  .icon-btn { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; min-width: 38px; height: 38px; padding: 0 10px; }
+  .icon-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  nav.tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding-bottom: 6px; }
+  nav.tabs::-webkit-scrollbar { display: none; }
+  nav.tabs button { border: 0; background: none; padding: 7px 12px; border-radius: 999px; white-space: nowrap; color: var(--muted); }
+  nav.tabs button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .badge { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--line); color: var(--text); font-size: 12px; text-align: center; margin-left: 4px; }
+
+  main { padding: 14px 0 60px; }
+  .banner { margin: 12px 0 0; padding: 10px 12px; border-radius: var(--radius); background: var(--accent-soft); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .banner span { flex: 1; min-width: 180px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; margin-bottom: 14px; }
+  h2 { font-size: 20px; margin: 0; }
+  h3 { font-size: 16px; margin: 0 0 8px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .spread { justify-content: space-between; }
+  .grow { flex: 1; min-width: 0; }
+  .btn { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 7px 12px; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.danger { color: var(--danger); }
+  .btn.danger:hover { border-color: var(--danger); background: var(--danger-soft); }
+  .btn.small, .chip-btn { padding: 3px 9px; font-size: 13px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: var(--panel); padding: 6px 12px; }
+  .seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  input[type=text], input[type=date], input[type=time], input[type=number], select, textarea {
+    border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; background: var(--panel); max-width: 100%; }
+  textarea { width: 100%; min-height: 80px; resize: vertical; }
+  .quick { display: flex; gap: 8px; margin: 12px 0; }
+  .quick input { flex: 1; min-width: 0; }
+  .empty { padding: 22px; text-align: center; color: var(--muted); }
+
+  /* Progress bars */
+  .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; min-width: 50px; }
+  .bar > i { display: block; height: 100%; background: var(--done); border-radius: 4px; transition: width .2s; }
+  .bar.mini { width: 60px; height: 6px; }
+  .pct { font-size: 12px; color: var(--muted); min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* Task map (collapsible tree with branch lines) */
+  .tree, .tree ul { list-style: none; margin: 0; padding: 0; }
+  .tree ul { padding-left: 22px; }
+  .tree li { position: relative; }
+  .tree ul > li { padding-left: 16px; }
+  .tree ul > li::before { content: ""; position: absolute; left: 0; top: 0; width: 14px; height: 21px;
+    border-left: 2px solid var(--line); border-bottom: 2px solid var(--line); border-bottom-left-radius: 6px; }
+  .tree ul > li::after { content: ""; position: absolute; left: 0; top: 19px; bottom: 0; border-left: 2px solid var(--line); }
+  .tree ul > li:last-child::after { display: none; }
+  .tree > li { margin-bottom: 8px; }
+  .node { display: flex; align-items: center; gap: 6px; min-height: 42px; padding: 4px 6px; border-radius: 8px; flex-wrap: wrap; }
+  .tree > li > .node { background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); }
+  .node:hover { background: var(--accent-soft); }
+  .caret { width: 26px; height: 26px; border: 0; background: none; color: var(--muted); border-radius: 6px; flex: none; }
+  .caret:hover { background: var(--line); }
+  .caret.none { visibility: hidden; }
+  .title-btn { border: 0; background: none; padding: 2px 4px; text-align: left; flex: 1; min-width: 120px; overflow-wrap: anywhere; }
+  .title-btn.main { font-weight: 600; }
+  .is-done .title-btn { text-decoration: line-through; color: var(--muted); }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--done); flex: none; margin: 0; }
+  .meta { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .status-sel { padding: 2px 6px; font-size: 12px; border-radius: 999px; border-width: 1px; font-weight: 600; }
+  .st-todo { color: var(--todo); border-color: var(--todo); }
+  .st-doing { color: var(--doing); border-color: var(--doing); }
+  .st-stuck { color: var(--stuck); border-color: var(--stuck); }
+  .st-done { color: var(--done); border-color: var(--done); }
+  .pri { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .pri-high { background: var(--high); } .pri-medium { background: var(--medium); } .pri-low { background: var(--low); }
+  .tag { font-size: 12px; padding: 1px 7px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .tag.overdue { color: var(--danger); border-color: var(--danger); background: var(--danger-soft); }
+  .tag.warn { color: var(--stuck); border-color: var(--stuck); }
+  .add-sub { border: 1px dashed var(--line); background: none; color: var(--muted); border-radius: 6px; width: 28px; height: 28px; flex: none; }
+  .add-sub:hover { color: var(--accent); border-color: var(--accent); }
+  .inline-add { display: flex; gap: 6px; padding: 4px 0 4px 6px; }
+  .inline-add input { flex: 1; min-width: 0; }
+
+  /* List view */
+  .list-row { display: flex; gap: 8px; align-items: center; padding: 10px 6px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .list-row:last-child { border-bottom: 0; }
+  .list-row .grow { display: flex; flex-direction: column; }
+  .path { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+
+  /* Routines */
+  .period-title { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 14px 0 4px; }
+  .routine-row { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .routine-row:last-child { border-bottom: 0; }
+  .routine-row.is-done .rt-title { text-decoration: line-through; color: var(--muted); }
+  .routine-row.is-skipped .rt-title { color: var(--muted); font-style: italic; }
+  .streak { font-size: 12px; color: var(--stuck); font-weight: 600; white-space: nowrap; }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 6px auto 0; max-width: 320px; }
+  .grid .dow { font-size: 11px; color: var(--muted); text-align: center; }
+  .grid .cell { aspect-ratio: 1; border-radius: 5px; font-size: 11px; display: flex; align-items: center; justify-content: center;
+    background: var(--bg); color: var(--muted); border: 1px solid transparent; }
+  .cell.done { background: var(--done); color: #fff; }
+  .cell.skipped { background: var(--line); color: var(--text); }
+  .cell.missed { background: var(--danger-soft); color: var(--danger); }
+  .cell.paused { background: repeating-linear-gradient(45deg, var(--bg), var(--bg) 3px, var(--line) 3px, var(--line) 5px); }
+  .cell.off { opacity: .45; }
+  .cell.today { border-color: var(--accent); }
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
+
+  /* Progress */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin: 10px 0; }
+  .stat { background: var(--bg); border-radius: 8px; padding: 8px 10px; }
+  .stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  .bar-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+  .bar-row .label { flex: 0 1 45%; min-width: 0; overflow-wrap: anywhere; }
+  .bar-row .bar { flex: 1; }
+
+  /* Dialog */
+  dialog { border: 1px solid var(--line); border-radius: 14px; padding: 0; width: min(560px, calc(100vw - 20px));
+    max-height: calc(100vh - 30px); background: var(--panel); color: var(--text); box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+  dialog::backdrop { background: rgba(10,15,25,.45); }
+  .dlg-head { padding: 14px 16px 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .dlg-body { padding: 6px 16px 10px; overflow-y: auto; max-height: calc(100vh - 170px); }
+  .dlg-foot { padding: 10px 16px 14px; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; border-top: 1px solid var(--line); }
+  .dlg-foot .left { margin-right: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+  .field > span { font-size: 13px; color: var(--muted); }
+  .field input[type=text], .field select { width: 100%; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .days { display: flex; gap: 4px; flex-wrap: wrap; }
+  .days label { border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 13px; display: flex; gap: 4px; align-items: center; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--text); color: var(--bg);
+    padding: 9px 16px; border-radius: 999px; font-size: 14px; z-index: 20; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+
+  @media (max-width: 600px) {
+    .brand { display: none; }
+    .two { grid-template-columns: 1fr; }
+    .tree ul { padding-left: 10px; }
+    .card { padding: 12px; }
+    .bar-row .label { flex-basis: 50%; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="top-row">
+      <span class="brand">Planner</span>
+      <input id="search" class="search" type="search" placeholder="Search everything…" aria-label="Search">
+      <button id="quickAddBtn" class="icon-btn primary" title="Quick add to Inbox" aria-label="Quick add">+</button>
+      <button id="themeBtn" class="icon-btn" title="Light / dark mode" aria-label="Theme"></button>
+    </div>
+    <nav class="tabs" id="tabs" role="tablist"></nav>
+  </div>
+</header>
+<div class="wrap">
+  <div id="banner"></div>
+  <main id="view"></main>
+</div>
+<dialog id="dlg">
+  <div class="dlg-head"><h3 id="dlgTitle" style="margin:0"></h3><button class="icon-btn" id="dlgClose" aria-label="Close">✕</button></div>
+  <div class="dlg-body" id="dlgBody"></div>
+  <div class="dlg-foot" id="dlgFoot"></div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   Planner, round 1.
+   Data lives in the browser (localStorage) until round 3 (Supabase).
+   All reads and writes go through loadState(), saveState(), upsertItem()
+   and purgeItem() so a sync backend can replace them later.
+   All user text is rendered with textContent, never innerHTML.
+   ===================================================================== */
+
+const SCHEMA_VERSION = 1;
+const STORAGE_KEY = 'planner.data.v1';
+const UI_KEY = 'planner.ui.v1';
+const COLLECTIONS = ['tasksById', 'routinesById', 'logsById', 'notesById'];
+const SECTIONS = { inbox: 'Inbox', personal: 'Personal', work: 'Work' };
+const STATUSES = { todo: 'To do', doing: 'Doing', stuck: 'Stuck', done: 'Done' };
+const PRIORITIES = { high: 'High', medium: 'Medium', low: 'Low' };
+const PRIORITY_RANK = { high: 0, medium: 1, low: 2 };
+const PERIODS = { morning: 'Morning', work: 'Work', evening: 'Evening' };
+const FREQUENCIES = { daily: 'Daily', weekdays: 'Weekdays', days: 'Chosen days', weekly: 'Weekly', monthly: 'Monthly' };
+const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const BACKUP_REMINDER_DAYS = 7;
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/* ---------- Date helpers (local dates as YYYY-MM-DD) ---------- */
+const pad = n => String(n).padStart(2, '0');
+const dateKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const todayKey = () => dateKey(new Date());
+const parseKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (k, n) => { const d = parseKey(k); d.setDate(d.getDate() + n); return dateKey(d); };
+const isDateKey = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const fmtDate = k => parseKey(k).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+const fmtLong = k => parseKey(k).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+const nowIso = () => new Date().toISOString();
+const daysBetween = (a, b) => Math.round((parseKey(b) - parseKey(a)) / 86400000);
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID()
+  : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+      const r = crypto.getRandomValues(new Uint8Array(1))[0] % 16;
+      return (c === 'x' ? r : (r & 3 | 8)).toString(16);
+    }));
+
+/* ---------- Item shapes ---------- */
+function baseItem() {
+  const t = nowIso();
+  return { id: uuid(), createdAt: t, updatedAt: t, deletedAt: null };
+}
+const TASK_DEFAULTS = {
+  title: '', notes: '', section: 'inbox', parentId: null, sortOrder: 0,
+  status: 'todo', priority: 'medium', dueDate: null,
+  blockedBy: '', waitingOn: '', followUpDate: null,
+  completedAt: null, archivedAt: null,
+  // Reserved for later rounds:
+  tags: [], repeat: null, attachments: [], estimateMinutes: null, actualMinutes: null, meetingId: null,
+};
+const ROUTINE_DEFAULTS = {
+  title: '', section: 'personal', period: 'morning',
+  frequency: 'daily', days: [1, 3, 5], weekday: 1, monthDay: 1,
+  reminderTime: null, pausedFrom: null, pausedTo: null,
+  history: {}, sortOrder: 0,
+};
+const LOG_DEFAULTS = { problem: '', cause: '', methodsTried: '', whatWorked: '', tryFirst: '', date: null, tags: [], taskId: null };
+const NOTE_DEFAULTS = { title: '', body: '' };
+
+function newTask(fields) { return normalizeTask({ ...baseItem(), ...fields }); }
+function newRoutine(fields) { return normalizeRoutine({ ...baseItem(), ...fields }); }
+
+const str = (v, d = '') => (typeof v === 'string' ? v : d);
+const oneOf = (v, obj, d) => (Object.prototype.hasOwnProperty.call(obj, v) ? v : d);
+const isoOrNull = v => (typeof v === 'string' && !isNaN(Date.parse(v)) ? v : null);
+const keyOrNull = v => (isDateKey(v) ? v : null);
+
+function normalizeCommon(raw) {
+  const t = nowIso();
+  return {
+    id: str(raw.id) || uuid(),
+    createdAt: isoOrNull(raw.createdAt) || t,
+    updatedAt: isoOrNull(raw.updatedAt) || t,
+    deletedAt: isoOrNull(raw.deletedAt),
+  };
+}
+function normalizeTask(raw) {
+  const t = { ...TASK_DEFAULTS, ...raw, ...normalizeCommon(raw) };
+  t.title = str(t.title); t.notes = str(t.notes);
+  t.section = oneOf(t.section, SECTIONS, 'inbox');
+  t.parentId = str(t.parentId) || null;
+  t.sortOrder = Number.isFinite(+t.sortOrder) ? +t.sortOrder : 0;
+  t.status = oneOf(t.status, STATUSES, 'todo');
+  t.priority = oneOf(t.priority, PRIORITIES, 'medium');
+  t.dueDate = keyOrNull(t.dueDate); t.followUpDate = keyOrNull(t.followUpDate);
+  t.blockedBy = str(t.blockedBy); t.waitingOn = str(t.waitingOn);
+  t.completedAt = isoOrNull(t.completedAt); t.archivedAt = isoOrNull(t.archivedAt);
+  t.tags = Array.isArray(t.tags) ? t.tags.filter(x => typeof x === 'string') : [];
+  t.attachments = Array.isArray(t.attachments) ? t.attachments : [];
+  return t;
+}
+function normalizeRoutine(raw) {
+  const r = { ...ROUTINE_DEFAULTS, ...raw, ...normalizeCommon(raw) };
+  r.title = str(r.title);
+  r.section = oneOf(r.section, { personal: 1, work: 1 }, 'personal');
+  r.period = oneOf(r.period, PERIODS, 'morning');
+  r.frequency = oneOf(r.frequency, FREQUENCIES, 'daily');
+  r.days = Array.isArray(r.days) ? r.days.map(Number).filter(n => n >= 0 && n <= 6) : [];
+  r.weekday = Math.min(6, Math.max(0, parseInt(r.weekday, 10) || 0));
+  r.monthDay = Math.min(31, Math.max(1, parseInt(r.monthDay, 10) || 1));
+  r.reminderTime = typeof r.reminderTime === 'string' && /^\d{2}:\d{2}$/.test(r.reminderTime) ? r.reminderTime : null;
+  r.pausedFrom = keyOrNull(r.pausedFrom); r.pausedTo = keyOrNull(r.pausedTo);
+  const h = {};
+  if (r.history && typeof r.history === 'object') {
+    for (const [k, v] of Object.entries(r.history)) if (isDateKey(k) && (v === 'done' || v === 'skipped')) h[k] = v;
+  }
+  r.history = h;
+  r.sortOrder = Number.isFinite(+r.sortOrder) ? +r.sortOrder : 0;
+  return r;
+}
+function normalizeGeneric(raw, defaults) { return { ...defaults, ...raw, ...normalizeCommon(raw) }; }
+const NORMALIZERS = {
+  tasksById: normalizeTask, routinesById: normalizeRoutine,
+  logsById: r => normalizeGeneric(r, LOG_DEFAULTS), notesById: r => normalizeGeneric(r, NOTE_DEFAULTS),
+};
+
+/* ---------- Storage layer (swap for Supabase in round 3) ---------- */
+function emptyState() {
+  return { schemaVersion: SCHEMA_VERSION, tasksById: {}, routinesById: {}, logsById: {}, notesById: {},
+           settings: { lastBackupAt: null } };
+}
+function migrate(raw) {
+  const s = emptyState();
+  if (!raw || typeof raw !== 'object') return s;
+  // Future: if (raw.schemaVersion === 1) { ...convert to 2... }
+  for (const c of COLLECTIONS) {
+    const src = raw[c];
+    if (!src || typeof src !== 'object') continue;
+    for (const [key, item] of Object.entries(src)) {
+      if (UNSAFE_KEYS.has(key) || !item || typeof item !== 'object') continue;
+      const n = NORMALIZERS[c]({ ...item, id: key });
+      s[c][n.id] = n;
+    }
+  }
+  if (raw.settings && typeof raw.settings === 'object') s.settings.lastBackupAt = isoOrNull(raw.settings.lastBackupAt);
+  repairTree(s.tasksById);
+  return s;
+}
+// Remove broken parents, cycles and cross-section links so the tree is always valid.
+function repairTree(tasks) {
+  for (const t of Object.values(tasks)) {
+    if (t.parentId && (!tasks[t.parentId] || tasks[t.parentId].section !== t.section)) t.parentId = null;
+  }
+  for (const t of Object.values(tasks)) {
+    const seen = new Set([t.id]);
+    let p = t.parentId;
+    while (p) {
+      if (seen.has(p)) { t.parentId = null; break; }
+      seen.add(p); p = tasks[p] ? tasks[p].parentId : null;
+    }
+  }
+}
+function loadState() {
+  try { return migrate(JSON.parse(localStorage.getItem(STORAGE_KEY))); }
+  catch (e) { console.error('Could not read saved data', e); return emptyState(); }
+}
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  catch (e) { console.error(e); toast('Could not save. Browser storage may be full.'); }
+}
+function upsertItem(collection, item) {
+  const n = NORMALIZERS[collection]({ ...item, updatedAt: nowIso() });
+  state[collection][n.id] = n;
+  saveState();
+  return n;
+}
+function upsertMany(collection, items) {
+  const t = nowIso();
+  for (const item of items) state[collection][item.id] = NORMALIZERS[collection]({ ...item, updatedAt: t });
+  saveState();
+}
+function purgeItem(collection, id) { delete state[collection][id]; saveState(); }
+
+/* ---------- UI preferences (per device, not part of backup) ---------- */
+function loadUi() {
+  const d = { tab: 'personal', viewMode: {}, collapsed: {}, theme: 'auto', listFilter: { status: 'open', priority: 'all' },
+              routineFilter: 'all', bannerSnoozedUntil: null };
+  try { return { ...d, ...(JSON.parse(localStorage.getItem(UI_KEY)) || {}) }; } catch { return d; }
+}
+function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch {} }
+
+let state = loadState();
+let ui = loadUi();
+let search = '';
+let addingUnder = null;      // task id whose inline "add subtask" box is open
+let currentDay = todayKey();
+
+/* ---------- DOM helper (text only, never innerHTML) ---------- */
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') n.className = v;
+    else if (k === 'text') n.textContent = v;
+    else if (k === 'value') n.value = v;
+    else if (k === 'checked') n.checked = !!v;
+    else if (k === 'style') n.style.cssText = v;
+    else if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) n.append(kid);
+  return n;
+}
+function options(map, selected) {
+  return Object.entries(map).map(([v, label]) => el('option', { value: v, selected: v === selected }, label));
+}
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* ---------- Task queries ---------- */
+const allTasks = () => Object.values(state.tasksById);
+const getTask = id => state.tasksById[id];
+function childrenOf(parentId, section) {
+  return allTasks()
+    .filter(t => !t.deletedAt && !t.archivedAt && t.parentId === parentId && (parentId || t.section === section))
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt));
+}
+function descendantsOf(id) {
+  const out = [], stack = [id];
+  const byParent = {};
+  for (const t of allTasks()) if (t.parentId) (byParent[t.parentId] = byParent[t.parentId] || []).push(t);
+  while (stack.length) for (const c of byParent[stack.pop()] || []) { out.push(c); stack.push(c.id); }
+  return out;
+}
+function ancestorsOf(t) {
+  const out = []; let p = t.parentId ? getTask(t.parentId) : null;
+  while (p && out.length < 100) { out.unshift(p); p = p.parentId ? getTask(p.parentId) : null; }
+  return out;
+}
+// Visible = not deleted/archived and no deleted/archived ancestor.
+const isVisible = t => !t.deletedAt && !t.archivedAt && ancestorsOf(t).every(a => !a.deletedAt && !a.archivedAt);
+const visibleTasks = section => allTasks().filter(t => (!section || t.section === section) && isVisible(t));
+const isOverdue = t => t.dueDate && t.status !== 'done' && t.dueDate < todayKey();
+const pathText = t => ancestorsOf(t).map(a => a.title || 'Untitled').join(' › ');
+const nextSortOrder = (parentId, section) => {
+  const sibs = childrenOf(parentId, section);
+  return sibs.length ? Math.max(...sibs.map(s => s.sortOrder)) + 1 : 0;
+};
+// Progress counts leaf tasks: a branch is done when its leaves are done.
+function progressOf(id) {
+  const kids = childrenOf(id);
+  if (!kids.length) { const t = getTask(id); return { done: t.status === 'done' ? 1 : 0, total: 1 }; }
+  return kids.reduce((acc, k) => { const p = progressOf(k.id); acc.done += p.done; acc.total += p.total; return acc; }, { done: 0, total: 0 });
+}
+function sectionProgress(section) {
+  return childrenOf(null, section).reduce((acc, k) => { const p = progressOf(k.id); acc.done += p.done; acc.total += p.total; return acc; }, { done: 0, total: 0 });
+}
+function countsOf(tasks) {
+  const c = { todo: 0, doing: 0, stuck: 0, done: 0, overdue: 0, total: tasks.length };
+  for (const t of tasks) { c[t.status]++; if (isOverdue(t)) c.overdue++; }
+  return c;
+}
+const pctOf = p => (p.total ? Math.round(100 * p.done / p.total) : 0);
+
+/* ---------- Task actions ---------- */
+function addTask(title, section, parentId = null) {
+  title = title.trim();
+  if (!title) return null;
+  const sec = parentId ? getTask(parentId).section : section;
+  return upsertItem('tasksById', newTask({ title, section: sec, parentId, sortOrder: nextSortOrder(parentId, sec) }));
+}
+function setStatus(t, status) {
+  upsertItem('tasksById', { ...t, status, completedAt: status === 'done' ? (t.completedAt || nowIso()) : null });
+}
+function moveTaskToSection(t, section, parentId = null) {
+  const items = [{ ...t, section, parentId, sortOrder: nextSortOrder(parentId, section) },
+                 ...descendantsOf(t.id).map(d => ({ ...d, section }))];
+  upsertMany('tasksById', items);
+}
+function softDeleteTask(t) {
+  const ts = nowIso();
+  upsertMany('tasksById', [t, ...descendantsOf(t.id)].filter(x => !x.deletedAt).map(x => ({ ...x, deletedAt: ts })));
+}
+function restoreTask(t) {
+  const group = [t, ...descendantsOf(t.id).filter(d => d.deletedAt === t.deletedAt)];
+  const parent = t.parentId ? getTask(t.parentId) : null;
+  const parentId = parent && !parent.deletedAt ? parent.id : null;
+  upsertMany('tasksById', group.map(x => ({ ...x, deletedAt: null, ...(x.id === t.id ? { parentId } : {}) })));
+}
+function purgeTask(t) {
+  for (const d of descendantsOf(t.id)) delete state.tasksById[d.id];
+  purgeItem('tasksById', t.id);
+}
+function moveSibling(t, dir) {
+  const sibs = childrenOf(t.parentId, t.section);
+  const i = sibs.findIndex(s => s.id === t.id), j = i + dir;
+  if (i < 0 || j < 0 || j >= sibs.length) return;
+  [sibs[i], sibs[j]] = [sibs[j], sibs[i]];
+  upsertMany('tasksById', sibs.map((s, idx) => ({ ...s, sortOrder: idx })));
+}
+
+/* ---------- Routine logic ---------- */
+const allRoutines = () => Object.values(state.routinesById);
+const liveRoutines = () => allRoutines().filter(r => !r.deletedAt);
+function isScheduled(r, key) {
+  const d = parseKey(key), dow = d.getDay();
+  switch (r.frequency) {
+    case 'daily': return true;
+    case 'weekdays': return dow >= 1 && dow <= 5;
+    case 'days': return r.days.includes(dow);
+    case 'weekly': return dow === r.weekday;
+    case 'monthly': {
+      const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      return d.getDate() === Math.min(r.monthDay, last);
+    }
+  }
+  return false;
+}
+const isPaused = (r, key) => !!r.pausedFrom && key >= r.pausedFrom && (!r.pausedTo || key <= r.pausedTo);
+const startKeyOf = r => dateKey(new Date(r.createdAt));
+const isDueOn = (r, key) => key >= startKeyOf(r) && isScheduled(r, key) && !isPaused(r, key);
+// Streak: consecutive scheduled days done. Skipped and paused days neither count nor break it.
+// Today only counts once done, so an unfinished today never breaks the streak.
+function streakOf(r) {
+  let streak = 0, k = todayKey(); const start = startKeyOf(r);
+  for (let i = 0; i < 1500 && k >= start; i++, k = addDays(k, -1)) {
+    if (!isDueOn(r, k)) continue;
+    const h = r.history[k];
+    if (h === 'done') streak++;
+    else if (h === 'skipped') continue;
+    else if (k === todayKey()) continue;
+    else break;
+  }
+  return streak;
+}
+function setRoutineDay(r, key, value) {
+  const history = { ...r.history };
+  if (value) history[key] = value; else delete history[key];
+  upsertItem('routinesById', { ...r, history });
+}
+function frequencyText(r) {
+  switch (r.frequency) {
+    case 'days': return r.days.length ? [...r.days].sort().map(d => DOW[d]).join(', ') : 'No days chosen';
+    case 'weekly': return `Weekly on ${DOW[r.weekday]}`;
+    case 'monthly': return `Monthly on day ${r.monthDay}`;
+    default: return FREQUENCIES[r.frequency];
+  }
+}
+
+/* ---------- Theme ---------- */
+const mq = window.matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const dark = ui.theme === 'dark' || (ui.theme === 'auto' && mq.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const btn = document.getElementById('themeBtn');
+  btn.textContent = ui.theme === 'auto' ? 'A' : dark ? '☾' : '☀';
+  btn.title = `Theme: ${ui.theme} (click to change)`;
+}
+mq.addEventListener('change', applyTheme);
+document.getElementById('themeBtn').addEventListener('click', () => {
+  ui.theme = { auto: 'light', light: 'dark', dark: 'auto' }[ui.theme] || 'auto';
+  saveUi(); applyTheme(); toast(`Theme: ${ui.theme}`);
+});
+
+/* ---------- Tabs ---------- */
+const TABS = [
+  ['inbox', 'Inbox'], ['personal', 'Personal'], ['work', 'Work'], ['routines', 'Routines'],
+  ['progress', 'Progress'], ['bin', 'Recycle bin'], ['backup', 'Backup'],
+];
+function renderTabs() {
+  const inboxCount = visibleTasks('inbox').filter(t => !t.parentId && t.status !== 'done').length;
+  const todayKeyV = todayKey();
+  const routinesLeft = liveRoutines().filter(r => isDueOn(r, todayKeyV) && !r.history[todayKeyV]).length;
+  const nav = document.getElementById('tabs');
+  nav.replaceChildren(...TABS.map(([id, label]) => {
+    const count = id === 'inbox' ? inboxCount : id === 'routines' ? routinesLeft : 0;
+    return el('button', { role: 'tab', 'aria-selected': !search && ui.tab === id ? 'true' : 'false',
+      onclick: () => { clearSearch(); ui.tab = id; saveUi(); render(); window.scrollTo(0, 0); } },
+      label, count ? el('span', { class: 'badge' }, String(count)) : null);
+  }));
+}
+
+/* ---------- Backup reminder banner ---------- */
+function renderBanner() {
+  const box = document.getElementById('banner');
+  box.replaceChildren();
+  const items = [...allTasks(), ...allRoutines()];
+  if (!items.length) return;
+  if (ui.bannerSnoozedUntil && todayKey() < ui.bannerSnoozedUntil) return;
+  const since = state.settings.lastBackupAt || items.map(i => i.createdAt).sort()[0];
+  const days = daysBetween(dateKey(new Date(since)), todayKey());
+  if (days < BACKUP_REMINDER_DAYS) return;
+  const msg = state.settings.lastBackupAt
+    ? `Your last backup was ${days} days ago. Your data lives only in this browser.`
+    : `You haven't made a backup yet. Your data lives only in this browser.`;
+  box.append(el('div', { class: 'banner' }, el('span', {}, msg),
+    el('button', { class: 'btn small primary', onclick: () => { exportFile(); render(); } }, 'Download backup'),
+    el('button', { class: 'btn small', onclick: () => { ui.bannerSnoozedUntil = addDays(todayKey(), 3); saveUi(); render(); } }, 'Later')));
+}
+
+/* ---------- Shared task widgets ---------- */
+function statusSelect(t) {
+  return el('select', { class: `status-sel st-${t.status}`, 'aria-label': 'Status',
+    onchange: e => { setStatus(t, e.target.value); render(); } }, options(STATUSES, t.status));
+}
+function doneBox(t) {
+  return el('input', { type: 'checkbox', checked: t.status === 'done', 'aria-label': 'Done',
+    onchange: e => { setStatus(t, e.target.checked ? 'done' : 'todo'); render(); } });
+}
+function taskTags(t) {
+  return [
+    t.dueDate ? el('span', { class: `tag${isOverdue(t) ? ' overdue' : ''}`, title: 'Due date' },
+      `${isOverdue(t) ? 'Overdue · ' : 'Due '}${fmtDate(t.dueDate)}`) : null,
+    t.blockedBy ? el('span', { class: 'tag warn', title: `Blocked by: ${t.blockedBy}` }, 'Blocked') : null,
+    t.waitingOn ? el('span', { class: 'tag warn', title: `Waiting on: ${t.waitingOn}` },
+      t.followUpDate ? `Waiting · follow up ${fmtDate(t.followUpDate)}` : 'Waiting') : null,
+  ];
+}
+function miniProgress(id) {
+  const p = progressOf(id);
+  return el('span', { class: 'row', style: 'gap:4px', title: `${p.done} of ${p.total} done` },
+    el('span', { class: 'bar mini' }, el('i', { style: `width:${pctOf(p)}%` })), el('span', { class: 'pct' }, `${pctOf(p)}%`));
+}
+
+/* ---------- Section view (Inbox, Personal, Work) ---------- */
+function renderSection(section) {
+  const isInbox = section === 'inbox';
+  const mode = isInbox ? 'list' : (ui.viewMode[section] || (window.innerWidth < 600 ? 'list' : 'map'));
+  const head = el('div', { class: 'row spread' },
+    el('div', {}, el('h2', {}, SECTIONS[section]),
+      isInbox ? el('div', { class: 'muted small' }, 'Capture quickly, then sort into Personal or Work.') : null),
+    isInbox ? null : el('div', { class: 'seg', role: 'group', 'aria-label': 'View' },
+      ...[['map', 'Map'], ['list', 'List']].map(([m, label]) =>
+        el('button', { 'aria-pressed': mode === m ? 'true' : 'false',
+          onclick: () => { ui.viewMode[section] = m; saveUi(); render(); } }, label))));
+
+  const parts = [head];
+  if (!isInbox) {
+    const p = sectionProgress(section);
+    parts.push(el('div', { class: 'bar-row' }, el('span', { class: 'bar' }, el('i', { style: `width:${pctOf(p)}%` })),
+      el('span', { class: 'pct' }, `${pctOf(p)}%`)));
+  }
+  parts.push(quickAddForm(isInbox ? 'Capture a task…' : 'Add a main task…', title => addTask(title, section)));
+  parts.push(mode === 'map' ? renderMap(section) : renderList(section));
+  return parts;
+}
+function quickAddForm(placeholder, onAdd) {
+  const input = el('input', { type: 'text', placeholder, 'aria-label': placeholder, maxlength: 500 });
+  return el('form', { class: 'quick', onsubmit: e => {
+      e.preventDefault();
+      if (onAdd(input.value)) { input.value = ''; render(); focusQuickAdd(); }
+    } }, input, el('button', { class: 'btn primary', type: 'submit' }, 'Add'));
+}
+function focusQuickAdd() { const i = document.querySelector('#view .quick input'); if (i) i.focus(); }
+
+function renderMap(section) {
+  const roots = childrenOf(null, section);
+  if (!roots.length) return el('div', { class: 'card empty' }, 'No tasks yet. Add a main task above.');
+  return el('ul', { class: 'tree' }, roots.map(t => treeNode(t, 0)));
+}
+function treeNode(t, depth) {
+  const kids = childrenOf(t.id);
+  const collapsed = !!ui.collapsed[t.id];
+  const li = el('li', { class: t.status === 'done' ? 'is-done' : '' });
+  const node = el('div', { class: 'node' },
+    el('button', { class: `caret${kids.length ? '' : ' none'}`, 'aria-label': collapsed ? 'Expand' : 'Collapse',
+      'aria-expanded': kids.length ? String(!collapsed) : null,
+      onclick: () => { if (collapsed) delete ui.collapsed[t.id]; else ui.collapsed[t.id] = true; saveUi(); render(); } },
+      kids.length ? (collapsed ? '▸' : '▾') : ''),
+    doneBox(t),
+    el('span', { class: `pri pri-${t.priority}`, title: `${PRIORITIES[t.priority]} priority` }),
+    el('button', { class: `title-btn${depth === 0 ? ' main' : ''}`, onclick: () => openTaskEditor(t.id) },
+      t.title || 'Untitled', collapsed && kids.length ? el('span', { class: 'muted small' }, `  (${kids.length})`) : null),
+    el('span', { class: 'meta' }, taskTags(t), kids.length ? miniProgress(t.id) : null, statusSelect(t),
+      el('button', { class: 'add-sub', title: 'Add subtask', 'aria-label': 'Add subtask',
+        onclick: () => { addingUnder = t.id; delete ui.collapsed[t.id]; saveUi(); render(); } }, '+')));
+  li.append(node);
+  if ((kids.length && !collapsed) || addingUnder === t.id) {
+    const ul = el('ul', {}, collapsed ? [] : kids.map(k => treeNode(k, depth + 1)));
+    if (addingUnder === t.id) ul.append(el('li', {}, inlineAdd(t)));
+    li.append(ul);
+  }
+  return li;
+}
+function inlineAdd(parent) {
+  const input = el('input', { type: 'text', placeholder: 'Subtask… (Enter to add, Esc to close)', maxlength: 500,
+    onkeydown: e => { if (e.key === 'Escape') { addingUnder = null; render(); } } });
+  setTimeout(() => input.focus(), 0);
+  return el('form', { class: 'inline-add', onsubmit: e => {
+      e.preventDefault();
+      if (!input.value.trim()) { addingUnder = null; render(); return; }
+      addTask(input.value, parent.section, parent.id); render();
+    } }, input, el('button', { class: 'btn small primary', type: 'submit' }, 'Add'),
+    el('button', { class: 'btn small', type: 'button', onclick: () => { addingUnder = null; render(); } }, 'Done'));
+}
+
+function renderList(section) {
+  const isInbox = section === 'inbox';
+  const f = ui.listFilter;
+  let tasks = visibleTasks(section);
+  if (f.status === 'open') tasks = tasks.filter(t => t.status !== 'done');
+  else if (f.status !== 'all') tasks = tasks.filter(t => t.status === f.status);
+  if (f.priority !== 'all') tasks = tasks.filter(t => t.priority === f.priority);
+  tasks.sort((a, b) => (a.status === 'done') - (b.status === 'done')
+    || PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]
+    || (a.dueDate || '9999').localeCompare(b.dueDate || '9999')
+    || a.createdAt.localeCompare(b.createdAt));
+  const setF = (k, v) => { ui.listFilter = { ...f, [k]: v }; saveUi(); render(); };
+  const filters = el('div', { class: 'filters' },
+    el('select', { 'aria-label': 'Status filter', onchange: e => setF('status', e.target.value) },
+      options({ open: 'Not done', all: 'All statuses', ...STATUSES }, f.status)),
+    el('select', { 'aria-label': 'Priority filter', onchange: e => setF('priority', e.target.value) },
+      options({ all: 'All priorities', ...PRIORITIES }, f.priority)),
+    el('span', { class: 'muted small' }, `${tasks.length} task${tasks.length === 1 ? '' : 's'}`));
+  const card = el('div', { class: 'card', style: 'padding:6px 10px' });
+  if (!tasks.length) card.append(el('div', { class: 'empty' }, isInbox ? 'Inbox is empty.' : 'Nothing matches these filters.'));
+  for (const t of tasks) card.append(listRow(t, isInbox));
+  return el('div', {}, filters, card);
+}
+function listRow(t, withMove, showSection) {
+  const path = pathText(t);
+  return el('div', { class: `list-row${t.status === 'done' ? ' is-done' : ''}` },
+    doneBox(t),
+    el('span', { class: `pri pri-${t.priority}`, title: `${PRIORITIES[t.priority]} priority` }),
+    el('div', { class: 'grow' },
+      el('button', { class: 'title-btn', style: 'padding:0', onclick: () => openTaskEditor(t.id) }, t.title || 'Untitled'),
+      (path || showSection) ? el('span', { class: 'path' }, [showSection ? SECTIONS[t.section] : null, path || null].filter(Boolean).join(' › ')) : null),
+    el('span', { class: 'meta' }, taskTags(t), childrenOf(t.id).length ? miniProgress(t.id) : null, statusSelect(t),
+      withMove && !t.parentId ? [
+        el('button', { class: 'btn small', onclick: () => { moveTaskToSection(t, 'personal'); toast('Moved to Personal'); render(); } }, '→ Personal'),
+        el('button', { class: 'btn small', onclick: () => { moveTaskToSection(t, 'work'); toast('Moved to Work'); render(); } }, '→ Work'),
+      ] : null));
+}
+
+/* ---------- Task editor ---------- */
+function openDialog(title, body, foot) {
+  const dlg = document.getElementById('dlg');
+  document.getElementById('dlgTitle').textContent = title;
+  document.getElementById('dlgBody').replaceChildren(...[body].flat());
+  document.getElementById('dlgFoot').replaceChildren(...[foot].flat().filter(Boolean));
+  if (!dlg.open) dlg.showModal();
+}
+function closeDialog() { const d = document.getElementById('dlg'); if (d.open) d.close(); }
+document.getElementById('dlgClose').addEventListener('click', closeDialog);
+
+function field(label, input) { return el('label', { class: 'field' }, el('span', {}, label), input); }
+
+function openTaskEditor(id) {
+  const t = getTask(id);
+  if (!t) return;
+  const f = {
+    title: el('input', { type: 'text', value: t.title, maxlength: 500 }),
+    notes: el('textarea', { placeholder: 'Notes (plain text)' }),
+    section: el('select', {}, options(SECTIONS, t.section)),
+    parent: el('select', {}),
+    status: el('select', {}, options(STATUSES, t.status)),
+    priority: el('select', {}, options(PRIORITIES, t.priority)),
+    dueDate: el('input', { type: 'date', value: t.dueDate || '' }),
+    blockedBy: el('input', { type: 'text', value: t.blockedBy, placeholder: 'What is blocking this?' }),
+    waitingOn: el('input', { type: 'text', value: t.waitingOn, placeholder: 'Who or what are you waiting on?' }),
+    followUpDate: el('input', { type: 'date', value: t.followUpDate || '' }),
+  };
+  f.notes.value = t.notes;
+  const excluded = new Set([t.id, ...descendantsOf(t.id).map(d => d.id)]);
+  const fillParents = () => {
+    const sec = f.section.value;
+    const opts = [el('option', { value: '' }, '— None (main task) —')];
+    const walk = (pid, depth) => childrenOf(pid, sec).forEach(c => {
+      if (excluded.has(c.id)) return;
+      opts.push(el('option', { value: c.id, selected: c.id === t.parentId }, `${'  '.repeat(depth)}${depth ? '└ ' : ''}${c.title || 'Untitled'}`));
+      walk(c.id, depth + 1);
+    });
+    walk(null, 0);
+    f.parent.replaceChildren(...opts);
+  };
+  fillParents();
+  f.section.addEventListener('change', fillParents);
+
+  const save = () => {
+    const section = f.section.value, parentId = f.parent.value || null;
+    const changes = {
+      title: f.title.value.trim() || 'Untitled', notes: f.notes.value,
+      status: f.status.value, priority: f.priority.value,
+      dueDate: f.dueDate.value || null, blockedBy: f.blockedBy.value.trim(),
+      waitingOn: f.waitingOn.value.trim(), followUpDate: f.followUpDate.value || null,
+    };
+    const fresh = getTask(t.id);
+    let updated = { ...fresh, ...changes,
+      completedAt: changes.status === 'done' ? (fresh.completedAt || nowIso()) : null };
+    if (section !== fresh.section || parentId !== fresh.parentId) {
+      updated = { ...updated, section, parentId, sortOrder: nextSortOrder(parentId, section) };
+      upsertMany('tasksById', [updated, ...descendantsOf(t.id).map(d => ({ ...d, section }))]);
+    } else upsertItem('tasksById', updated);
+    return updated;
+  };
+  const ctime = new Date(t.createdAt).toLocaleString(), utime = new Date(t.updatedAt).toLocaleString();
+  openDialog('Edit task', [
+    field('Title', f.title),
+    el('div', { class: 'two' }, field('Section', f.section), field('Parent task', f.parent)),
+    el('div', { class: 'two' }, field('Status', f.status), field('Priority', f.priority)),
+    field('Due date', f.dueDate),
+    field('Blocked by', f.blockedBy),
+    el('div', { class: 'two' }, field('Waiting on', f.waitingOn), field('Follow-up date', f.followUpDate)),
+    field('Notes', f.notes),
+    el('div', { class: 'row small muted' }, 'Order among siblings:',
+      el('button', { class: 'btn small', type: 'button', onclick: () => { save(); moveSibling(getTask(t.id), -1); render(); } }, '↑ Up'),
+      el('button', { class: 'btn small', type: 'button', onclick: () => { save(); moveSibling(getTask(t.id), 1); render(); } }, '↓ Down')),
+    el('p', { class: 'small muted' }, `Created ${ctime} · Updated ${utime}`),
+  ], [
+    el('div', { class: 'left' },
+      el('button', { class: 'btn danger', onclick: () => {
+        const n = descendantsOf(t.id).filter(d => !d.deletedAt).length;
+        softDeleteTask(getTask(t.id)); closeDialog(); render();
+        toast(n ? `Moved to recycle bin with ${n} subtask${n === 1 ? '' : 's'}` : 'Moved to recycle bin');
+      } }, 'Delete'),
+      el('button', { class: 'btn', onclick: () => {
+        upsertItem('tasksById', { ...save(), archivedAt: nowIso() }); closeDialog(); render(); toast('Archived');
+      } }, 'Archive')),
+    el('button', { class: 'btn', onclick: () => {
+      const u = save(); closeDialog(); clearSearch();
+      ui.tab = u.section; if (u.section !== 'inbox') ui.viewMode[u.section] = 'map';
+      addingUnder = u.id; delete ui.collapsed[u.id]; saveUi(); render();
+    } }, 'Add subtask'),
+    el('button', { class: 'btn primary', onclick: () => { save(); closeDialog(); render(); } }, 'Save'),
+  ]);
+  setTimeout(() => f.title.focus(), 0);
+}
+
+function openQuickAdd() {
+  const input = el('input', { type: 'text', placeholder: 'What needs doing?', maxlength: 500 });
+  const section = el('select', {}, options(SECTIONS, 'inbox'));
+  const add = () => { if (addTask(input.value, section.value)) { toast(`Added to ${SECTIONS[section.value]}`); input.value = ''; render(); input.focus(); } };
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+  openDialog('Quick add', [field('Task', input), field('Add to', section)],
+    [el('button', { class: 'btn', onclick: closeDialog }, 'Close'), el('button', { class: 'btn primary', onclick: add }, 'Add')]);
+  setTimeout(() => input.focus(), 0);
+}
+document.getElementById('quickAddBtn').addEventListener('click', openQuickAdd);
+
+/* ---------- Routines view ---------- */
+function renderRoutines() {
+  const k = todayKey();
+  const filt = ui.routineFilter;
+  const routines = liveRoutines().filter(r => filt === 'all' || r.section === filt)
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt));
+  const due = routines.filter(r => isDueOn(r, k));
+  const doneCount = due.filter(r => r.history[k] === 'done').length;
+
+  const head = el('div', { class: 'row spread' },
+    el('div', {}, el('h2', {}, 'Routines'), el('div', { class: 'muted small' }, `Today · ${fmtLong(k)}`)),
+    el('div', { class: 'seg', role: 'group' }, ...[['all', 'All'], ['personal', 'Personal'], ['work', 'Work']].map(([v, l]) =>
+      el('button', { 'aria-pressed': filt === v ? 'true' : 'false', onclick: () => { ui.routineFilter = v; saveUi(); render(); } }, l))));
+
+  const p = { done: doneCount, total: due.length };
+  const todayCard = el('div', { class: 'card' },
+    el('div', { class: 'bar-row' }, el('span', { class: 'label' }, `${doneCount} of ${due.length} done today`),
+      el('span', { class: 'bar' }, el('i', { style: `width:${pctOf(p)}%` })), el('span', { class: 'pct' }, `${pctOf(p)}%`)));
+  if (!due.length) todayCard.append(el('div', { class: 'empty' }, routines.length ? 'Nothing scheduled today.' : 'No routines yet. Add one below.'));
+  for (const [period, label] of Object.entries(PERIODS)) {
+    const items = due.filter(r => r.period === period);
+    if (!items.length) continue;
+    todayCard.append(el('div', { class: 'period-title' }, label));
+    for (const r of items) {
+      const h = r.history[k], streak = streakOf(r);
+      todayCard.append(el('div', { class: `routine-row${h === 'done' ? ' is-done' : h === 'skipped' ? ' is-skipped' : ''}` },
+        el('input', { type: 'checkbox', checked: h === 'done', disabled: h === 'skipped', 'aria-label': 'Done today',
+          onchange: e => { setRoutineDay(r, k, e.target.checked ? 'done' : null); render(); } }),
+        el('div', { class: 'grow' },
+          el('button', { class: 'title-btn rt-title', style: 'padding:0', onclick: () => openRoutineEditor(r.id) }, r.title || 'Untitled'),
+          el('div', { class: 'path' }, [SECTIONS[r.section], r.reminderTime ? `⏰ ${r.reminderTime}` : null, h === 'skipped' ? 'Skipped today' : null].filter(Boolean).join(' · '))),
+        streak ? el('span', { class: 'streak', title: 'Current streak' }, `🔥 ${streak}`) : null,
+        h === 'done' ? null : el('button', { class: 'btn small', onclick: () => { setRoutineDay(r, k, h === 'skipped' ? null : 'skipped'); render(); } },
+          h === 'skipped' ? 'Undo skip' : 'Skip')));
+    }
+  }
+
+  // Add routine
+  const title = el('input', { type: 'text', placeholder: 'New routine, e.g. "Stretch for 10 minutes"', maxlength: 300, class: 'grow' });
+  const period = el('select', { 'aria-label': 'Time of day' }, options(PERIODS, 'morning'));
+  const section = el('select', { 'aria-label': 'Section' }, options({ personal: 'Personal', work: 'Work' }, filt === 'work' ? 'work' : 'personal'));
+  const addForm = el('form', { class: 'row', style: 'margin-bottom:6px', onsubmit: e => {
+      e.preventDefault();
+      if (!title.value.trim()) return;
+      const order = liveRoutines().length ? Math.max(...liveRoutines().map(r => r.sortOrder)) + 1 : 0;
+      upsertItem('routinesById', newRoutine({ title: title.value.trim(), period: period.value, section: section.value, sortOrder: order }));
+      render(); toast('Routine added (daily). Tap it to change the schedule.');
+    } }, title, period, section, el('button', { class: 'btn primary', type: 'submit' }, 'Add'));
+
+  const manage = el('div', { class: 'card' }, el('h3', {}, 'All routines'), addForm);
+  for (const r of routines) {
+    const paused = isPaused(r, k);
+    manage.append(el('div', { class: 'routine-row' },
+      el('div', { class: 'grow' },
+        el('button', { class: 'title-btn', style: 'padding:0', onclick: () => openRoutineEditor(r.id) }, r.title || 'Untitled'),
+        el('div', { class: 'path' }, [SECTIONS[r.section], PERIODS[r.period], frequencyText(r), r.reminderTime ? `⏰ ${r.reminderTime}` : null].filter(Boolean).join(' · '))),
+      paused ? el('span', { class: 'tag warn' }, r.pausedTo ? `Paused until ${fmtDate(r.pausedTo)}` : 'Paused') : null,
+      el('span', { class: 'streak' }, streakOf(r) ? `🔥 ${streakOf(r)}` : ''),
+      el('button', { class: 'btn small', onclick: () => openRoutineEditor(r.id) }, 'Edit')));
+  }
+  return [head, el('div', { style: 'height:12px' }), todayCard, manage];
+}
+
+function monthGrid(r, year, month) {
+  const k = todayKey(), start = startKeyOf(r);
+  const first = new Date(year, month, 1), days = new Date(year, month + 1, 0).getDate();
+  const offset = (first.getDay() + 6) % 7; // Monday first
+  const grid = el('div', { class: 'grid' }, ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(d => el('div', { class: 'dow' }, d)));
+  for (let i = 0; i < offset; i++) grid.append(el('div'));
+  let done = 0, scheduled = 0;
+  for (let d = 1; d <= days; d++) {
+    const key = dateKey(new Date(year, month, d));
+    let cls = 'off', label = 'Not scheduled';
+    const h = r.history[key];
+    if (h === 'done') { cls = 'done'; label = 'Done'; }
+    else if (h === 'skipped') { cls = 'skipped'; label = 'Skipped'; }
+    else if (key >= start && isScheduled(r, key) && isPaused(r, key)) { cls = 'paused'; label = 'Paused'; }
+    else if (key >= start && isScheduled(r, key)) { cls = key < k ? 'missed' : ''; label = key < k ? 'Missed' : key === k ? 'Today' : 'Upcoming'; }
+    if (key >= start && key <= k && isDueOn(r, key)) { scheduled++; if (h === 'done') done++; }
+    grid.append(el('div', { class: `cell ${cls}${key === k ? ' today' : ''}`, title: `${fmtDate(key)}: ${label}` }, String(d)));
+  }
+  return { grid, done, scheduled };
+}
+
+function openRoutineEditor(id) {
+  const r = state.routinesById[id];
+  if (!r) return;
+  const f = {
+    title: el('input', { type: 'text', value: r.title, maxlength: 300 }),
+    section: el('select', {}, options({ personal: 'Personal', work: 'Work' }, r.section)),
+    period: el('select', {}, options(PERIODS, r.period)),
+    frequency: el('select', {}, options(FREQUENCIES, r.frequency)),
+    weekday: el('select', {}, DOW.map((d, i) => el('option', { value: i, selected: i === r.weekday }, d))),
+    monthDay: el('input', { type: 'number', min: 1, max: 31, value: r.monthDay }),
+    reminderTime: el('input', { type: 'time', value: r.reminderTime || '' }),
+    pausedFrom: el('input', { type: 'date', value: r.pausedFrom || '' }),
+    pausedTo: el('input', { type: 'date', value: r.pausedTo || '' }),
+  };
+  const dayBoxes = DOW.map((d, i) => el('input', { type: 'checkbox', value: i, checked: r.days.includes(i) }));
+  const daysRow = field('Days', el('div', { class: 'days' }, [1, 2, 3, 4, 5, 6, 0].map(i => el('label', {}, dayBoxes[i], DOW[i]))));
+  const weekdayRow = field('Day of the week', f.weekday);
+  const monthDayRow = field('Day of the month (uses the last day in shorter months)', f.monthDay);
+  const syncFreq = () => {
+    daysRow.hidden = f.frequency.value !== 'days';
+    weekdayRow.hidden = f.frequency.value !== 'weekly';
+    monthDayRow.hidden = f.frequency.value !== 'monthly';
+  };
+  f.frequency.addEventListener('change', syncFreq); syncFreq();
+
+  let ym = { y: new Date().getFullYear(), m: new Date().getMonth() };
+  const gridBox = el('div');
+  const drawGrid = () => {
+    const { grid, done, scheduled } = monthGrid(state.routinesById[id], ym.y, ym.m);
+    const label = new Date(ym.y, ym.m, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    gridBox.replaceChildren(
+      el('div', { class: 'row spread' },
+        el('button', { class: 'btn small', type: 'button', onclick: () => { ym = ym.m ? { y: ym.y, m: ym.m - 1 } : { y: ym.y - 1, m: 11 }; drawGrid(); } }, '‹'),
+        el('strong', {}, label), el('span', { class: 'muted small' }, scheduled ? `${done}/${scheduled} done` : ''),
+        el('button', { class: 'btn small', type: 'button', onclick: () => { ym = ym.m === 11 ? { y: ym.y + 1, m: 0 } : { y: ym.y, m: ym.m + 1 }; drawGrid(); } }, '›')),
+      grid,
+      el('div', { class: 'legend' },
+        ...[['var(--done)', 'Done'], ['var(--line)', 'Skipped'], ['var(--danger-soft)', 'Missed']].map(([c, l]) =>
+          el('span', {}, el('i', { style: `background:${c}` }), l))));
+  };
+  drawGrid();
+
+  const save = () => {
+    upsertItem('routinesById', { ...state.routinesById[id],
+      title: f.title.value.trim() || 'Untitled', section: f.section.value, period: f.period.value,
+      frequency: f.frequency.value, days: dayBoxes.filter(b => b.checked).map(b => +b.value),
+      weekday: +f.weekday.value, monthDay: +f.monthDay.value || 1,
+      reminderTime: f.reminderTime.value || null,
+      pausedFrom: f.pausedFrom.value || null, pausedTo: f.pausedFrom.value ? (f.pausedTo.value || null) : null });
+  };
+  openDialog('Edit routine', [
+    field('Title', f.title),
+    el('div', { class: 'two' }, field('Section', f.section), field('Time of day', f.period)),
+    el('div', { class: 'two' }, field('Repeats', f.frequency), field('Reminder time (reminders arrive in a later round)', f.reminderTime)),
+    daysRow, weekdayRow, monthDayRow,
+    el('div', { class: 'two' }, field('Pause from', f.pausedFrom), field('Pause until (blank = until resumed)', f.pausedTo)),
+    el('div', { class: 'row', style: 'margin:-4px 0 12px' },
+      el('button', { class: 'btn small', type: 'button', onclick: () => { f.pausedFrom.value = todayKey(); f.pausedTo.value = ''; } }, 'Pause from today'),
+      el('button', { class: 'btn small', type: 'button', onclick: () => { f.pausedFrom.value = ''; f.pausedTo.value = ''; } }, 'Resume')),
+    el('h3', {}, `History · current streak ${streakOf(r)}`),
+    gridBox,
+  ], [
+    el('div', { class: 'left' }, el('button', { class: 'btn danger', onclick: () => {
+      upsertItem('routinesById', { ...state.routinesById[id], deletedAt: nowIso() }); closeDialog(); render(); toast('Routine moved to recycle bin');
+    } }, 'Delete')),
+    el('button', { class: 'btn', onclick: closeDialog }, 'Cancel'),
+    el('button', { class: 'btn primary', onclick: () => { save(); closeDialog(); render(); } }, 'Save'),
+  ]);
+}
+
+/* ---------- Progress view ---------- */
+function statGrid(c) {
+  return el('div', { class: 'stats' }, [['done', 'Done'], ['doing', 'Doing'], ['stuck', 'Stuck'], ['todo', 'To do'], ['overdue', 'Overdue']]
+    .map(([k, l]) => el('div', { class: 'stat' }, el('b', { style: k === 'overdue' && c[k] ? 'color:var(--danger)' : `color:var(--${k === 'overdue' ? 'text' : k})` }, String(c[k])), el('span', {}, l))));
+}
+function barRow(label, p, onclick) {
+  return el('div', { class: 'bar-row' },
+    onclick ? el('button', { class: 'title-btn label', style: 'padding:0', onclick }, label) : el('span', { class: 'label' }, label),
+    el('span', { class: 'bar' }, el('i', { style: `width:${pctOf(p)}%` })),
+    el('span', { class: 'pct', title: `${p.done} of ${p.total}` }, `${pctOf(p)}%`));
+}
+function renderProgress() {
+  const both = ['personal', 'work'];
+  const overall = both.map(sectionProgress).reduce((a, b) => ({ done: a.done + b.done, total: a.total + b.total }), { done: 0, total: 0 });
+  const allVisible = both.flatMap(s => visibleTasks(s));
+  const out = [el('h2', { style: 'margin-bottom:12px' }, 'Progress'),
+    el('div', { class: 'card' }, el('h3', {}, 'Overall'), barRow('Personal + Work', overall), statGrid(countsOf(allVisible)),
+      el('p', { class: 'small muted', style: 'margin:0' }, 'Bars count the smallest steps (tasks with no subtasks).'))];
+  for (const s of both) {
+    const roots = childrenOf(null, s);
+    out.push(el('div', { class: 'card' }, el('h3', {}, SECTIONS[s]), barRow('Whole section', sectionProgress(s)),
+      statGrid(countsOf(visibleTasks(s))),
+      roots.length ? roots.map(t => barRow(t.title || 'Untitled', progressOf(t.id), () => openTaskEditor(t.id)))
+                   : el('div', { class: 'muted small' }, 'No main tasks yet.')));
+  }
+  return out;
+}
+
+/* ---------- Recycle bin and archive ---------- */
+function renderBin() {
+  const deletedTasks = allTasks().filter(t => t.deletedAt && !(t.parentId && getTask(t.parentId) && getTask(t.parentId).deletedAt === t.deletedAt))
+    .sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+  const deletedRoutines = allRoutines().filter(r => r.deletedAt).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+  const archived = allTasks().filter(t => t.archivedAt && !t.deletedAt).sort((a, b) => b.archivedAt.localeCompare(a.archivedAt));
+
+  const binCard = el('div', { class: 'card' }, el('div', { class: 'row spread' }, el('h3', { style: 'margin:0' }, 'Deleted'),
+    (deletedTasks.length || deletedRoutines.length) ? el('button', { class: 'btn small danger', onclick: () => {
+      if (!confirm('Permanently delete everything in the recycle bin? This cannot be undone.')) return;
+      for (const t of allTasks().filter(t => t.deletedAt)) delete state.tasksById[t.id];
+      for (const r of deletedRoutines) delete state.routinesById[r.id];
+      saveState(); render(); toast('Recycle bin emptied');
+    } }, 'Empty bin') : null));
+  if (!deletedTasks.length && !deletedRoutines.length) binCard.append(el('div', { class: 'empty' }, 'The recycle bin is empty.'));
+  for (const t of deletedTasks) {
+    const n = descendantsOf(t.id).filter(d => d.deletedAt === t.deletedAt).length;
+    binCard.append(el('div', { class: 'list-row' },
+      el('div', { class: 'grow' }, el('span', {}, t.title || 'Untitled'),
+        el('span', { class: 'path' }, [`Task · ${SECTIONS[t.section]}`, n ? `${n} subtask${n === 1 ? '' : 's'}` : null,
+          `deleted ${new Date(t.deletedAt).toLocaleDateString()}`].filter(Boolean).join(' · '))),
+      el('button', { class: 'btn small', onclick: () => { restoreTask(t); render(); toast('Restored'); } }, 'Restore'),
+      el('button', { class: 'btn small danger', onclick: () => { if (confirm('Delete this task forever?')) { purgeTask(t); render(); } } }, 'Delete forever')));
+  }
+  for (const r of deletedRoutines) {
+    binCard.append(el('div', { class: 'list-row' },
+      el('div', { class: 'grow' }, el('span', {}, r.title || 'Untitled'),
+        el('span', { class: 'path' }, `Routine · ${SECTIONS[r.section]} · deleted ${new Date(r.deletedAt).toLocaleDateString()}`)),
+      el('button', { class: 'btn small', onclick: () => { upsertItem('routinesById', { ...r, deletedAt: null }); render(); toast('Restored'); } }, 'Restore'),
+      el('button', { class: 'btn small danger', onclick: () => { if (confirm('Delete this routine forever?')) { purgeItem('routinesById', r.id); render(); } } }, 'Delete forever')));
+  }
+
+  const archCard = el('div', { class: 'card' }, el('h3', {}, 'Archived tasks'));
+  if (!archived.length) archCard.append(el('div', { class: 'muted small' }, 'Nothing archived. Use Archive in a task to put finished work away.'));
+  for (const t of archived) {
+    archCard.append(el('div', { class: 'list-row' },
+      el('div', { class: 'grow' }, el('span', {}, t.title || 'Untitled'),
+        el('span', { class: 'path' }, [SECTIONS[t.section], pathText(t) || null, `archived ${new Date(t.archivedAt).toLocaleDateString()}`].filter(Boolean).join(' · '))),
+      el('button', { class: 'btn small', onclick: () => { upsertItem('tasksById', { ...t, archivedAt: null }); render(); toast('Unarchived'); } }, 'Unarchive')));
+  }
+  return [el('h2', { style: 'margin-bottom:12px' }, 'Recycle bin'), binCard, archCard];
+}
+
+/* ---------- Backup: export and import ---------- */
+function backupJson() {
+  return JSON.stringify({ app: 'planner', schemaVersion: SCHEMA_VERSION, exportedAt: nowIso(),
+    tasksById: state.tasksById, routinesById: state.routinesById, logsById: state.logsById, notesById: state.notesById }, null, 2);
+}
+function markBackedUp() { state.settings.lastBackupAt = nowIso(); ui.bannerSnoozedUntil = null; saveState(); saveUi(); }
+function exportFile() {
+  const blob = new Blob([backupJson()], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `planner-backup-${todayKey()}.json`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  markBackedUp(); toast('Backup downloaded');
+}
+async function copyBackup() {
+  const text = backupJson();
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    const ta = el('textarea', { style: 'position:fixed;opacity:0' }); ta.value = text;
+    document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove();
+  }
+  markBackedUp(); toast('Backup JSON copied'); render();
+}
+function importBackup(text, mode) {
+  let raw;
+  try { raw = JSON.parse(text); } catch { toast('That is not valid JSON.'); return false; }
+  if (!raw || typeof raw !== 'object' || typeof raw.schemaVersion !== 'number' || !COLLECTIONS.some(c => raw[c] && typeof raw[c] === 'object')) {
+    toast('This does not look like a planner backup.'); return false;
+  }
+  if (raw.schemaVersion > SCHEMA_VERSION) { toast('This backup is from a newer version of the planner.'); return false; }
+  const incoming = migrate(raw);
+  const count = COLLECTIONS.reduce((n, c) => n + Object.keys(incoming[c]).length, 0);
+  if (mode === 'replace') {
+    if (!confirm(`Replace ALL current data with this backup (${count} items)? Consider downloading a backup first.`)) return false;
+    const settings = state.settings;
+    state = { ...incoming, settings };
+  } else {
+    let added = 0, updated = 0;
+    for (const c of COLLECTIONS) for (const [id, item] of Object.entries(incoming[c])) {
+      const cur = state[c][id];
+      if (!cur) { state[c][id] = item; added++; }
+      else if (item.updatedAt > cur.updatedAt) { state[c][id] = item; updated++; }
+    }
+    repairTree(state.tasksById);
+    toast(`Merged: ${added} added, ${updated} updated`);
+  }
+  saveState(); render();
+  if (mode === 'replace') toast(`Restored ${count} items`);
+  return true;
+}
+function renderBackup() {
+  const last = state.settings.lastBackupAt;
+  const counts = { tasks: allTasks().filter(t => !t.deletedAt).length, routines: liveRoutines().length };
+  const mode = el('select', { 'aria-label': 'Import mode' },
+    el('option', { value: 'merge' }, 'Merge (keep the newer version of each item)'),
+    el('option', { value: 'replace' }, 'Replace (wipe current data first)'));
+  const file = el('input', { type: 'file', accept: '.json,application/json' });
+  const paste = el('textarea', { placeholder: 'Or paste backup JSON here' });
+  return [
+    el('h2', { style: 'margin-bottom:12px' }, 'Backup'),
+    el('div', { class: 'card' },
+      el('h3', {}, 'Save a backup'),
+      el('p', { class: 'muted small', style: 'margin-top:0' },
+        `Your data is stored only in this browser on this device (${counts.tasks} tasks, ${counts.routines} routines). `,
+        'Clearing browser data will erase it, so download a backup regularly. ',
+        last ? `Last backup: ${new Date(last).toLocaleString()}.` : 'No backup made yet.'),
+      el('div', { class: 'row' },
+        el('button', { class: 'btn primary', onclick: () => { exportFile(); render(); } }, 'Download backup file'),
+        el('button', { class: 'btn', onclick: copyBackup }, 'Copy backup JSON'))),
+    el('div', { class: 'card' },
+      el('h3', {}, 'Restore from a backup'),
+      field('How to import', mode),
+      field('Backup file', file),
+      paste,
+      el('div', { class: 'row', style: 'margin-top:10px' },
+        el('button', { class: 'btn primary', onclick: async () => {
+          let text = paste.value.trim();
+          if (!text && file.files[0]) text = await file.files[0].text();
+          if (!text) { toast('Choose a file or paste backup JSON first.'); return; }
+          importBackup(text, mode.value);
+        } }, 'Import'))),
+  ];
+}
+
+/* ---------- Search ---------- */
+function clearSearch() { search = ''; document.getElementById('search').value = ''; }
+function renderSearch() {
+  const q = search.toLowerCase();
+  const hit = (...fields) => fields.some(v => v && v.toLowerCase().includes(q));
+  const tasks = allTasks().filter(t => !t.deletedAt && hit(t.title, t.notes, t.blockedBy, t.waitingOn));
+  const routines = liveRoutines().filter(r => hit(r.title));
+  const out = [el('div', { class: 'row spread', style: 'margin-bottom:12px' },
+    el('h2', {}, 'Search results'), el('button', { class: 'btn small', onclick: () => { clearSearch(); render(); } }, 'Clear'))];
+  const tc = el('div', { class: 'card', style: 'padding:6px 10px' }, el('h3', { style: 'margin:8px 0 0' }, `Tasks (${tasks.length})`));
+  for (const t of tasks) {
+    const row = listRow(t, false, true);
+    if (t.archivedAt || !isVisible(t)) row.append(el('span', { class: 'tag' }, 'Archived'));
+    tc.append(row);
+  }
+  const rc = el('div', { class: 'card', style: 'padding:6px 10px' }, el('h3', { style: 'margin:8px 0 0' }, `Routines (${routines.length})`));
+  for (const r of routines) rc.append(el('div', { class: 'list-row' }, el('div', { class: 'grow' },
+    el('button', { class: 'title-btn', style: 'padding:0', onclick: () => openRoutineEditor(r.id) }, r.title || 'Untitled'),
+    el('span', { class: 'path' }, `${SECTIONS[r.section]} · ${PERIODS[r.period]} · ${frequencyText(r)}`))));
+  if (!tasks.length && !routines.length) out.push(el('div', { class: 'card empty' }, 'No matches.'));
+  else out.push(tc, rc);
+  return out;
+}
+let searchTimer;
+document.getElementById('search').addEventListener('input', e => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { search = e.target.value.trim(); render(); }, 120);
+});
+
+/* ---------- Main render ---------- */
+function render() {
+  const view = document.getElementById('view');
+  const focusedId = document.activeElement && document.activeElement.closest && document.activeElement.closest('.inline-add') ? 'inline' : null;
+  renderTabs(); renderBanner();
+  let content;
+  if (search) content = renderSearch();
+  else switch (ui.tab) {
+    case 'inbox': case 'personal': case 'work': content = renderSection(ui.tab); break;
+    case 'routines': content = renderRoutines(); break;
+    case 'progress': content = renderProgress(); break;
+    case 'bin': content = renderBin(); break;
+    case 'backup': content = renderBackup(); break;
+    default: ui.tab = 'personal'; content = renderSection('personal');
+  }
+  view.replaceChildren(...[content].flat());
+  if (focusedId) { const i = view.querySelector('.inline-add input'); if (i) i.focus(); }
+}
+
+// Keyboard: "/" to search, "n" for quick add.
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input, textarea, select') || document.getElementById('dlg').open || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === '/') { e.preventDefault(); document.getElementById('search').focus(); }
+  else if (e.key === 'n') { e.preventDefault(); openQuickAdd(); }
+});
+// Pick up changes made in another tab of the same browser.
+window.addEventListener('storage', e => { if (e.key === STORAGE_KEY) { state = loadState(); render(); } });
+// New day: routines reset automatically (history is stored per date, so nothing piles up).
+setInterval(() => { if (todayKey() !== currentDay) { currentDay = todayKey(); render(); } }, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && todayKey() !== currentDay) { currentDay = todayKey(); render(); } });
+
+applyTheme();
+render();
+</script>
+</body>
+</html>
