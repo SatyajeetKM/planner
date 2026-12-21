@@ -254,7 +254,58 @@
   [data-theme="dark"] .toast button { background: rgba(0,0,0,.08); }
   .confetti { position: fixed; width: 8px; height: 8px; border-radius: 2px; pointer-events: none; z-index: 40; }
 
+  /* Round 2: links, calendar, notes, problems */
+  .links { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 10px; }
+  .links a { font-size: 12.5px; color: var(--accent-text); text-decoration: none; background: var(--accent-soft); padding: 2px 10px; border-radius: 999px; overflow-wrap: anywhere; }
+  .links a:hover { text-decoration: underline; }
+  .prose { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .prose a { color: var(--accent-text); }
+  .tag.focus { color: var(--accent-text); background: var(--accent-soft); font-weight: 650; }
+  .k-meeting { --k: var(--accent); --k-soft: var(--accent-soft); --k-text: var(--accent-text); }
+  .k-event { --k: var(--done); --k-soft: var(--done-soft); --k-text: var(--done); }
+  .k-work { --k: var(--doing); --k-soft: var(--doing-soft); --k-text: var(--doing); }
+  .k-holiday { --k: var(--stuck); --k-soft: var(--stuck-soft); --k-text: var(--stuck); }
+  .k-due { --k: var(--danger); --k-soft: var(--danger-soft); --k-text: var(--danger); }
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .cal .dow { font-size: 11px; color: var(--muted); text-align: center; font-weight: 700; padding: 2px 0 4px; }
+  .cal-cell { border: 1px solid var(--line); background: var(--panel2); border-radius: 10px; min-height: 92px; padding: 4px; text-align: left;
+    display: flex; flex-direction: column; gap: 2px; overflow: hidden; min-width: 0; transition: border-color .2s, box-shadow .2s; }
+  .cal-cell:hover { border-color: var(--line2); }
+  .cal-cell.sel { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .cal-num { font-size: 12px; font-weight: 700; min-width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; }
+  .cal-cell.today .cal-num { background: var(--grad); color: #fff; }
+  .cal-ev { font-size: 11px; line-height: 1.35; padding: 1px 5px; border-radius: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    background: var(--k-soft); color: var(--k-text); font-weight: 600; max-width: 100%; }
+  .cal-more { font-size: 10.5px; color: var(--muted); padding-left: 4px; }
+  .cal-dots { display: none; gap: 3px; flex-wrap: wrap; justify-content: center; }
+  .cal-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--k); }
+  .cal-clash { color: var(--danger); font-size: 12px; font-weight: 800; margin-left: auto; }
+  .ev-row { display: flex; gap: 12px; align-items: flex-start; padding: 10px 6px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .ev-row:last-child { border-bottom: 0; }
+  .ev-row .grow { display: flex; flex-direction: column; }
+  .ev-row .links { margin-bottom: 0; }
+  .ev-time { min-width: 96px; font-variant-numeric: tabular-nums; font-weight: 650; font-size: 13px; padding: 2px 0 2px 9px; border-left: 3px solid var(--k); color: var(--k-text); }
+  .note-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .note-card { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+  .note-card .clamp { max-height: 10.5em; overflow: hidden; font-size: 14px; -webkit-mask-image: linear-gradient(#000 75%, transparent); mask-image: linear-gradient(#000 75%, transparent); }
+  .act.on { color: var(--accent-text); background: var(--accent-soft); }
+  .tag-filter button.tag { border: 0; cursor: pointer; }
+  .tag-filter button.tag[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); font-weight: 650; }
+  .sol-card .try { background: var(--done-soft); border-radius: 10px; padding: 9px 12px; margin: 10px 0 4px; overflow-wrap: anywhere; }
+  .sol-card .try b { color: var(--done); }
+  .kv { margin: 8px 0 0; }
+  .kv dt { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; margin-top: 6px; }
+  .kv dd { margin: 2px 0 0; }
+  .more-list { display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
+  .more-list .btn { padding: 12px 14px; }
+
   @media (max-width: 640px) {
+    .cal { gap: 3px; }
+    .cal-cell { min-height: 50px; padding: 3px 2px; align-items: center; }
+    .cal-ev, .cal-more { display: none; }
+    .cal-dots { display: flex; }
+    .cal-cell > .row { justify-content: center; }
+    .ev-time { min-width: 0; width: 100%; }
     .brand span:not(.logo) { display: none; }
     .brand { margin-right: 0; }
     nav.tabs { display: none; }
@@ -314,17 +365,18 @@
 <script>
 'use strict';
 /* =====================================================================
-   Planner, round 1.
+   Planner, rounds 1 and 2.
    Data lives in the browser (localStorage) until round 3 (Supabase).
    All reads and writes go through loadState(), saveState(), upsertItem()
    and purgeItem() so a sync backend can replace them later.
    All user text is rendered with textContent, never innerHTML.
+   Links are built with document.createElement('a') and only https:// is allowed.
    ===================================================================== */
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2; // 2 adds eventsById (calendar). Version 1 backups import as-is.
 const STORAGE_KEY = 'planner.data.v1';
 const UI_KEY = 'planner.ui.v1';
-const COLLECTIONS = ['tasksById', 'routinesById', 'logsById', 'notesById'];
+const COLLECTIONS = ['tasksById', 'routinesById', 'logsById', 'notesById', 'eventsById'];
 const SECTIONS = { inbox: 'Inbox', personal: 'Personal', work: 'Work' };
 const STATUSES = { todo: 'To do', doing: 'Doing', stuck: 'Stuck', done: 'Done' };
 const PRIORITIES = { high: 'High', medium: 'Medium', low: 'Low' };
@@ -333,6 +385,11 @@ const PERIODS = { morning: 'Morning', work: 'Work', evening: 'Evening' };
 const FREQUENCIES = { daily: 'Daily', weekdays: 'Weekdays', days: 'Chosen days', weekly: 'Weekly', monthly: 'Monthly' };
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const BACKUP_REMINDER_DAYS = 7;
+const STALE_DAYS = 14;
+const TOP_N = 3;
+const OWNER_SECTIONS = { personal: 'Personal', work: 'Work' };
+const EVENT_KINDS = { meeting: 'Meeting', event: 'Appointment', work: 'Work hours', holiday: 'Holiday / day off' };
+const EVENT_REPEATS = { none: 'Does not repeat', daily: 'Every day', weekdays: 'Every weekday', weekly: 'Every week', monthly: 'Every month' };
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 /* ---------- Date helpers (local dates as YYYY-MM-DD) ---------- */
@@ -363,6 +420,9 @@ const TASK_DEFAULTS = {
   blockedBy: '', waitingOn: '', followUpDate: null,
   completedAt: null, archivedAt: null,
   // Reserved for later rounds:
+  focusDate: null,   // set to today's date when picked as one of today's top 3
+  links: [],         // https:// URLs only
+  // Reserved for later rounds:
   tags: [], repeat: null, attachments: [], estimateMinutes: null, actualMinutes: null, meetingId: null,
 };
 const ROUTINE_DEFAULTS = {
@@ -371,16 +431,29 @@ const ROUTINE_DEFAULTS = {
   reminderTime: null, pausedFrom: null, pausedTo: null,
   history: {}, sortOrder: 0,
 };
-const LOG_DEFAULTS = { problem: '', cause: '', methodsTried: '', whatWorked: '', tryFirst: '', date: null, tags: [], taskId: null };
-const NOTE_DEFAULTS = { title: '', body: '' };
+const LOG_DEFAULTS = { problem: '', cause: '', methodsTried: '', whatWorked: '', tryFirst: '', date: null, tags: [], taskId: null,
+  section: 'work', links: [] };
+const NOTE_DEFAULTS = { title: '', body: '', links: [], pinned: false };
+const EVENT_DEFAULTS = { title: '', kind: 'meeting', section: 'work', date: null, startTime: null, endTime: null,
+  repeat: 'none', repeatUntil: null, location: '', notes: '', links: [] };
 
 function newTask(fields) { return normalizeTask({ ...baseItem(), ...fields }); }
 function newRoutine(fields) { return normalizeRoutine({ ...baseItem(), ...fields }); }
+function newLog(fields) { return normalizeLog({ ...baseItem(), ...fields }); }
+function newNote(fields) { return normalizeNote({ ...baseItem(), ...fields }); }
+function newEvent(fields) { return normalizeEvent({ ...baseItem(), ...fields }); }
 
 const str = (v, d = '') => (typeof v === 'string' ? v : d);
 const oneOf = (v, obj, d) => (Object.prototype.hasOwnProperty.call(obj, v) ? v : d);
 const isoOrNull = v => (typeof v === 'string' && !isNaN(Date.parse(v)) ? v : null);
 const keyOrNull = v => (isDateKey(v) ? v : null);
+const timeOrNull = v => (typeof v === 'string' && /^\d{2}:\d{2}$/.test(v) ? v : null);
+const strList = v => (Array.isArray(v) ? v.filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean) : []);
+// Returns a normalised https:// URL, or null for anything else (javascript:, data:, http:, junk).
+function safeUrl(v) {
+  try { const u = new URL(String(v).trim()); return u.protocol === 'https:' ? u.href : null; } catch { return null; }
+}
+const cleanLinks = v => [...new Set(strList(v).map(safeUrl).filter(Boolean))].slice(0, 30);
 
 function normalizeCommon(raw) {
   const t = nowIso();
@@ -404,6 +477,8 @@ function normalizeTask(raw) {
   t.completedAt = isoOrNull(t.completedAt); t.archivedAt = isoOrNull(t.archivedAt);
   t.tags = Array.isArray(t.tags) ? t.tags.filter(x => typeof x === 'string') : [];
   t.attachments = Array.isArray(t.attachments) ? t.attachments : [];
+  t.focusDate = keyOrNull(t.focusDate); t.links = cleanLinks(t.links);
+  t.meetingId = str(t.meetingId) || null;
   return t;
 }
 function normalizeRoutine(raw) {
@@ -425,21 +500,49 @@ function normalizeRoutine(raw) {
   r.sortOrder = Number.isFinite(+r.sortOrder) ? +r.sortOrder : 0;
   return r;
 }
-function normalizeGeneric(raw, defaults) { return { ...defaults, ...raw, ...normalizeCommon(raw) }; }
+function normalizeLog(raw) {
+  const l = { ...LOG_DEFAULTS, ...raw, ...normalizeCommon(raw) };
+  for (const k of ['problem', 'cause', 'methodsTried', 'whatWorked', 'tryFirst']) l[k] = str(l[k]);
+  l.date = keyOrNull(l.date) || dateKey(new Date(l.createdAt));
+  l.tags = [...new Set(strList(l.tags).map(x => x.toLowerCase()))];
+  l.taskId = str(l.taskId) || null;
+  l.section = oneOf(l.section, OWNER_SECTIONS, 'work');
+  l.links = cleanLinks(l.links);
+  return l;
+}
+function normalizeNote(raw) {
+  const n = { ...NOTE_DEFAULTS, ...raw, ...normalizeCommon(raw) };
+  n.title = str(n.title); n.body = str(n.body); n.links = cleanLinks(n.links); n.pinned = n.pinned === true;
+  return n;
+}
+function normalizeEvent(raw) {
+  const e = { ...EVENT_DEFAULTS, ...raw, ...normalizeCommon(raw) };
+  e.title = str(e.title); e.location = str(e.location); e.notes = str(e.notes);
+  e.kind = oneOf(e.kind, EVENT_KINDS, 'meeting');
+  e.section = oneOf(e.section, OWNER_SECTIONS, 'work');
+  e.date = keyOrNull(e.date) || dateKey(new Date(e.createdAt));
+  e.startTime = timeOrNull(e.startTime);
+  e.endTime = e.startTime ? timeOrNull(e.endTime) : null;
+  e.repeat = oneOf(e.repeat, EVENT_REPEATS, 'none');
+  e.repeatUntil = e.repeat === 'none' ? null : keyOrNull(e.repeatUntil);
+  e.links = cleanLinks(e.links);
+  return e;
+}
 const NORMALIZERS = {
   tasksById: normalizeTask, routinesById: normalizeRoutine,
-  logsById: r => normalizeGeneric(r, LOG_DEFAULTS), notesById: r => normalizeGeneric(r, NOTE_DEFAULTS),
+  logsById: normalizeLog, notesById: normalizeNote, eventsById: normalizeEvent,
 };
 
 /* ---------- Storage layer (swap for Supabase in round 3) ---------- */
 function emptyState() {
-  return { schemaVersion: SCHEMA_VERSION, tasksById: {}, routinesById: {}, logsById: {}, notesById: {},
-           settings: { lastBackupAt: null } };
+  const s = { schemaVersion: SCHEMA_VERSION, settings: { lastBackupAt: null } };
+  for (const c of COLLECTIONS) s[c] = {};
+  return s;
 }
 function migrate(raw) {
   const s = emptyState();
   if (!raw || typeof raw !== 'object') return s;
-  // Future: if (raw.schemaVersion === 1) { ...convert to 2... }
+  // Version 1 -> 2 only added eventsById, so older data needs no conversion.
   for (const c of COLLECTIONS) {
     const src = raw[c];
     if (!src || typeof src !== 'object') continue;
@@ -490,8 +593,9 @@ function purgeItem(collection, id) { delete state[collection][id]; saveState(); 
 
 /* ---------- UI preferences (per device, not part of backup) ---------- */
 function loadUi() {
-  const d = { tab: 'personal', viewMode: {}, collapsed: {}, theme: 'auto', listFilter: { status: 'open', priority: 'all' },
-              routineFilter: 'all', bannerSnoozedUntil: null };
+  const d = { tab: 'today', viewMode: {}, collapsed: {}, theme: 'auto', listFilter: { status: 'open', priority: 'all' },
+              routineFilter: 'all', bannerSnoozedUntil: null, calDay: null, calMonth: null,
+              problemMode: 'log', problemTag: null };
   try { return { ...d, ...(JSON.parse(localStorage.getItem(UI_KEY)) || {}) }; } catch { return d; }
 }
 function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch {} }
@@ -556,6 +660,13 @@ const ICONS = {
   list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
   sunrise: 'M17 18a5 5 0 0 0-10 0M12 2v7M4.2 10.2l1.4 1.4M1 18h2M21 18h2M18.4 11.6l1.4-1.4M23 22H1M8 6l4-4 4 4',
   moonset: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
+  today: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
+  calendar: 'M3 5h18v16H3zM16 3v4M8 3v4M3 10h18',
+  notes: 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5',
+  problems: 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z',
+  star: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  pin: 'M12 17v5M9 3h6l-1 7 4 3v2H6v-2l4-3z',
 };
 function icon(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -564,6 +675,45 @@ function icon(name) {
   path.setAttribute('d', ICONS[name]); svg.append(path);
   return svg;
 }
+/* ---------- Links (https:// only, built with createElement, never innerHTML) ---------- */
+function linkEl(url, label) {
+  const href = safeUrl(url);
+  if (!href) return document.createTextNode(label || String(url));
+  const a = document.createElement('a');
+  a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  if (!label) { const u = new URL(href); label = u.hostname.replace(/^www\./, '') + (u.pathname.length > 1 ? u.pathname : ''); if (label.length > 48) label = label.slice(0, 47) + '…'; }
+  a.textContent = label;
+  return a;
+}
+function linkList(links) {
+  return links && links.length ? el('div', { class: 'links' }, links.map(u => linkEl(u))) : null;
+}
+// Plain text with https:// URLs turned into links. Everything else stays text.
+function linkify(text) {
+  const out = [], re = /https:\/\/[^\s<>"']+/g;
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    const url = m[0].replace(/[.,;:!?)\]}]+$/, '');
+    if (m.index > last) out.push(document.createTextNode(text.slice(last, m.index)));
+    out.push(linkEl(url, url));
+    last = m.index + url.length; re.lastIndex = last;
+  }
+  if (last < text.length) out.push(document.createTextNode(text.slice(last)));
+  return out;
+}
+function linksInput(links) {
+  const ta = el('textarea', { placeholder: 'One https:// link per line', style: 'min-height:60px' });
+  ta.value = (links || []).join('\n');
+  return ta;
+}
+function readLinks(ta) {
+  const parts = ta.value.split(/\s+/).filter(Boolean), ok = cleanLinks(parts);
+  if (parts.map(safeUrl).filter(Boolean).length < parts.length) toast('Only https:// links were kept');
+  return ok;
+}
+const tagsText = tags => tags.join(', ');
+const readTags = v => [...new Set(v.split(',').map(x => x.trim().toLowerCase()).filter(Boolean))].slice(0, 20);
+
 // Progress ring (SVG) for a 0-100 value.
 function ring(pct) {
   const ns = 'http://www.w3.org/2000/svg', r = 32, c = 2 * Math.PI * r;
@@ -635,13 +785,32 @@ function countsOf(tasks) {
   return c;
 }
 const pctOf = p => (p.total ? Math.round(100 * p.done / p.total) : 0);
+const isStale = t => t.status !== 'done' && daysBetween(dateKey(new Date(t.updatedAt)), todayKey()) >= STALE_DAYS;
+// Next action: an unfinished leaf task that is not blocked and not waiting on anyone.
+const isNextAction = t => t.status !== 'done' && !t.blockedBy && !t.waitingOn && !childrenOf(t.id).length;
+const nextActions = section => visibleTasks(section).filter(isNextAction);
+function rankTasks(tasks) {
+  const k = todayKey();
+  return [...tasks].sort((a, b) => isOverdue(b) - isOverdue(a)
+    || (a.dueDate === k ? 0 : 1) - (b.dueDate === k ? 0 : 1)
+    || (b.status === 'doing') - (a.status === 'doing')
+    || PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]
+    || (a.dueDate || '9999').localeCompare(b.dueDate || '9999')
+    || a.createdAt.localeCompare(b.createdAt));
+}
+const focusTasks = () => visibleTasks().filter(t => t.focusDate === todayKey());
+function setFocus(t, on) {
+  if (on && t.focusDate !== todayKey() && focusTasks().length >= TOP_N) { toast(`You already have ${TOP_N} top tasks today. Remove one first.`); return false; }
+  upsertItem('tasksById', { ...t, focusDate: on ? todayKey() : null });
+  return true;
+}
 
 /* ---------- Task actions ---------- */
-function addTask(title, section, parentId = null) {
+function addTask(title, section, parentId = null, extra = {}) {
   title = title.trim();
   if (!title) return null;
   const sec = parentId ? getTask(parentId).section : section;
-  const t = upsertItem('tasksById', newTask({ title, section: sec, parentId, sortOrder: nextSortOrder(parentId, sec) }));
+  const t = upsertItem('tasksById', newTask({ ...extra, title, section: sec, parentId, sortOrder: nextSortOrder(parentId, sec) }));
   flashId = t.id;
   return t;
 }
@@ -740,28 +909,42 @@ document.getElementById('themeBtn').addEventListener('click', () => {
 
 /* ---------- Tabs ---------- */
 const TABS = [
-  ['inbox', 'Inbox', 'Inbox'], ['personal', 'Personal', 'Personal'], ['work', 'Work', 'Work'], ['routines', 'Routines', 'Routines'],
-  ['progress', 'Progress', 'Progress'], ['bin', 'Recycle bin', 'Bin'], ['backup', 'Backup', 'Backup'],
+  ['today', 'Today', 'Today'], ['inbox', 'Inbox', 'Inbox'], ['personal', 'Personal', 'Personal'], ['work', 'Work', 'Work'],
+  ['calendar', 'Calendar', 'Calendar'], ['routines', 'Routines', 'Routines'], ['notes', 'Notes', 'Notes'],
+  ['problems', 'Problems', 'Problems'], ['progress', 'Progress', 'Progress'], ['bin', 'Recycle bin', 'Bin'], ['backup', 'Backup', 'Backup'],
 ];
+const MOBILE_TABS = ['today', 'inbox', 'personal', 'work', 'calendar']; // the rest go under "More" on phones
+function goTab(id) { clearSearch(); ui.tab = id; saveUi(); closeDialog(); render(); window.scrollTo(0, 0); }
+function tabCount(id) {
+  const k = todayKey();
+  if (id === 'inbox') return visibleTasks('inbox').filter(t => !t.parentId && t.status !== 'done').length;
+  if (id === 'routines') return liveRoutines().filter(r => isDueOn(r, k) && !r.history[k]).length;
+  return 0;
+}
 function renderTabs() {
-  const inboxCount = visibleTasks('inbox').filter(t => !t.parentId && t.status !== 'done').length;
-  const todayKeyV = todayKey();
-  const routinesLeft = liveRoutines().filter(r => isDueOn(r, todayKeyV) && !r.history[todayKeyV]).length;
-  const make = short => TABS.map(([id, label, shortLabel]) => {
-    const count = id === 'inbox' ? inboxCount : id === 'routines' ? routinesLeft : 0;
-    return el('button', { role: 'tab', 'aria-selected': !search && ui.tab === id ? 'true' : 'false',
-      onclick: () => { clearSearch(); ui.tab = id; saveUi(); render(); window.scrollTo(0, 0); } },
+  const tabBtn = ([id, label, shortLabel], short) => {
+    const count = tabCount(id);
+    return el('button', { role: 'tab', 'aria-selected': !search && ui.tab === id ? 'true' : 'false', onclick: () => goTab(id) },
       icon(id), short ? shortLabel : label, count ? el('span', { class: 'badge' }, String(count)) : null);
-  });
-  document.getElementById('tabs').replaceChildren(...make(false));
-  document.getElementById('bottomNav').replaceChildren(...make(true));
+  };
+  document.getElementById('tabs').replaceChildren(...TABS.map(t => tabBtn(t, false)));
+  const extra = TABS.filter(([id]) => !MOBILE_TABS.includes(id));
+  const extraCount = extra.reduce((n, [id]) => n + tabCount(id), 0);
+  const moreSelected = !search && !MOBILE_TABS.includes(ui.tab);
+  const moreLabel = moreSelected ? TABS.find(([id]) => id === ui.tab)[2] : 'More';
+  document.getElementById('bottomNav').replaceChildren(
+    ...TABS.filter(([id]) => MOBILE_TABS.includes(id)).map(t => tabBtn(t, true)),
+    el('button', { role: 'tab', 'aria-selected': moreSelected ? 'true' : 'false', onclick: () => openDialog('More', el('div', { class: 'more-list' },
+      extra.map(([id, label]) => el('button', { class: `btn${ui.tab === id ? ' primary' : ''}`, onclick: () => goTab(id) },
+        icon(id), el('span', { class: 'grow', style: 'text-align:left' }, label), tabCount(id) ? el('span', { class: 'badge' }, String(tabCount(id))) : null))), []) },
+      icon(moreSelected ? ui.tab : 'more'), moreLabel, extraCount ? el('span', { class: 'badge' }, String(extraCount)) : null));
 }
 
 /* ---------- Backup reminder banner ---------- */
 function renderBanner() {
   const box = document.getElementById('banner');
   box.replaceChildren();
-  const items = [...allTasks(), ...allRoutines()];
+  const items = COLLECTIONS.flatMap(c => Object.values(state[c]));
   if (!items.length) return;
   if (ui.bannerSnoozedUntil && todayKey() < ui.bannerSnoozedUntil) return;
   const since = state.settings.lastBackupAt || items.map(i => i.createdAt).sort()[0];
@@ -814,6 +997,10 @@ function taskTags(t) {
     t.blockedBy ? el('span', { class: 'tag warn', title: `Blocked by: ${t.blockedBy}` }, 'Blocked') : null,
     t.waitingOn ? el('span', { class: 'tag warn', title: `Waiting on: ${t.waitingOn}` },
       t.followUpDate ? `Waiting · follow up ${fmtDate(t.followUpDate)}` : 'Waiting') : null,
+    t.focusDate === todayKey() && t.status !== 'done' ? el('span', { class: 'tag focus', title: "One of today's top 3" }, '★ Today') : null,
+    isStale(t) ? el('span', { class: 'tag', title: `Not touched for ${STALE_DAYS}+ days` }, 'Stale') : null,
+    t.meetingId && state.eventsById[t.meetingId] ? el('span', { class: 'tag', title: `From meeting: ${state.eventsById[t.meetingId].title}` }, 'Meeting') : null,
+    t.links.length ? el('span', { class: 'tag', title: `${t.links.length} link${t.links.length === 1 ? '' : 's'}` }, `🔗 ${t.links.length}`) : null,
   ];
 }
 function miniProgress(id) {
@@ -901,6 +1088,7 @@ function renderList(section) {
   const f = ui.listFilter;
   let tasks = visibleTasks(section);
   if (f.status === 'open') tasks = tasks.filter(t => t.status !== 'done');
+  else if (f.status === 'next') tasks = tasks.filter(isNextAction);
   else if (f.status !== 'all') tasks = tasks.filter(t => t.status === f.status);
   if (f.priority !== 'all') tasks = tasks.filter(t => t.priority === f.priority);
   tasks.sort((a, b) => (a.status === 'done') - (b.status === 'done')
@@ -910,12 +1098,13 @@ function renderList(section) {
   const setF = (k, v) => { ui.listFilter = { ...f, [k]: v }; saveUi(); render(); };
   const filters = el('div', { class: 'filters' },
     el('select', { 'aria-label': 'Status filter', onchange: e => setF('status', e.target.value) },
-      options({ open: 'Not done', all: 'All statuses', ...STATUSES }, f.status)),
+      options({ open: 'Not done', next: 'Next actions', all: 'All statuses', ...STATUSES }, f.status)),
     el('select', { 'aria-label': 'Priority filter', onchange: e => setF('priority', e.target.value) },
       options({ all: 'All priorities', ...PRIORITIES }, f.priority)),
     el('span', { class: 'muted small' }, `${tasks.length} task${tasks.length === 1 ? '' : 's'}`));
   const card = el('div', { class: 'card list-card' });
-  if (!tasks.length) card.append(el('div', { class: 'empty' }, el('span', { class: 'big' }, isInbox ? '📥' : '✨'), isInbox ? 'Inbox zero. Nice!' : 'Nothing matches these filters.'));
+  if (f.status === 'next') card.append(el('div', { class: 'muted small', style: 'padding:8px 8px 4px' }, 'Next actions: unfinished tasks with no subtasks that are not blocked or waiting on anyone.'));
+  if (!tasks.length) card.append(el('div', { class: 'empty' }, el('span', { class: 'big' }, isInbox ? '📥' : '✨'), isInbox && f.status === 'open' ? 'Inbox zero. Nice!' : 'Nothing matches these filters.'));
   for (const t of tasks) card.append(listRow(t, isInbox));
   return el('div', {}, filters, card);
 }
@@ -939,7 +1128,9 @@ function openDialog(title, body, foot) {
   const dlg = document.getElementById('dlg');
   document.getElementById('dlgTitle').textContent = title;
   document.getElementById('dlgBody').replaceChildren(...[body].flat());
-  document.getElementById('dlgFoot').replaceChildren(...[foot].flat().filter(Boolean));
+  const footItems = [foot].flat().filter(Boolean);
+  document.getElementById('dlgFoot').replaceChildren(...footItems);
+  document.getElementById('dlgFoot').hidden = !footItems.length;
   if (!dlg.open) dlg.showModal();
 }
 function closeDialog() { const d = document.getElementById('dlg'); if (d.open) d.close(); }
@@ -961,8 +1152,11 @@ function openTaskEditor(id) {
     blockedBy: el('input', { type: 'text', value: t.blockedBy, placeholder: 'What is blocking this?' }),
     waitingOn: el('input', { type: 'text', value: t.waitingOn, placeholder: 'Who or what are you waiting on?' }),
     followUpDate: el('input', { type: 'date', value: t.followUpDate || '' }),
+    focus: el('input', { type: 'checkbox', checked: t.focusDate === todayKey() }),
+    links: linksInput(t.links),
   };
   f.notes.value = t.notes;
+  const meeting = t.meetingId ? state.eventsById[t.meetingId] : null;
   const excluded = new Set([t.id, ...descendantsOf(t.id).map(d => d.id)]);
   const fillParents = () => {
     const sec = f.section.value;
@@ -985,8 +1179,12 @@ function openTaskEditor(id) {
       status: f.status.value, priority: f.priority.value,
       dueDate: f.dueDate.value || null, blockedBy: f.blockedBy.value.trim(),
       waitingOn: f.waitingOn.value.trim(), followUpDate: f.followUpDate.value || null,
+      links: readLinks(f.links),
     };
     const fresh = getTask(t.id);
+    const othersFocused = focusTasks().filter(x => x.id !== t.id).length;
+    if (f.focus.checked && fresh.focusDate !== todayKey() && othersFocused >= TOP_N) toast(`Already ${TOP_N} top tasks today, so this one was not added.`);
+    changes.focusDate = f.focus.checked && (fresh.focusDate === todayKey() || othersFocused < TOP_N) ? todayKey() : (f.focus.checked ? fresh.focusDate : null);
     let updated = { ...fresh, ...changes,
       completedAt: changes.status === 'done' ? (fresh.completedAt || nowIso()) : null };
     if (section !== fresh.section || parentId !== fresh.parentId) {
@@ -1003,7 +1201,12 @@ function openTaskEditor(id) {
     field('Due date', f.dueDate),
     field('Blocked by', f.blockedBy),
     el('div', { class: 'two' }, field('Waiting on', f.waitingOn), field('Follow-up date', f.followUpDate)),
+    el('label', { class: 'row', style: 'margin:-4px 0 14px' }, f.focus, `One of today's top ${TOP_N}`),
     field('Notes', f.notes),
+    field('Links', f.links), linkList(t.links),
+    meeting ? el('p', { class: 'small' }, 'From meeting: ',
+      el('button', { class: 'btn small', type: 'button', onclick: () => { save(); openEventEditor(meeting.id); } },
+        `${meeting.title || 'Untitled'} · ${fmtDate(meeting.date)}`)) : null,
     el('div', { class: 'row small muted' }, 'Order among siblings:',
       el('button', { class: 'btn small', type: 'button', onclick: () => { save(); moveSibling(getTask(t.id), -1); render(); } }, '↑ Up'),
       el('button', { class: 'btn small', type: 'button', onclick: () => { save(); moveSibling(getTask(t.id), 1); render(); } }, '↓ Down')),
@@ -1059,18 +1262,7 @@ function renderRoutines() {
     const items = due.filter(r => r.period === period);
     if (!items.length) continue;
     todayCard.append(el('div', { class: 'period-title' }, { morning: '🌅', work: '💼', evening: '🌙' }[period], label));
-    for (const r of items) {
-      const h = r.history[k], streak = streakOf(r);
-      todayCard.append(el('div', { class: `routine-row${h === 'done' ? ' is-done' : h === 'skipped' ? ' is-skipped' : ''}` },
-        el('input', { type: 'checkbox', class: 'check', checked: h === 'done', disabled: h === 'skipped', 'aria-label': 'Done today',
-          onchange: e => { if (e.target.checked) celebrate(e.target); setRoutineDay(r, k, e.target.checked ? 'done' : null); setTimeout(render, 180); } }),
-        el('div', { class: 'grow' },
-          el('button', { class: 'title-btn rt-title', style: 'padding:0', onclick: () => openRoutineEditor(r.id) }, r.title || 'Untitled'),
-          el('div', { class: 'path' }, [SECTIONS[r.section], r.reminderTime ? `⏰ ${r.reminderTime}` : null, h === 'skipped' ? 'Skipped today' : null].filter(Boolean).join(' · '))),
-        streak ? el('span', { class: 'streak', title: 'Current streak' }, `🔥 ${streak}`) : null,
-        h === 'done' ? null : el('button', { class: 'btn small', onclick: () => { setRoutineDay(r, k, h === 'skipped' ? null : 'skipped'); render(); } },
-          h === 'skipped' ? 'Undo skip' : 'Skip')));
-    }
+    for (const r of items) todayCard.append(routineTodayRow(r, k));
   }
 
   // Add routine
@@ -1097,6 +1289,19 @@ function renderRoutines() {
       el('button', { class: 'btn small', onclick: () => openRoutineEditor(r.id) }, 'Edit')));
   }
   return [head, el('div', { style: 'height:12px' }), todayCard, manage];
+}
+
+function routineTodayRow(r, k, withPeriod) {
+  const h = r.history[k], streak = streakOf(r);
+  return el('div', { class: `routine-row${h === 'done' ? ' is-done' : h === 'skipped' ? ' is-skipped' : ''}` },
+    el('input', { type: 'checkbox', class: 'check', checked: h === 'done', disabled: h === 'skipped', 'aria-label': 'Done today',
+      onchange: e => { if (e.target.checked) celebrate(e.target); setRoutineDay(r, k, e.target.checked ? 'done' : null); setTimeout(render, 180); } }),
+    el('div', { class: 'grow' },
+      el('button', { class: 'title-btn rt-title', style: 'padding:0', onclick: () => openRoutineEditor(r.id) }, r.title || 'Untitled'),
+      el('div', { class: 'path' }, [withPeriod ? PERIODS[r.period] : null, SECTIONS[r.section], r.reminderTime ? `⏰ ${r.reminderTime}` : null, h === 'skipped' ? 'Skipped today' : null].filter(Boolean).join(' · '))),
+    streak ? el('span', { class: 'streak', title: 'Current streak' }, `🔥 ${streak}`) : null,
+    h === 'done' ? null : el('button', { class: 'btn small', onclick: () => { setRoutineDay(r, k, h === 'skipped' ? null : 'skipped'); render(); } },
+      h === 'skipped' ? 'Undo skip' : 'Skip'));
 }
 
 function monthGrid(r, year, month) {
@@ -1190,6 +1395,437 @@ function openRoutineEditor(id) {
   ]);
 }
 
+/* ---------- Calendar logic (events, deadlines, clashes) ---------- */
+const allEvents = () => Object.values(state.eventsById);
+const liveEvents = () => allEvents().filter(e => !e.deletedAt);
+const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const endMin = e => (e.endTime && toMin(e.endTime) > toMin(e.startTime) ? toMin(e.endTime) : toMin(e.startTime) + 30);
+const timeText = e => (e.startTime ? (e.endTime ? `${e.startTime}–${e.endTime}` : e.startTime) : 'All day');
+function occursOn(e, key) {
+  if (key < e.date || (e.repeatUntil && key > e.repeatUntil)) return false;
+  const d = parseKey(key), start = parseKey(e.date);
+  switch (e.repeat) {
+    case 'none': return key === e.date;
+    case 'daily': return true;
+    case 'weekdays': return d.getDay() >= 1 && d.getDay() <= 5;
+    case 'weekly': return d.getDay() === start.getDay();
+    case 'monthly': {
+      const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      return d.getDate() === Math.min(start.getDate(), last);
+    }
+  }
+  return false;
+}
+function eventsOn(key) {
+  return liveEvents().filter(e => occursOn(e, key))
+    .sort((a, b) => (a.startTime || '').localeCompare(b.startTime || '') || a.title.localeCompare(b.title));
+}
+// Clash warnings: meetings or appointments whose times overlap, and meetings on a holiday or day off.
+// Work-hours blocks never clash: meetings are expected to sit inside them.
+function clashesOn(key, list = eventsOn(key)) {
+  const map = new Map();
+  const add = (a, b) => { if (!map.has(a.id)) map.set(a.id, []); map.get(a.id).push(b.title || 'Untitled'); };
+  const busy = list.filter(e => e.kind === 'meeting' || e.kind === 'event');
+  const timed = busy.filter(e => e.startTime);
+  for (let i = 0; i < timed.length; i++) for (let j = i + 1; j < timed.length; j++) {
+    const a = timed[i], b = timed[j];
+    if (toMin(a.startTime) < endMin(b) && toMin(b.startTime) < endMin(a)) { add(a, b); add(b, a); }
+  }
+  for (const h of list.filter(e => e.kind === 'holiday')) for (const m of busy.filter(e => e.kind === 'meeting')) { add(m, h); add(h, m); }
+  return map;
+}
+const deadlinesOn = key => visibleTasks().filter(t => t.dueDate === key && t.status !== 'done');
+const followUpsOn = key => visibleTasks().filter(t => t.followUpDate === key && t.waitingOn && t.status !== 'done');
+const meetingTasks = id => allTasks().filter(t => t.meetingId === id && !t.deletedAt);
+
+function eventRow(e, clashes) {
+  const clash = clashes && clashes.get(e.id);
+  return el('div', { class: `ev-row k-${e.kind}` },
+    el('div', { class: 'ev-time' }, timeText(e)),
+    el('div', { class: 'grow' },
+      el('button', { class: 'title-btn', style: 'padding:0', onclick: () => openEventEditor(e.id) }, e.title || 'Untitled'),
+      el('div', { class: 'path' }, [EVENT_KINDS[e.kind], OWNER_SECTIONS[e.section], e.location || null,
+        e.repeat !== 'none' ? EVENT_REPEATS[e.repeat] : null].filter(Boolean).join(' · ')),
+      clash ? el('span', { class: 'tag overdue', style: 'align-self:flex-start;margin-top:4px' }, `⚠ Clashes with ${clash.join(', ')}`) : null,
+      linkList(e.links)),
+    e.kind === 'meeting' && meetingTasks(e.id).length ? el('span', { class: 'tag', title: 'Action points' },
+      `${meetingTasks(e.id).filter(t => t.status === 'done').length}/${meetingTasks(e.id).length} actions`) : null);
+}
+
+/* ---------- Today view ---------- */
+function renderToday() {
+  const k = todayKey();
+  const hour = new Date().getHours();
+  const hello = hour < 5 ? 'Working late' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const evs = eventsOn(k), clashes = clashesOn(k, evs);
+  const routines = liveRoutines().filter(r => isDueOn(r, k))
+    .sort((a, b) => Object.keys(PERIODS).indexOf(a.period) - Object.keys(PERIODS).indexOf(b.period) || a.sortOrder - b.sortOrder);
+  const open = visibleTasks().filter(t => t.status !== 'done');
+  const top = rankTasks(focusTasks());
+  const overdue = rankTasks(open.filter(isOverdue));
+  const dueToday = rankTasks(open.filter(t => t.dueDate === k));
+  const followUps = open.filter(t => t.waitingOn && t.followUpDate && t.followUpDate <= k)
+    .sort((a, b) => a.followUpDate.localeCompare(b.followUpDate));
+  const stale = open.filter(t => isStale(t) && !childrenOf(t.id).length).sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
+  const routinesDone = routines.filter(r => r.history[k] === 'done').length;
+  const topDone = top.filter(t => t.status === 'done').length;
+  const chip = (n, label, color) => el('span', { class: 'chip', style: `color:var(--${color});background:var(--${color}-soft)` }, el('b', {}, String(n)), label);
+
+  const hero = el('div', { class: 'card hero' },
+    ring(pctOf({ done: routinesDone + topDone, total: routines.length + top.length })),
+    el('div', { class: 'grow' },
+      el('div', { class: 'hello' }, `${hello} · ${fmtLong(k)}`),
+      el('h2', {}, 'Today'),
+      el('div', { class: 'chips' },
+        chip(evs.filter(e => e.kind === 'meeting').length, 'meetings', 'doing'),
+        chip(routines.length - routinesDone, 'routines left', 'done'),
+        overdue.length ? chip(overdue.length, 'overdue', 'danger') : null,
+        clashes.size ? chip(clashes.size, 'in a clash', 'stuck') : null)));
+
+  // Top 3
+  const pin = t => el('button', { class: 'btn small', title: `Add to today's top ${TOP_N}`, onclick: () => { if (setFocus(t, true)) render(); } }, icon('star'), 'Pick');
+  const unpin = t => el('button', { class: 'act', title: `Remove from today's top ${TOP_N}`, 'aria-label': 'Remove from top 3',
+    onclick: () => { setFocus(t, false); render(); } }, icon('close'));
+  const topCard = el('div', { class: 'card' }, el('h3', {}, `⭐ Top ${TOP_N} for today`));
+  if (!top.length) topCard.append(el('div', { class: 'muted small' }, `Pick up to ${TOP_N} tasks that would make today a good day.`));
+  for (const t of top) { const row = listRow(t, false, true); row.append(unpin(t)); topCard.append(row); }
+  if (top.length < TOP_N) {
+    const ids = new Set(top.map(t => t.id));
+    const suggestions = rankTasks(nextActions().filter(t => !ids.has(t.id) && t.section !== 'inbox')).slice(0, 5);
+    if (suggestions.length) {
+      topCard.append(el('div', { class: 'period-title' }, 'Suggested next actions'));
+      for (const t of suggestions) { const row = listRow(t, false, true); row.append(pin(t)); topCard.append(row); }
+    }
+  }
+
+  // Schedule
+  const schedCard = el('div', { class: 'card' },
+    el('div', { class: 'row spread' }, el('h3', { style: 'margin:0' }, '📅 Schedule'),
+      el('div', { class: 'row' },
+        el('button', { class: 'btn small', onclick: () => openEventEditor(null, k) }, icon('plus'), 'Event'),
+        el('button', { class: 'btn small', onclick: () => { ui.calDay = k; ui.calMonth = k.slice(0, 7); goTab('calendar'); } }, 'Calendar'))));
+  if (!evs.length) schedCard.append(el('div', { class: 'muted small', style: 'margin-top:8px' }, 'Nothing on the calendar today.'));
+  for (const e of evs) schedCard.append(eventRow(e, clashes));
+
+  // Routines
+  const routCard = el('div', { class: 'card' },
+    el('div', { class: 'row spread' }, el('h3', { style: 'margin:0' }, `🔁 Routines · ${routinesDone}/${routines.length}`),
+      el('button', { class: 'btn small', onclick: () => goTab('routines') }, 'All routines')));
+  if (!routines.length) routCard.append(el('div', { class: 'muted small', style: 'margin-top:8px' }, 'No routines scheduled today.'));
+  for (const r of routines) routCard.append(routineTodayRow(r, k, true));
+
+  // Needs attention
+  const out = [hero, el('div', { style: 'height:16px' }), topCard, schedCard, routCard];
+  const attention = el('div', { class: 'card' }, el('h3', {}, '⚠️ Needs attention'));
+  const group = (label, tasks) => { if (!tasks.length) return; attention.append(el('div', { class: 'period-title' }, `${label} (${tasks.length})`)); for (const t of tasks) attention.append(listRow(t, false, true)); };
+  group('Overdue', overdue);
+  group('Due today', dueToday);
+  group('Follow up', followUps);
+  if (overdue.length || dueToday.length || followUps.length) out.push(attention);
+  if (stale.length) {
+    const staleCard = el('div', { class: 'card' }, el('h3', {}, `🕸️ Going stale`),
+      el('div', { class: 'muted small' }, `Open tasks nobody has touched in ${STALE_DAYS}+ days. Do, reschedule or delete them.`));
+    for (const t of stale.slice(0, 5)) staleCard.append(listRow(t, false, true));
+    if (stale.length > 5) staleCard.append(el('div', { class: 'muted small', style: 'padding:6px 8px' }, `and ${stale.length - 5} more`));
+    out.push(staleCard);
+  }
+  return out;
+}
+
+/* ---------- Calendar view ---------- */
+function renderCalendar() {
+  const k = todayKey();
+  const sel = isDateKey(ui.calDay) ? ui.calDay : k;
+  const ym = /^\d{4}-\d{2}$/.test(ui.calMonth || '') ? ui.calMonth : sel.slice(0, 7);
+  const [y, m] = ym.split('-').map(Number);
+  const setMonth = (yy, mm) => { const d = new Date(yy, mm - 1, 1); ui.calMonth = dateKey(d).slice(0, 7); saveUi(); render(); };
+  const select = key => { ui.calDay = key; ui.calMonth = key.slice(0, 7); saveUi(); render(); };
+  const label = new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+
+  const head = el('div', { class: 'row spread', style: 'margin-bottom:12px' },
+    el('h2', {}, 'Calendar'),
+    el('div', { class: 'row' },
+      el('button', { class: 'btn small', onclick: () => select(k) }, 'Today'),
+      el('button', { class: 'btn small primary', onclick: () => openEventEditor(null, sel) }, icon('plus'), 'Add event')));
+
+  const grid = el('div', { class: 'cal' }, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => el('div', { class: 'dow' }, d)));
+  const first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate();
+  for (let i = 0; i < (first.getDay() + 6) % 7; i++) grid.append(el('div'));
+  for (let d = 1; d <= days; d++) {
+    const key = dateKey(new Date(y, m - 1, d));
+    const evs = eventsOn(key), clashes = clashesOn(key, evs), due = deadlinesOn(key);
+    const items = [...evs.map(e => ({ kind: e.kind, text: `${e.startTime ? e.startTime + ' ' : ''}${e.title || 'Untitled'}` })),
+                   ...due.map(t => ({ kind: 'due', text: `Due: ${t.title || 'Untitled'}` }))];
+    const desc = [`${evs.length} event${evs.length === 1 ? '' : 's'}`, due.length ? `${due.length} due` : null, clashes.size ? 'clash' : null].filter(Boolean).join(', ');
+    grid.append(el('button', { class: `cal-cell${key === k ? ' today' : ''}${key === sel ? ' sel' : ''}`, 'aria-label': `${fmtLong(key)}: ${desc}`,
+        'aria-pressed': key === sel ? 'true' : 'false', onclick: () => select(key) },
+      el('span', { class: 'row', style: 'gap:4px;width:100%' }, el('span', { class: 'cal-num' }, String(d)),
+        clashes.size ? el('span', { class: 'cal-clash', title: 'Clash' }, '⚠') : null),
+      items.slice(0, 3).map(it => el('span', { class: `cal-ev k-${it.kind}` }, it.text)),
+      items.length > 3 ? el('span', { class: 'cal-more' }, `+${items.length - 3} more`) : null,
+      items.length ? el('span', { class: 'cal-dots' }, items.slice(0, 4).map(it => el('i', { class: `k-${it.kind}` }))) : null));
+  }
+  const monthCard = el('div', { class: 'card' },
+    el('div', { class: 'row spread', style: 'margin-bottom:10px' },
+      el('button', { class: 'btn small', 'aria-label': 'Previous month', onclick: () => setMonth(y, m - 1) }, '‹'),
+      el('strong', {}, label),
+      el('button', { class: 'btn small', 'aria-label': 'Next month', onclick: () => setMonth(y, m + 1) }, '›')),
+    grid,
+    el('div', { class: 'legend' }, Object.entries({ meeting: 'Meeting', event: 'Appointment', work: 'Work hours', holiday: 'Day off', due: 'Deadline' })
+      .map(([kind, l]) => el('span', {}, el('i', { class: `k-${kind}`, style: 'background:var(--k)' }), l))));
+
+  const evs = eventsOn(sel), clashes = clashesOn(sel, evs), due = deadlinesOn(sel), fups = followUpsOn(sel);
+  const dayCard = el('div', { class: 'card' },
+    el('div', { class: 'row spread' }, el('h3', { style: 'margin:0' }, fmtLong(sel)),
+      el('button', { class: 'btn small', onclick: () => openEventEditor(null, sel) }, icon('plus'), 'Event on this day')));
+  if (!evs.length && !due.length && !fups.length) dayCard.append(el('div', { class: 'empty' }, el('span', { class: 'big' }, '🗓️'), 'Nothing planned for this day.'));
+  for (const e of evs) dayCard.append(eventRow(e, clashes));
+  if (due.length) { dayCard.append(el('div', { class: 'period-title' }, 'Deadlines')); for (const t of due) dayCard.append(listRow(t, false, true)); }
+  if (fups.length) { dayCard.append(el('div', { class: 'period-title' }, 'Follow-ups')); for (const t of fups) dayCard.append(listRow(t, false, true)); }
+  return [head, monthCard, dayCard];
+}
+
+function openEventEditor(id, presetDate) {
+  const existing = id ? state.eventsById[id] : null;
+  if (id && !existing) return;
+  const ev = existing || newEvent({ date: presetDate || todayKey(), startTime: '09:00', endTime: '09:30' });
+  const f = {
+    title: el('input', { type: 'text', value: ev.title, maxlength: 300, placeholder: 'e.g. Team meeting' }),
+    kind: el('select', {}, options(EVENT_KINDS, ev.kind)),
+    section: el('select', {}, options(OWNER_SECTIONS, ev.section)),
+    date: el('input', { type: 'date', value: ev.date }),
+    allDay: el('input', { type: 'checkbox', checked: !ev.startTime }),
+    startTime: el('input', { type: 'time', value: ev.startTime || '09:00' }),
+    endTime: el('input', { type: 'time', value: ev.endTime || '' }),
+    repeat: el('select', {}, options(EVENT_REPEATS, ev.repeat)),
+    repeatUntil: el('input', { type: 'date', value: ev.repeatUntil || '' }),
+    location: el('input', { type: 'text', value: ev.location, maxlength: 300, placeholder: 'Room, address or "online"' }),
+    links: linksInput(ev.links),
+    notes: el('textarea', { placeholder: 'Agenda or notes (plain text)' }),
+  };
+  f.notes.value = ev.notes;
+  const timesRow = el('div', { class: 'two' }, field('Start', f.startTime), field('End', f.endTime));
+  const untilRow = field('Repeat until (blank = no end)', f.repeatUntil);
+  const sync = () => { timesRow.hidden = f.allDay.checked; untilRow.hidden = f.repeat.value === 'none'; };
+  f.allDay.addEventListener('change', sync); f.repeat.addEventListener('change', sync);
+  f.kind.addEventListener('change', () => { if (f.kind.value === 'holiday') { f.allDay.checked = true; sync(); } });
+  sync();
+
+  const clashBox = el('div');
+  const showClashes = () => {
+    const cur = state.eventsById[ev.id];
+    const c = cur && !cur.deletedAt ? clashesOn(cur.date).get(ev.id) : null;
+    clashBox.replaceChildren(c ? el('div', { class: 'tag overdue', style: 'display:inline-block;margin-bottom:12px' }, `⚠ Clashes with ${c.join(', ')}`) : '');
+  };
+  const save = () => {
+    const allDay = f.allDay.checked;
+    const saved = upsertItem('eventsById', { ...(state.eventsById[ev.id] || ev),
+      title: f.title.value.trim() || 'Untitled', kind: f.kind.value, section: f.section.value,
+      date: f.date.value || ev.date, startTime: allDay ? null : (f.startTime.value || null),
+      endTime: allDay ? null : (f.endTime.value || null), repeat: f.repeat.value,
+      repeatUntil: f.repeat.value === 'none' ? null : (f.repeatUntil.value || null),
+      location: f.location.value.trim(), notes: f.notes.value, links: readLinks(f.links) });
+    f.links.value = saved.links.join('\n');
+    showClashes();
+    return saved;
+  };
+  showClashes();
+
+  // Meeting action points become real tasks in the meeting's section, linked by meetingId.
+  const actionList = el('div');
+  const drawActions = () => {
+    const tasks = meetingTasks(ev.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    actionList.replaceChildren(...tasks.map(t => el('div', { class: `list-row${t.status === 'done' ? ' is-done' : ''}`, style: 'padding:6px 4px' },
+      el('input', { type: 'checkbox', class: 'check', checked: t.status === 'done', 'aria-label': 'Done',
+        onchange: e => { setStatus(getTask(t.id), e.target.checked ? 'done' : 'todo'); drawActions(); render(); } }),
+      el('span', { class: 'grow title-btn', style: 'cursor:default' }, t.title || 'Untitled'),
+      el('span', { class: 'tag' }, SECTIONS[t.section]),
+      t.dueDate ? el('span', { class: 'tag' }, `Due ${fmtDate(t.dueDate)}`) : null)));
+    if (!tasks.length) actionList.append(el('div', { class: 'muted small' }, 'No action points yet. Each one you add becomes a task.'));
+  };
+  drawActions();
+  const apInput = el('input', { type: 'text', placeholder: 'Action point, e.g. "Send the summary"', maxlength: 500, style: 'flex:1 1 220px' });
+  const apDue = el('input', { type: 'date', 'aria-label': 'Due date (optional)', title: 'Due date (optional)' });
+  const addAction = () => {
+    if (!apInput.value.trim()) return;
+    const saved = save();
+    addTask(apInput.value, saved.section, null, { meetingId: saved.id, dueDate: apDue.value || null,
+      notes: `From meeting "${saved.title}" on ${fmtDate(saved.date)}` });
+    apInput.value = ''; apDue.value = ''; drawActions(); render(); apInput.focus();
+    toast(`Task added to ${OWNER_SECTIONS[saved.section]}`);
+  };
+  apInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addAction(); } });
+
+  openDialog(existing ? 'Edit event' : 'New event', [
+    field('Title', f.title), clashBox,
+    el('div', { class: 'two' }, field('Type', f.kind), field('Section', f.section)),
+    el('div', { class: 'two' }, field('Date', f.date), el('label', { class: 'row', style: 'margin-bottom:14px' }, f.allDay, 'All day')),
+    timesRow,
+    el('div', { class: 'two' }, field('Repeats', f.repeat), untilRow),
+    field('Location', f.location),
+    field('Links (e.g. video call)', f.links), linkList(ev.links),
+    field('Notes', f.notes),
+    el('h3', { style: 'margin-top:6px' }, 'Action points'),
+    actionList,
+    el('div', { class: 'row', style: 'margin:8px 0 4px' }, apInput, apDue, el('button', { class: 'btn small primary', type: 'button', onclick: addAction }, 'Add as task')),
+  ], [
+    existing ? el('div', { class: 'left' }, el('button', { class: 'btn danger', onclick: () => {
+      closeDialog(); const del = upsertItem('eventsById', { ...state.eventsById[ev.id], deletedAt: nowIso() }); render();
+      toast(`Deleted "${short(del.title)}"`, { label: 'Undo', fn: () => { upsertItem('eventsById', { ...state.eventsById[del.id], deletedAt: null }); render(); } });
+    } }, icon('trash'), 'Delete')) : null,
+    el('button', { class: 'btn', onclick: closeDialog }, existing || !state.eventsById[ev.id] ? 'Cancel' : 'Close'),
+    el('button', { class: 'btn primary', onclick: () => { const s = save(); closeDialog(); render(); if (!existing) toast(`Added "${short(s.title)}" on ${fmtDate(s.date)}`); } }, 'Save'),
+  ]);
+  setTimeout(() => f.title.focus(), 0);
+}
+
+/* ---------- Notes (not tied to a task) ---------- */
+const liveNotes = () => Object.values(state.notesById).filter(n => !n.deletedAt);
+function renderNotes() {
+  const notes = liveNotes().sort((a, b) => b.pinned - a.pinned || b.updatedAt.localeCompare(a.updatedAt));
+  const out = [el('h2', { style: 'margin-bottom:0' }, 'Notes'),
+    quickAddForm('New note title…', title => {
+      if (!title.trim()) return null;
+      const n = upsertItem('notesById', newNote({ title: title.trim() }));
+      setTimeout(() => openNoteEditor(n.id), 0);
+      return n;
+    })];
+  if (!notes.length) { out.push(el('div', { class: 'card empty' }, el('span', { class: 'big' }, '📝'), 'No notes yet. Notes are for anything that is not a task.')); return out; }
+  out.push(el('div', { class: 'note-grid' }, notes.map(n => el('div', { class: 'card note-card' },
+    el('div', { class: 'row', style: 'flex-wrap:nowrap' },
+      el('button', { class: 'title-btn main grow', style: 'padding:0', onclick: () => openNoteEditor(n.id) }, n.title || 'Untitled'),
+      el('button', { class: `act${n.pinned ? ' on' : ''}`, title: n.pinned ? 'Unpin' : 'Pin to top', 'aria-label': n.pinned ? 'Unpin' : 'Pin',
+        onclick: () => { upsertItem('notesById', { ...n, pinned: !n.pinned }); render(); } }, icon('pin'))),
+    n.body ? el('div', { class: 'prose clamp' }, linkify(n.body.length > 600 ? n.body.slice(0, 600) + '…' : n.body)) : null,
+    linkList(n.links),
+    el('div', { class: 'path', style: 'margin-top:auto' }, `Updated ${new Date(n.updatedAt).toLocaleDateString()}`)))));
+  return out;
+}
+function openNoteEditor(id) {
+  const n = state.notesById[id];
+  if (!n) return;
+  const title = el('input', { type: 'text', value: n.title, maxlength: 300 });
+  const body = el('textarea', { placeholder: 'Write anything. https:// links become clickable.', style: 'min-height:220px' });
+  body.value = n.body;
+  const links = linksInput(n.links);
+  const pinned = el('input', { type: 'checkbox', checked: n.pinned });
+  const save = () => upsertItem('notesById', { ...state.notesById[id], title: title.value.trim() || 'Untitled', body: body.value, links: readLinks(links), pinned: pinned.checked });
+  openDialog('Note', [field('Title', title), field('Note', body), field('Links', links), linkList(n.links),
+    el('label', { class: 'row' }, pinned, 'Pin to top'),
+    el('p', { class: 'small muted' }, `Created ${new Date(n.createdAt).toLocaleString()} · Updated ${new Date(n.updatedAt).toLocaleString()}`)], [
+    el('div', { class: 'left' }, el('button', { class: 'btn danger', onclick: () => {
+      closeDialog(); upsertItem('notesById', { ...state.notesById[id], deletedAt: nowIso() }); render();
+      toast(`Deleted "${short(n.title)}"`, { label: 'Undo', fn: () => { upsertItem('notesById', { ...state.notesById[id], deletedAt: null }); render(); } });
+    } }, icon('trash'), 'Delete')),
+    el('button', { class: 'btn', onclick: closeDialog }, 'Cancel'),
+    el('button', { class: 'btn primary', onclick: () => { save(); closeDialog(); render(); } }, 'Save'),
+  ]);
+  setTimeout(() => (n.title ? body : title).focus(), 0);
+}
+
+/* ---------- Problem log and solutions library ---------- */
+const liveLogs = () => Object.values(state.logsById).filter(l => !l.deletedAt);
+const isSolved = l => !!(l.whatWorked.trim() || l.tryFirst.trim());
+function renderProblems() {
+  const mode = ui.problemMode === 'library' ? 'library' : 'log';
+  const head = el('div', { class: 'row spread', style: 'margin-bottom:4px' },
+    el('h2', {}, 'Problem solving'),
+    el('div', { class: 'seg', role: 'group', 'aria-label': 'View' },
+      ...[['log', 'Log'], ['library', 'Solutions library']].map(([v, l]) =>
+        el('button', { 'aria-pressed': mode === v ? 'true' : 'false', onclick: () => { ui.problemMode = v; saveUi(); render(); } }, l))));
+  return mode === 'log' ? [head, ...renderLog()] : [head, ...renderLibrary()];
+}
+function renderLog() {
+  const logs = liveLogs().sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+  const out = [quickAddForm('What went wrong? Describe the problem…', text => {
+    if (!text.trim()) return null;
+    const l = upsertItem('logsById', newLog({ problem: text.trim(), date: todayKey() }));
+    setTimeout(() => openLogEditor(l.id), 0);
+    return l;
+  })];
+  const card = el('div', { class: 'card list-card' });
+  if (!logs.length) card.append(el('div', { class: 'empty' }, el('span', { class: 'big' }, '🧩'),
+    'Log a problem, its cause, what you tried and what worked. Solved problems build your solutions library.'));
+  for (const l of logs) {
+    const task = l.taskId ? getTask(l.taskId) : null;
+    card.append(el('div', { class: 'list-row' },
+      el('span', { class: 'chip', style: isSolved(l) ? 'color:var(--done);background:var(--done-soft)' : 'color:var(--stuck);background:var(--stuck-soft)' }, isSolved(l) ? 'Solved' : 'Open'),
+      el('div', { class: 'grow' },
+        el('button', { class: 'title-btn', style: 'padding:0', onclick: () => openLogEditor(l.id) }, l.problem || 'Untitled'),
+        el('span', { class: 'path' }, [fmtDate(l.date), OWNER_SECTIONS[l.section], task && !task.deletedAt ? `Task: ${task.title}` : null].filter(Boolean).join(' · '))),
+      l.tags.length ? el('span', { class: 'meta' }, l.tags.map(t => el('span', { class: 'tag' }, `#${t}`))) : null));
+  }
+  out.push(card);
+  return out;
+}
+function renderLibrary() {
+  const solved = liveLogs().filter(isSolved);
+  const tagCounts = {};
+  for (const l of solved) for (const t of l.tags) tagCounts[t] = (tagCounts[t] || 0) + 1;
+  const tag = ui.problemTag && tagCounts[ui.problemTag] ? ui.problemTag : null;
+  const list = solved.filter(l => !tag || l.tags.includes(tag)).sort((a, b) => b.date.localeCompare(a.date));
+  const setTag = t => { ui.problemTag = t; saveUi(); render(); };
+  const out = [el('p', { class: 'muted small' }, 'Every solved problem from the log, with what to try first next time. Use the search bar to look across all of them.')];
+  if (Object.keys(tagCounts).length) out.push(el('div', { class: 'filters tag-filter' },
+    el('button', { class: 'tag', 'aria-pressed': !tag ? 'true' : 'false', onclick: () => setTag(null) }, `All (${solved.length})`),
+    Object.entries(tagCounts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([t, n]) =>
+      el('button', { class: 'tag', 'aria-pressed': tag === t ? 'true' : 'false', onclick: () => setTag(t) }, `#${t} (${n})`))));
+  if (!list.length) { out.push(el('div', { class: 'card empty' }, el('span', { class: 'big' }, '📚'), 'No solutions yet. Fill in "What worked" on a logged problem to add it here.')); return out; }
+  out.push(...list.map(l => solutionCard(l)));
+  return out;
+}
+function solutionCard(l) {
+  const kv = (label, v) => (v.trim() ? [el('dt', {}, label), el('dd', { class: 'prose' }, linkify(v))] : []);
+  return el('div', { class: 'card sol-card' },
+    el('div', { class: 'row spread' },
+      el('button', { class: 'title-btn main grow', style: 'padding:0', onclick: () => openLogEditor(l.id) }, l.problem || 'Untitled'),
+      el('span', { class: 'muted small' }, fmtDate(l.date))),
+    l.tryFirst.trim() ? el('div', { class: 'try' }, el('b', {}, 'Try first next time: '), linkify(l.tryFirst)) : null,
+    el('dl', { class: 'kv' }, kv('What worked', l.whatWorked), kv('Cause', l.cause), kv('Methods tried', l.methodsTried)),
+    linkList(l.links),
+    l.tags.length ? el('div', { class: 'meta' }, l.tags.map(t => el('span', { class: 'tag' }, `#${t}`))) : null);
+}
+function openLogEditor(id) {
+  const l = state.logsById[id];
+  if (!l) return;
+  const taskOpts = [el('option', { value: '' }, '— None —'),
+    ...visibleTasks().filter(t => t.section !== 'inbox' || t.id === l.taskId)
+      .sort((a, b) => a.section.localeCompare(b.section) || (pathText(a) + a.title).localeCompare(pathText(b) + b.title))
+      .map(t => el('option', { value: t.id, selected: t.id === l.taskId }, `${SECTIONS[t.section]} › ${pathText(t) ? pathText(t) + ' › ' : ''}${t.title || 'Untitled'}`))];
+  const ta = (v, ph) => { const x = el('textarea', { placeholder: ph, style: 'min-height:70px' }); x.value = v; return x; };
+  const f = {
+    problem: el('input', { type: 'text', value: l.problem, maxlength: 500 }),
+    date: el('input', { type: 'date', value: l.date }),
+    section: el('select', {}, options(OWNER_SECTIONS, l.section)),
+    tags: el('input', { type: 'text', value: tagsText(l.tags), placeholder: 'e.g. printer, excel, wifi' }),
+    cause: ta(l.cause, 'What caused it?'),
+    methodsTried: ta(l.methodsTried, 'What did you try? One per line works well.'),
+    whatWorked: ta(l.whatWorked, 'What finally fixed it?'),
+    tryFirst: el('input', { type: 'text', value: l.tryFirst, maxlength: 500, placeholder: 'The shortcut for next time' }),
+    task: el('select', {}, taskOpts),
+    links: linksInput(l.links),
+  };
+  const save = () => upsertItem('logsById', { ...state.logsById[id], problem: f.problem.value.trim() || 'Untitled', date: f.date.value || l.date,
+    section: f.section.value, tags: readTags(f.tags.value), cause: f.cause.value, methodsTried: f.methodsTried.value,
+    whatWorked: f.whatWorked.value, tryFirst: f.tryFirst.value.trim(), taskId: f.task.value || null, links: readLinks(f.links) });
+  openDialog('Problem', [
+    field('Problem', f.problem),
+    el('div', { class: 'two' }, field('Date', f.date), field('Section', f.section)),
+    field('Tags (comma separated)', f.tags),
+    field('Cause', f.cause), field('Methods tried', f.methodsTried), field('What worked', f.whatWorked),
+    field("What I'd try first next time", f.tryFirst),
+    field('Related task (optional)', f.task),
+    field('Links', f.links), linkList(l.links),
+  ], [
+    el('div', { class: 'left' }, el('button', { class: 'btn danger', onclick: () => {
+      closeDialog(); upsertItem('logsById', { ...state.logsById[id], deletedAt: nowIso() }); render();
+      toast(`Deleted "${short(l.problem)}"`, { label: 'Undo', fn: () => { upsertItem('logsById', { ...state.logsById[id], deletedAt: null }); render(); } });
+    } }, icon('trash'), 'Delete')),
+    el('button', { class: 'btn', onclick: closeDialog }, 'Cancel'),
+    el('button', { class: 'btn primary', onclick: () => { const s = save(); closeDialog(); render(); if (isSolved(s) && !isSolved(l)) toast('Added to your solutions library'); } }, 'Save'),
+  ]);
+}
+
 /* ---------- Progress view ---------- */
 function statGrid(c) {
   return el('div', { class: 'stats' }, [['done', 'Done'], ['doing', 'Doing'], ['stuck', 'Stuck'], ['todo', 'To do'], ['overdue', 'Overdue']]
@@ -1224,15 +1860,20 @@ function renderBin() {
     .sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
   const deletedRoutines = allRoutines().filter(r => r.deletedAt).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
   const archived = allTasks().filter(t => t.archivedAt && !t.deletedAt).sort((a, b) => b.archivedAt.localeCompare(a.archivedAt));
+  const OTHER = [['eventsById', 'Event', x => x.title], ['notesById', 'Note', x => x.title], ['logsById', 'Problem', x => x.problem]];
+  const deletedOther = OTHER.flatMap(([c, label, name]) => Object.values(state[c]).filter(x => x.deletedAt).map(x => ({ c, label, name: name(x), item: x })))
+    .sort((a, b) => b.item.deletedAt.localeCompare(a.item.deletedAt));
+  const anyDeleted = deletedTasks.length || deletedRoutines.length || deletedOther.length;
 
   const binCard = el('div', { class: 'card' }, el('div', { class: 'row spread' }, el('h3', { style: 'margin:0' }, 'Deleted'),
-    (deletedTasks.length || deletedRoutines.length) ? el('button', { class: 'btn small danger', onclick: () => {
+    anyDeleted ? el('button', { class: 'btn small danger', onclick: () => {
       if (!confirm('Permanently delete everything in the recycle bin? This cannot be undone.')) return;
       for (const t of allTasks().filter(t => t.deletedAt)) delete state.tasksById[t.id];
       for (const r of deletedRoutines) delete state.routinesById[r.id];
+      for (const d of deletedOther) delete state[d.c][d.item.id];
       saveState(); render(); toast('Recycle bin emptied');
     } }, 'Empty bin') : null));
-  if (!deletedTasks.length && !deletedRoutines.length) binCard.append(el('div', { class: 'empty' }, 'The recycle bin is empty.'));
+  if (!anyDeleted) binCard.append(el('div', { class: 'empty' }, 'The recycle bin is empty.'));
   for (const t of deletedTasks) {
     const n = descendantsOf(t.id).filter(d => d.deletedAt === t.deletedAt).length;
     binCard.append(el('div', { class: 'list-row' },
@@ -1249,6 +1890,13 @@ function renderBin() {
       el('button', { class: 'btn small', onclick: () => { upsertItem('routinesById', { ...r, deletedAt: null }); render(); toast('Restored'); } }, 'Restore'),
       el('button', { class: 'btn small danger', onclick: () => { if (confirm('Delete this routine forever?')) { purgeItem('routinesById', r.id); render(); } } }, 'Delete forever')));
   }
+  for (const d of deletedOther) {
+    binCard.append(el('div', { class: 'list-row' },
+      el('div', { class: 'grow' }, el('span', {}, d.name || 'Untitled'),
+        el('span', { class: 'path' }, `${d.label} · deleted ${new Date(d.item.deletedAt).toLocaleDateString()}`)),
+      el('button', { class: 'btn small', onclick: () => { upsertItem(d.c, { ...d.item, deletedAt: null }); render(); toast('Restored'); } }, 'Restore'),
+      el('button', { class: 'btn small danger', onclick: () => { if (confirm(`Delete this ${d.label.toLowerCase()} forever?`)) { purgeItem(d.c, d.item.id); render(); } } }, 'Delete forever')));
+  }
 
   const archCard = el('div', { class: 'card' }, el('h3', {}, 'Archived tasks'));
   if (!archived.length) archCard.append(el('div', { class: 'muted small' }, 'Nothing archived. Use Archive in a task to put finished work away.'));
@@ -1263,8 +1911,9 @@ function renderBin() {
 
 /* ---------- Backup: export and import ---------- */
 function backupJson() {
-  return JSON.stringify({ app: 'planner', schemaVersion: SCHEMA_VERSION, exportedAt: nowIso(),
-    tasksById: state.tasksById, routinesById: state.routinesById, logsById: state.logsById, notesById: state.notesById }, null, 2);
+  const out = { app: 'planner', schemaVersion: SCHEMA_VERSION, exportedAt: nowIso() };
+  for (const c of COLLECTIONS) out[c] = state[c];
+  return JSON.stringify(out, null, 2);
 }
 function markBackedUp() { state.settings.lastBackupAt = nowIso(); ui.bannerSnoozedUntil = null; saveState(); saveUi(); }
 function exportFile() {
@@ -1313,7 +1962,8 @@ function importBackup(text, mode) {
 }
 function renderBackup() {
   const last = state.settings.lastBackupAt;
-  const counts = { tasks: allTasks().filter(t => !t.deletedAt).length, routines: liveRoutines().length };
+  const counts = { tasks: allTasks().filter(t => !t.deletedAt).length, routines: liveRoutines().length,
+    events: liveEvents().length, notes: liveNotes().length, logs: liveLogs().length };
   const mode = el('select', { 'aria-label': 'Import mode' },
     el('option', { value: 'merge' }, 'Merge (keep the newer version of each item)'),
     el('option', { value: 'replace' }, 'Replace (wipe current data first)'));
@@ -1324,7 +1974,7 @@ function renderBackup() {
     el('div', { class: 'card' },
       el('h3', {}, 'Save a backup'),
       el('p', { class: 'muted small', style: 'margin-top:0' },
-        `Your data is stored only in this browser on this device (${counts.tasks} tasks, ${counts.routines} routines). `,
+        `Your data is stored only in this browser on this device (${counts.tasks} tasks, ${counts.routines} routines, ${counts.events} events, ${counts.notes} notes, ${counts.logs} problems). `,
         'Clearing browser data will erase it, so download a backup regularly. ',
         last ? `Last backup: ${new Date(last).toLocaleString()}.` : 'No backup made yet.'),
       el('div', { class: 'row' },
@@ -1352,6 +2002,9 @@ function renderSearch() {
   const hit = (...fields) => fields.some(v => v && v.toLowerCase().includes(q));
   const tasks = allTasks().filter(t => !t.deletedAt && hit(t.title, t.notes, t.blockedBy, t.waitingOn));
   const routines = liveRoutines().filter(r => hit(r.title));
+  const events = liveEvents().filter(e => hit(e.title, e.location, e.notes)).sort((a, b) => b.date.localeCompare(a.date));
+  const notes = liveNotes().filter(n => hit(n.title, n.body));
+  const logs = liveLogs().filter(l => hit(l.problem, l.cause, l.methodsTried, l.whatWorked, l.tryFirst, l.tags.join(' ')));
   const out = [el('div', { class: 'row spread', style: 'margin-bottom:12px' },
     el('h2', {}, 'Search results'), el('button', { class: 'btn small', onclick: () => { clearSearch(); render(); } }, 'Clear'))];
   const tc = el('div', { class: 'card', style: 'padding:6px 10px' }, el('h3', { style: 'margin:8px 0 0' }, `Tasks (${tasks.length})`));
@@ -1364,9 +2017,22 @@ function renderSearch() {
   for (const r of routines) rc.append(el('div', { class: 'list-row' }, el('div', { class: 'grow' },
     el('button', { class: 'title-btn', style: 'padding:0', onclick: () => openRoutineEditor(r.id) }, r.title || 'Untitled'),
     el('span', { class: 'path' }, `${SECTIONS[r.section]} · ${PERIODS[r.period]} · ${frequencyText(r)}`))));
-  if (!tasks.length && !routines.length) out.push(el('div', { class: 'card empty' }, 'No matches.'));
-  else out.push(tc, rc);
-  return out;
+  const section = (title, items, row) => {
+    if (!items.length) return null;
+    return el('div', { class: 'card', style: 'padding:6px 10px' }, el('h3', { style: 'margin:8px 0 0' }, `${title} (${items.length})`), items.map(row));
+  };
+  const ec = section('Events', events, e => el('div', { class: 'list-row' }, el('div', { class: 'grow' },
+    el('button', { class: 'title-btn', style: 'padding:0', onclick: () => openEventEditor(e.id) }, e.title || 'Untitled'),
+    el('span', { class: 'path' }, [EVENT_KINDS[e.kind], fmtDate(e.date), timeText(e), e.repeat !== 'none' ? EVENT_REPEATS[e.repeat] : null].filter(Boolean).join(' · ')))));
+  const nc = section('Notes', notes, n => el('div', { class: 'list-row' }, el('div', { class: 'grow' },
+    el('button', { class: 'title-btn', style: 'padding:0', onclick: () => openNoteEditor(n.id) }, n.title || 'Untitled'),
+    n.body ? el('span', { class: 'path' }, n.body.length > 120 ? n.body.slice(0, 119) + '…' : n.body) : null)));
+  const lc = section('Problems and solutions', logs, l => el('div', { class: 'list-row' }, el('div', { class: 'grow' },
+    el('button', { class: 'title-btn', style: 'padding:0', onclick: () => openLogEditor(l.id) }, l.problem || 'Untitled'),
+    el('span', { class: 'path' }, [isSolved(l) ? 'Solved' : 'Open', fmtDate(l.date), l.tryFirst ? `Try first: ${l.tryFirst}` : null].filter(Boolean).join(' · ')))));
+  if (!tasks.length && !routines.length && !events.length && !notes.length && !logs.length) out.push(el('div', { class: 'card empty' }, 'No matches.'));
+  else out.push(tasks.length ? tc : null, routines.length ? rc : null, ec, nc, lc);
+  return out.filter(Boolean);
 }
 let searchTimer;
 document.getElementById('search').addEventListener('input', e => {
@@ -1382,12 +2048,16 @@ function render() {
   let content;
   if (search) content = renderSearch();
   else switch (ui.tab) {
+    case 'today': content = renderToday(); break;
+    case 'calendar': content = renderCalendar(); break;
+    case 'notes': content = renderNotes(); break;
+    case 'problems': content = renderProblems(); break;
     case 'inbox': case 'personal': case 'work': content = renderSection(ui.tab); break;
     case 'routines': content = renderRoutines(); break;
     case 'progress': content = renderProgress(); break;
     case 'bin': content = renderBin(); break;
     case 'backup': content = renderBackup(); break;
-    default: ui.tab = 'personal'; content = renderSection('personal');
+    default: ui.tab = 'today'; content = renderToday();
   }
   view.replaceChildren(...[content].flat());
   const viewKey = search ? 'search' : ui.tab;
