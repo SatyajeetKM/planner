@@ -92,7 +92,7 @@
   .seg { display: inline-flex; background: var(--bg2); border-radius: 11px; padding: 3px; gap: 2px; }
   .seg button { border: 0; background: none; padding: 6px 14px; border-radius: 8px; color: var(--muted); font-weight: 500; display: inline-flex; gap: 6px; align-items: center; transition: background .2s, color .2s; }
   .seg button[aria-pressed="true"] { background: var(--panel); color: var(--text); font-weight: 650; box-shadow: var(--shadow-sm); }
-  input[type=text], input[type=email], input[type=password], input[type=date], input[type=time], input[type=number], input[type=search], select, textarea {
+  input[type=text], input[type=date], input[type=time], input[type=number], input[type=search], select, textarea {
     border: 1px solid var(--line); border-radius: 10px; padding: 8px 11px; background: var(--panel2); max-width: 100%; transition: border-color .2s, box-shadow .2s; }
   input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
   textarea { width: 100%; min-height: 90px; resize: vertical; }
@@ -370,7 +370,7 @@
 'use strict';
 /* =====================================================================
    Planner, rounds 1 to 3.
-   Data lives in the browser (localStorage) and, once you sign in, also in your own Supabase database.
+   Data lives in the browser (localStorage) and, once you sign in, also in your own Firebase database.
    All reads and writes go through loadState(), saveState(), upsertItem()
    and purgeItem(). The cloud part watches those and syncs in the background.
    All user text is rendered with textContent, never innerHTML.
@@ -2018,7 +2018,7 @@ function renderBackup() {
   const paste = el('textarea', { placeholder: 'Or paste backup JSON here' });
   return [
     el('h2', { style: 'margin-bottom:12px' }, 'Backup and sync'),
-    cloudCard(),
+    ...(CLOUD_CONFIG ? [cloudCard()] : []),
     googleCard(),
     el('div', { class: 'card' },
       el('h3', {}, 'Save a backup'),
@@ -2044,21 +2044,23 @@ function renderBackup() {
   ];
 }
 
-/* ---------- Cloud database (Supabase) ----------
-   The browser copy stays the working copy, so the planner still opens and saves offline. When you are signed in,
-   every change is also saved to your own Supabase project and changes from your other devices come back.
-   The database accepts only signed-in requests and Row Level Security limits them to your own rows. The project URL and
-   the publishable key are meant to be public. Never put a secret or service_role key here.
-   How it works: cs.base remembers the hash and version (rev) of each item as last seen in the cloud. An item whose hash differs
-   has changed here and is uploaded. The database refuses an upload based on an old version; then we download and merge first.
+/* ---------- Cloud database (Firebase) ----------
+   The browser copy stays the working copy, so the planner still opens and saves offline. When you are signed in with Google,
+   every change is also saved to your own Firestore database and changes from your other devices come back.
+   Access is controlled by firestore.rules: only your own Google account can read or write. The values in CLOUD_CONFIG
+   identify the project and are meant to be public. Never put a service account key here.
+   How it works: planner/{user} holds a counter (seq) that goes up with every upload, and each item is one document stamped with
+   the seq of its last change. cs.cursor is the last seq this device has seen. An upload only goes through if the counter still
+   equals cs.cursor; otherwise another device was first, so we download and merge before trying again.
+   cs.base remembers the hash of each item as last seen in the cloud. An item whose hash differs has changed here.
    Deleting forever is always recorded in state.purges. An item that is merely missing here is downloaded again, never deleted. */
-const CLOUD_URL = ''; // your Supabase project URL, so every device has it
-const CLOUD_KEY = ''; // the publishable key (sb_publishable_...), never a secret key
+const CLOUD_CONFIG = null; // { apiKey, authDomain, projectId, appId } from the Firebase console
+const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/13.5.1/';
 const CLOUD_META_KEY = 'planner.cloud.v1';
-const CLOUD_TABLE = '/rest/v1/planner_items';
-const CLOUD_POLL_MS = 60000;
+const CLOUD_POLL_MS = 20000; // costs one read while nothing has changed; the free plan has 50,000 a day
+const CLOUD_MAX_ITEM = 900000; // Firestore documents can hold 1 MiB
 function loadCloud() {
-  const d = { url: '', key: '', email: '', userId: null, session: null, cursor: 0, base: {}, lastSyncAt: null, lastError: null };
+  const d = { email: '', userId: null, signedIn: false, cursor: 0, base: {}, lastSyncAt: null, lastError: null };
   try { return { ...d, ...(JSON.parse(localStorage.getItem(CLOUD_META_KEY)) || {}) }; } catch { return d; }
 }
 let cs = loadCloud();
@@ -2066,72 +2068,47 @@ function saveCloud() {
   try { localStorage.setItem(CLOUD_META_KEY, JSON.stringify(cs)); }
   catch (e) { console.error(e); throw new Error('This browser\'s storage is full, so cloud saving stopped.'); }
 }
-const cloudUrl = () => CLOUD_URL || cs.url;
-const cloudKey = () => CLOUD_KEY || cs.key;
-const cloudOn = () => !!(cs.session && cloudUrl() && cloudKey());
+const cloudOn = () => !!(CLOUD_CONFIG && cs.signedIn);
 let cRun = null, cTimer = null, cPending = false;
 const cloudFresh = new Map(); // items another device just made: give that device time to send them to Google first
 const waitForOtherDevice = t => !!t && !t.googleId && Date.now() - (cloudFresh.get(t.id) || 0) < 2 * 60000;
 
-/* Setup values */
-function cleanCloudUrl(v) {
-  v = v.trim();
-  const ref = v.match(/^https:\/\/supabase\.com\/dashboard\/project\/([a-z0-9]{15,40})(?:[/?#]|$)/) || v.match(/^([a-z0-9]{20})$/);
-  if (ref) return `https://${ref[1]}.supabase.co`;
-  try {
-    const u = new URL(v);
-    if (u.protocol === 'https:' && /^[a-z0-9]+\.supabase\.co$/.test(u.hostname)) return u.origin;
-    if (u.hostname === 'localhost' && location.hostname === 'localhost') return u.origin; // for testing
-  } catch {}
-  return null;
-}
-function cloudKeyProblem(k) {
-  let role = null;
-  if (k.startsWith('eyJ')) { try { role = JSON.parse(atob(k.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role; } catch {} }
-  if (k.startsWith('sb_secret_') || role === 'service_role') return 'That is a secret key. Do not use it here. Copy the publishable key instead.';
-  if (!k.startsWith('sb_publishable_') && role !== 'anon') return 'That does not look like a publishable key. It starts with sb_publishable_';
-  return null;
-}
-
-/* Requests */
+/* Firebase */
 function cloudError(message, kind) { const e = new Error(message); e.kind = kind; return e; }
-async function cfetch(method, path, { body, token, prefer } = {}) {
-  let res;
-  try {
-    res = await fetch(cloudUrl() + path, { method, signal: AbortSignal.timeout(30000), cache: 'no-store',
-      headers: { apikey: cloudKey(), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}), ...(prefer ? { Prefer: prefer } : {}) },
-      body: body ? JSON.stringify(body) : undefined });
-  } catch {
-    throw cloudError(navigator.onLine === false ? 'You are offline. Changes are kept on this device and upload when you are back online.'
-      : 'Could not reach the cloud database. Your changes are kept on this device. If this continues, open supabase.com/dashboard and check whether the project is paused.', 'offline');
-  }
-  const data = await res.json().catch(() => null);
-  if (res.ok) return data;
-  const code = (data && (data.error_code || data.code)) || '';
-  const e = cloudError(`The cloud database said ${res.status}${data && (data.msg || data.message) ? ': ' + (data.msg || data.message) : ''}`, 'http');
-  e.status = res.status; e.code = code;
-  if (res.status === 540) e.message = 'The cloud database is paused. Open supabase.com/dashboard, choose the project and press Resume project.';
-  else if (code === 'invalid_credentials') e.message = 'Wrong email or password.';
-  else if (code === 'PGRST205' || code === '42P01' || code === '42501') e.message = 'The database is not set up yet. Run the setup SQL in the Supabase SQL Editor.';
-  return e.status === 429 ? Promise.reject(cloudError('Too many tries. Wait a few minutes and try again.', 'http')) : Promise.reject(e);
+const offlineError = () => cloudError(navigator.onLine === false ? 'You are offline. Changes are kept on this device and upload when you are back online.'
+  : 'Could not reach the cloud database. Your changes are kept on this device and will be tried again.', 'offline');
+let fb = null, fbLoading = null;
+function loadFirebase() {
+  if (!fbLoading) fbLoading = (async () => {
+    let app, auth, store;
+    try { [app, auth, store] = await Promise.all(['app', 'auth', 'firestore-lite'].map(n => import(`${FIREBASE_SDK}firebase-${n}.js`))); }
+    catch { throw offlineError(); }
+    const a = app.initializeApp(CLOUD_CONFIG), au = auth.getAuth(a), db = store.getFirestore(a);
+    await au.authStateReady();
+    return (fb = { auth, store, au, db });
+  })().catch(e => { fbLoading = null; throw e; });
+  return fbLoading;
 }
-function setSession(r) { cs.session = { access: r.access_token, refresh: r.refresh_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000 }; }
-async function cloudToken(force) {
-  if (!force && Date.now() < cs.session.exp - 60000) return cs.session.access;
-  try { setSession(await cfetch('POST', '/auth/v1/token?grant_type=refresh_token', { body: { refresh_token: cs.session.refresh } })); }
+const cloudUserId = u => `${CLOUD_CONFIG.projectId}/${u.uid}`;
+const cloudMeta = () => fb.store.doc(fb.db, 'planner', fb.au.currentUser.uid);
+const cloudItem = k => fb.store.doc(fb.db, 'planner', fb.au.currentUser.uid, 'items', encodeURIComponent(k));
+const seqOf = snap => (snap.exists() ? snap.data().seq : 0);
+// Runs a database call with a time limit and turns Firebase errors into plain words.
+async function cloudCall(fn) {
+  let timer;
+  try { return await Promise.race([fn(), new Promise((_, no) => { timer = setTimeout(() => no(offlineError()), 30000); })]); }
   catch (e) {
-    if (e.kind === 'offline' || e.status >= 500 || !e.status) throw e;
-    cs.session = null; saveCloud();
-    throw cloudError('You were signed out of the cloud. Sign in again to keep saving there.', 'signedout');
-  }
-  saveCloud();
-  return cs.session.access;
+    if (e.kind) throw e;
+    const code = String(e.code || '');
+    if (navigator.onLine === false || code === 'unavailable' || code === 'deadline-exceeded' || code === 'auth/network-request-failed' || e instanceof TypeError) throw offlineError();
+    if (code === 'permission-denied') throw cloudError(`The database did not allow ${cs.email}. Check that this email is the one in the Firestore rules.`, 'cloud');
+    if (code === 'not-found') throw cloudError('The Firestore database does not exist yet. Create it in the Firebase console.', 'cloud');
+    if (code === 'resource-exhausted') throw cloudError('Today\'s free cloud limit is used up. Your changes are kept on this device and upload after the limit resets.', 'cloud');
+    if (code === 'unauthenticated' || code.startsWith('auth/')) throw signedOutError();
+    throw cloudError(`The cloud database had a problem: ${e.message}`, 'cloud');
+  } finally { clearTimeout(timer); }
 }
-async function cloudApi(method, path, opts) {
-  try { return await cfetch(method, path, { ...opts, token: await cloudToken() }); }
-  catch (e) { if (e.status !== 401) throw e; }
-  return cfetch(method, path, { ...opts, token: await cloudToken(true) });
-}
+function signedOutError() { cs.signedIn = false; return cloudError('You were signed out of the cloud. Sign in again to keep saving there.', 'signedout'); }
 
 /* Comparing items. Keys are sorted because the database does not keep their order. */
 const stable = v => (Array.isArray(v) ? `[${v.map(x => stable(x === undefined ? null : x)).join()}]`
@@ -2189,31 +2166,36 @@ async function pullRows() {
     const [c, id] = splitKey(k);
     if (b[0] !== null && !state[c][id] && !state.purges[k]) { delete cs.base[k]; cs.cursor = 0; }
   }
+  const { getDoc, getDocs, query, collection, where, orderBy, startAfter, limit } = fb.store;
+  const head = seqOf(await cloudCall(() => getDoc(cloudMeta())));
+  if (head < cs.cursor) { cs.base = {}; cs.cursor = 0; } // the database was emptied: upload everything again
   const rows = new Map();
-  let cursor = cs.cursor;
-  for (;;) {
-    const page = await cloudApi('GET', `${CLOUD_TABLE}?select=collection,id,data,purged,rev,changed_at&rev=gt.${cursor}&order=rev.asc&limit=1000`);
-    if (!page.length) break;
-    for (const r of page) rows.set(`${r.collection}/${r.id}`, r);
-    cursor = page[page.length - 1].rev;
+  if (head > cs.cursor) for (let last = null; ;) {
+    const page = await cloudCall(() => getDocs(query(collection(cloudMeta(), 'items'), where('seq', '>', cs.cursor), orderBy('seq'), ...(last ? [startAfter(last)] : []), limit(500))));
+    for (const d of page.docs) {
+      const r = d.data();
+      rows.set(`${r.c}/${r.id}`, { collection: r.c, id: r.id, data: r.purged ? null : JSON.parse(r.data), purged: r.purged, seq: r.seq, at: r.at.toMillis() });
+    }
+    if (page.docs.length < 500) break;
+    last = page.docs[page.docs.length - 1];
   }
-  return { rows, cursor };
+  return { rows, cursor: head };
 }
 function applyRows({ rows, cursor }) {
   refreshFromStorage(); // another tab may have saved while we were downloading
-  const fresh = [...rows].filter(([k, r]) => COLLECTIONS.includes(r.collection) && !UNSAFE_KEYS.has(r.id) && !(cs.base[k] && cs.base[k][1] >= r.rev));
+  const fresh = [...rows].filter(([k, r]) => COLLECTIONS.includes(r.collection) && !UNSAFE_KEYS.has(r.id) && !(cs.base[k] && cs.base[k][1] >= r.seq));
   cs.cursor = cursor;
   if (!fresh.length) return false;
   const changedHere = new Set(allItems().filter(([k, , item]) => !cs.base[k] || cs.base[k][0] !== hashOf(item)).map(([k]) => k));
   for (const [k, r] of fresh) {
     const c = r.collection, local = state[c][r.id];
     if (r.purged) {
-      cs.base[k] = [null, r.rev];
-      if (local && !(changedHere.has(k) && tms(local.updatedAt) > tms(r.changed_at))) delete state[c][r.id];
+      cs.base[k] = [null, r.seq];
+      if (local && !(changedHere.has(k) && tms(local.updatedAt) > r.at)) delete state[c][r.id];
       continue;
     }
     const remote = NORMALIZERS[c]({ ...r.data, id: r.id });
-    cs.base[k] = [hashOf(remote), r.rev];
+    cs.base[k] = [hashOf(remote), r.seq];
     delete state.purges[k]; // it was changed elsewhere after you last saw it, so keep it
     state[c][r.id] = local && changedHere.has(k) ? mergeItem(c, local, remote) : remote;
     if (!local && !remote.googleId) cloudFresh.set(r.id, Date.now());
@@ -2228,33 +2210,38 @@ function applyRows({ rows, cursor }) {
 }
 function localChanges() {
   const depth = t => ancestorsOf(t).length; // parents first, so another device never sees a subtask without its parent
-  const out = allItems().map(([k, c, item]) => ({ k, h: hashOf(item), row: { collection: c, id: item.id, data: item, purged: false, base_rev: cs.base[k] ? cs.base[k][1] : 0 }, d: c === 'tasksById' ? depth(item) : 0 }))
+  const out = allItems().map(([k, c, item]) => ({ k, c, id: item.id, item, h: hashOf(item), d: c === 'tasksById' ? depth(item) : 0 }))
     .filter(x => !cs.base[x.k] || cs.base[x.k][0] !== x.h).sort((a, b) => a.d - b.d);
   for (const k of Object.keys(state.purges)) {
     const [c, id] = splitKey(k), b = cs.base[k];
     if (!b || b[0] === null || state[c][id]) delete state.purges[k];
-    else out.push({ k, h: null, row: { collection: c, id, data: {}, purged: true, base_rev: b[1] } });
+    else out.push({ k, c, id, item: null, h: null });
   }
   return out;
 }
+// Returns false if another device saved first and we have to download before trying again.
 async function pushChanges() {
-  const list = localChanges();
-  let refused = 0;
-  while (list.length) {
+  const list = localChanges().map(x => ({ ...x, data: x.item ? JSON.stringify(x.item) : '' }));
+  const tooBig = list.filter(x => new Blob([x.data]).size > CLOUD_MAX_ITEM), queue = list.filter(x => !tooBig.includes(x));
+  const { runTransaction, serverTimestamp } = fb.store;
+  while (queue.length) {
     const batch = [];
     let size = 0;
-    while (list.length && batch.length < 300 && (!batch.length || size < 400000)) { const x = list.shift(); size += JSON.stringify(x.row).length; batch.push(x); }
-    const saved = await cloudApi('POST', `${CLOUD_TABLE}?on_conflict=user_id,collection,id&select=collection,id,rev`,
-      { body: batch.map(x => x.row), prefer: 'resolution=merge-duplicates,return=representation' });
-    const revs = new Map(saved.map(r => [`${r.collection}/${r.id}`, r.rev]));
-    for (const x of batch) {
-      if (!revs.has(x.k)) { refused++; continue; }
-      cs.base[x.k] = [x.h, revs.get(x.k)];
-      if (x.h === null) delete state.purges[x.k];
-    }
+    while (queue.length && batch.length < 400 && (!batch.length || size < 2000000)) { const x = queue.shift(); size += x.data.length; batch.push(x); }
+    const seq = cs.cursor + 1;
+    const saved = await cloudCall(() => runTransaction(fb.db, async tx => {
+      if (seqOf(await tx.get(cloudMeta())) !== seq - 1) return false;
+      tx.set(cloudMeta(), { seq });
+      for (const x of batch) tx.set(cloudItem(x.k), { c: x.c, id: x.id, data: x.data, purged: !x.item, seq, at: serverTimestamp() });
+      return true;
+    }));
+    if (!saved) return false;
+    cs.cursor = seq;
+    for (const x of batch) { cs.base[x.k] = [x.h, seq]; if (!x.item) delete state.purges[x.k]; }
     saveCloud();
   }
-  return refused;
+  if (tooBig.length) throw cloudError(`Everything else is saved, but "${short(tooBig[0].item.title || tooBig[0].item.problem || '')}" is too long for the cloud. Split it into smaller parts.`, 'cloud');
+  return true;
 }
 async function cloudSyncOnce() {
   cs = loadCloud(); // another tab may have synced
@@ -2263,12 +2250,13 @@ async function cloudSyncOnce() {
   cPending = false;
   let changed = false;
   try {
+    await loadFirebase();
+    if (!fb.au.currentUser || cloudUserId(fb.au.currentUser) !== cs.userId) throw signedOutError();
     for (let round = 0; ; round++) {
       if (applyRows(await pullRows())) changed = true;
       saveCloud();
-      if (!(await pushChanges())) break;
-      if (round === 1) cs.cursor = 0; // still refused: compare everything
-      if (round === 3) throw new Error('Another device is saving at the same time. Trying again shortly.');
+      if (await pushChanges()) break;
+      if (round === 4) throw new Error('Another device is saving at the same time. Trying again shortly.');
     }
     if (localChanges().length) scheduleCloudSync(); // edited while uploading
     cs.lastSyncAt = nowIso(); cs.lastError = null; saveCloud();
@@ -2299,15 +2287,30 @@ setInterval(() => { if (!document.hidden) cloudSync(); }, CLOUD_POLL_MS);
 window.addEventListener('online', () => cloudSync());
 
 /* Signing in and out */
-async function cloudSignIn(email, password) {
-  const r = await cfetch('POST', '/auth/v1/token?grant_type=password', { body: { email, password } });
-  const hasData = allItems().length > 0, project = `${cloudUrl()} ${r.user.id}`;
+const SIGN_IN_ERRORS = {
+  'auth/popup-closed-by-user': 'The Google window was closed before you finished.', 'auth/cancelled-popup-request': 'The Google window was closed before you finished.',
+  'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups for this page and try again.',
+  'auth/unauthorized-domain': `Add ${location.hostname} under Authentication, Settings, Authorized domains in the Firebase console.`,
+  'auth/operation-not-allowed': 'Turn on Google under Authentication, Sign-in method in the Firebase console.',
+  'auth/network-request-failed': 'Could not reach Google. Check your connection and try again.',
+};
+async function cloudSignIn() {
+  if (!fb) await loadFirebase(); // normally loaded already, so the Google window opens straight from the click
+  const provider = new fb.auth.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  let r;
+  try { r = await fb.auth.signInWithPopup(fb.au, provider); }
+  catch (e) { throw new Error(SIGN_IN_ERRORS[e.code] || `Google sign-in failed: ${e.message}`); }
+  return cloudSignedIn(r.user);
+}
+async function cloudSignedIn(user) {
+  const hasData = allItems().length > 0, project = cloudUserId(user);
   if (cs.userId !== project) {
-    if (cs.userId && hasData && !confirm('This device has planner data from a different cloud account. Add it to this account?')) return false;
+    if (cs.userId && hasData && !confirm('This device has planner data from a different account. Add it to this account?')) { await fb.au.signOut(); return false; }
     if (hasData) exportFile(); // a safety copy before the first upload
     cs.base = {}; cs.cursor = 0; state.purges = {};
   }
-  cs.userId = project; cs.email = email; setSession(r); cs.lastError = null;
+  cs.userId = project; cs.email = user.email || ''; cs.signedIn = true; cs.lastError = null;
   persistState(); saveCloud();
   const ok = await cloudSync();
   render();
@@ -2320,8 +2323,9 @@ async function cloudSignOut(wipe) {
   if (wipe && !confirm(unsaved ? 'Some changes on this device are NOT in the cloud yet and will be lost. Remove everything from this device anyway?'
     : 'Everything is saved in the cloud. Sign out and remove the planner data from this device?')) return;
   await withCloudLock(async () => {
-    if (cs.session) cfetch('POST', '/auth/v1/logout?scope=local', { token: cs.session.access }).catch(() => {});
-    cs.session = null; cs.lastError = null;
+    if (fb) await fb.au.signOut();
+    else indexedDB.deleteDatabase('firebaseLocalStorageDb'); // Firebase did not load (offline), so clear its saved sign-in directly
+    cs.signedIn = false; cs.lastError = null;
     if (wipe) {
       cs.base = {}; cs.cursor = 0; cs.userId = null; cs.email = ''; cs.lastSyncAt = null;
       gToken = null; gs.connected = false; saveGoogle();
@@ -2335,7 +2339,8 @@ async function cloudSignOut(wipe) {
 
 /* Status and settings card */
 function cloudStatus() {
-  if (!cloudOn()) return cs.userId ? ['bad', 'Not signed in to the cloud. Changes are only on this device.'] : null;
+  if (!CLOUD_CONFIG) return null;
+  if (!cloudOn()) return cs.userId ? ['bad', cs.lastError || 'Not signed in to the cloud. Changes are only on this device.'] : null;
   if (cRun) return ['busy', 'Saving to the cloud…'];
   if (cs.lastError) return ['bad', cs.lastError];
   if (cPending) return ['busy', 'Changes waiting to be saved to the cloud…'];
@@ -2365,29 +2370,16 @@ function cloudCard() {
         el('button', { class: 'btn', onclick: () => cloudSignOut(false) }, 'Sign out'),
         el('button', { class: 'btn danger', onclick: () => cloudSignOut(true) }, 'Sign out and remove data from this device')));
   }
-  const fixed = !!(CLOUD_URL && CLOUD_KEY);
-  const url = el('input', { type: 'text', value: cs.url, placeholder: 'https://yourproject.supabase.co', autocomplete: 'off', style: 'width:100%' });
-  const key = el('input', { type: 'text', value: cs.key, placeholder: 'sb_publishable_…', autocomplete: 'off', style: 'width:100%' });
-  const email = el('input', { type: 'email', value: cs.email, autocomplete: 'username', required: true, style: 'width:100%' });
-  const pass = el('input', { type: 'password', autocomplete: 'current-password', required: true, style: 'width:100%' });
-  const btn = el('button', { class: 'btn primary', type: 'submit' }, 'Sign in');
+  loadFirebase().catch(() => {}); // ready before the click
   const problem = el('p', { class: 'small', role: 'alert', style: 'color:var(--danger)' });
-  const form = el('form', { onsubmit: async e => {
-    e.preventDefault(); problem.textContent = '';
-    if (!fixed) {
-      const u = cleanCloudUrl(url.value), k = key.value.trim(), bad = u ? cloudKeyProblem(k) : 'That project URL does not look right. It looks like https://yourproject.supabase.co';
-      if (bad) { problem.textContent = bad; return; }
-      cs.url = u; cs.key = k; saveCloud();
-    }
-    btn.disabled = true; btn.textContent = 'Signing in…';
-    try { await cloudSignIn(email.value.trim(), pass.value); }
-    catch (err) { problem.textContent = err.message; }
-    btn.disabled = false; btn.textContent = 'Sign in';
-  } }, fixed ? null : [field('Project URL (from Supabase)', url), field('Publishable key (from Supabase, not a secret)', key)],
-    field('Email', email), field('Password', pass), problem, btn);
+  const btn = el('button', { class: 'btn primary', onclick: async () => {
+    problem.textContent = ''; btn.disabled = true;
+    try { await cloudSignIn(); } catch (err) { problem.textContent = err.message; }
+    btn.disabled = false;
+  } }, 'Sign in with Google');
   return el('div', { class: 'card' }, el('h3', {}, 'Cloud saving'),
     el('p', { class: 'muted small', style: 'margin-top:0' }, 'Sign in to save everything in your own private database and see it on every device. What is already on this device is kept and uploaded, and a backup file downloads first.'),
-    status, form);
+    status, problem, btn);
 }
 
 /* ---------- Google Calendar and Google Tasks sync ----------
