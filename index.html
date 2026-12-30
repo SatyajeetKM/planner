@@ -531,6 +531,7 @@ function normalizeEvent(raw) {
   e.repeatUntil = e.repeat === 'none' ? null : keyOrNull(e.repeatUntil);
   e.links = cleanLinks(e.links);
   e.source = e.source === 'google' ? 'google' : 'planner';
+  e.googleCalendarId = str(e.googleCalendarId) || null; // set only on view-only copies from your other Google calendars
   e.googleId = str(e.googleId) || null; e.googleSyncedAt = isoOrNull(e.googleSyncedAt);
   return e;
 }
@@ -1007,6 +1008,7 @@ function taskTags(t) {
       t.followUpDate ? `Waiting · follow up ${fmtDate(t.followUpDate)}` : 'Waiting') : null,
     t.focusDate === todayKey() && t.status !== 'done' ? el('span', { class: 'tag focus', title: "One of today's top 3" }, '★ Today') : null,
     isStale(t) ? el('span', { class: 'tag', title: `Not touched for ${STALE_DAYS}+ days` }, 'Stale') : null,
+    isExtraList(t.googleListId) ? el('span', { class: 'tag', title: 'Google Tasks list' }, gs.extraLists[t.googleListId]) : null,
     t.meetingId && state.eventsById[t.meetingId] ? el('span', { class: 'tag', title: `From meeting: ${state.eventsById[t.meetingId].title}` }, 'Meeting') : null,
     t.links.length ? el('span', { class: 'tag', title: `${t.links.length} link${t.links.length === 1 ? '' : 's'}` }, `🔗 ${t.links.length}`) : null,
   ];
@@ -1433,7 +1435,7 @@ function eventsOn(key) {
 function clashesOn(key, list = eventsOn(key)) {
   const map = new Map();
   const add = (a, b) => { if (!map.has(a.id)) map.set(a.id, []); map.get(a.id).push(b.title || 'Untitled'); };
-  const busy = list.filter(e => e.kind === 'meeting' || e.kind === 'event');
+  const busy = list.filter(e => !e.googleCalendarId && (e.kind === 'meeting' || e.kind === 'event')); // other calendars may be someone else's
   const timed = busy.filter(e => e.startTime);
   for (let i = 0; i < timed.length; i++) for (let j = i + 1; j < timed.length; j++) {
     const a = timed[i], b = timed[j];
@@ -1446,13 +1448,24 @@ const deadlinesOn = key => visibleTasks().filter(t => t.dueDate === key && t.sta
 const followUpsOn = key => visibleTasks().filter(t => t.followUpDate === key && t.waitingOn && t.status !== 'done');
 const meetingTasks = id => allTasks().filter(t => t.meetingId === id && !t.deletedAt);
 
+const calendarName = e => gs.calendars[e.googleCalendarId] || 'Google Calendar';
+// Google event descriptions can contain HTML; show just their text.
+const plainText = h => new DOMParser().parseFromString(h.replace(/<br\s*\/?>|<\/(p|li|div)>/gi, '$&\n'), 'text/html').body.textContent.trim();
+function openEventViewer(e) {
+  openDialog(e.title || 'Untitled', [
+    el('p', { style: 'margin-top:0' }, `${fmtLong(e.date)}${e.repeatUntil ? ` to ${fmtLong(e.repeatUntil)}` : ''} · ${timeText(e)}`),
+    e.location ? el('p', {}, e.location) : null,
+    e.notes ? el('div', { class: 'prose' }, linkify(plainText(e.notes))) : null,
+    el('p', { class: 'muted small' }, `From your Google calendar "${calendarName(e)}". View-only here; change it in Google Calendar.`),
+  ].filter(Boolean), [el('button', { class: 'btn', onclick: closeDialog }, 'Close')]);
+}
 function eventRow(e, clashes) {
   const clash = clashes && clashes.get(e.id);
   return el('div', { class: `ev-row k-${e.kind}` },
     el('div', { class: 'ev-time' }, timeText(e)),
     el('div', { class: 'grow' },
       el('button', { class: 'title-btn', style: 'padding:0', onclick: () => openEventEditor(e.id) }, e.title || 'Untitled'),
-      el('div', { class: 'path' }, [EVENT_KINDS[e.kind], OWNER_SECTIONS[e.section], e.location || null,
+      el('div', { class: 'path' }, [e.googleCalendarId ? calendarName(e) : EVENT_KINDS[e.kind], OWNER_SECTIONS[e.section], e.location || null,
         e.repeat !== 'none' ? EVENT_REPEATS[e.repeat] : null].filter(Boolean).join(' · ')),
       clash ? el('span', { class: 'tag overdue', style: 'align-self:flex-start;margin-top:4px' }, `⚠ Clashes with ${clash.join(', ')}`) : null,
       linkList(e.links)),
@@ -1596,6 +1609,7 @@ function renderCalendar() {
 function openEventEditor(id, presetDate) {
   const existing = id ? state.eventsById[id] : null;
   if (id && !existing) return;
+  if (existing && existing.googleCalendarId) return openEventViewer(existing);
   const ev = existing || newEvent({ date: presetDate || todayKey(), startTime: '09:00', endTime: '09:30' });
   const f = {
     title: el('input', { type: 'text', value: ev.title, maxlength: 300, placeholder: 'e.g. Team meeting' }),
@@ -2008,14 +2022,19 @@ function renderBackup() {
    Runs fully in the browser with Google Identity Services (no server, no secret).
    The OAuth client ID is not a secret. The access token lives in memory only.
    Tasks: Inbox <-> your default Google Tasks list, Personal and Work <-> lists the planner creates.
+   Your other Google Tasks lists sync too: their tasks land in Inbox (or in Work/Personal if the list has that name)
+   and always stay in their own Google list, whichever planner section you sort them into.
    Google Tasks has one level of subtasks, so deeper branches are flattened under their main task there.
-   Calendar: planner events <-> your primary Google Calendar. Google events in a window around today are imported. */
+   Calendar: planner events <-> your primary Google Calendar. Google events in a window around today are imported.
+   Your other calendars (the ones ticked in Google Calendar) are copied in view-only and never written to. */
 const GOOGLE_CLIENT_ID = ''; // optional: paste your OAuth client ID here so every device has it
 const GOOGLE_KEY = 'planner.google.v1';
 const GOOGLE_SCOPES = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/tasks';
+// Needed only to see which other calendars you have. If it is not allowed, just the main calendar syncs.
+const GOOGLE_CAL_LIST_SCOPE = 'https://www.googleapis.com/auth/calendar.calendarlist.readonly';
 const G_LIST_TITLES = { personal: 'Personal (Planner)', work: 'Work (Planner)' };
 function loadGoogle() {
-  const d = { clientId: '', connected: false, calendar: true, tasks: true, lists: {}, lastSyncAt: null, lastError: null };
+  const d = { clientId: '', connected: false, calendar: true, tasks: true, lists: {}, extraLists: {}, calendars: {}, calListAllowed: null, lastSyncAt: null, lastError: null };
   try { return { ...d, ...(JSON.parse(localStorage.getItem(GOOGLE_KEY)) || {}) }; } catch { return d; }
 }
 let gs = loadGoogle();
@@ -2032,7 +2051,7 @@ function loadGis() {
     let s = document.getElementById('gis');
     if (!s) { s = document.createElement('script'); s.id = 'gis'; s.src = 'https://accounts.google.com/gsi/client'; s.async = true; document.head.append(s); }
     s.addEventListener('load', () => ok());
-    s.addEventListener('error', () => fail(new Error('Could not load Google sign-in. Check your connection.')));
+    s.addEventListener('error', () => { s.remove(); fail(new Error('Could not load Google sign-in. Check your connection.')); });
   });
 }
 async function getGoogleToken(interactive) {
@@ -2042,10 +2061,11 @@ async function getGoogleToken(interactive) {
   await loadGis();
   return new Promise((ok, fail) => {
     const client = google.accounts.oauth2.initTokenClient({
-      client_id: googleClientId(), scope: GOOGLE_SCOPES,
+      client_id: googleClientId(), scope: `${GOOGLE_SCOPES} ${GOOGLE_CAL_LIST_SCOPE}`,
       callback: r => {
         if (r.error) return fail(new Error(r.error_description || r.error));
         if (!google.accounts.oauth2.hasGrantedAllScopes(r, ...GOOGLE_SCOPES.split(' '))) return fail(new Error('Please allow both Calendar and Tasks access.'));
+        gs.calListAllowed = google.accounts.oauth2.hasGrantedAllScopes(r, GOOGLE_CAL_LIST_SCOPE);
         gToken = r.access_token; gTokenExp = Date.now() + (Number(r.expires_in) || 3600) * 1000; ok(gToken);
       },
       error_callback: e => fail(new Error(e && e.type === 'popup_closed' ? 'Sign-in window was closed.' : 'Google sign-in failed or the popup was blocked.')),
@@ -2085,20 +2105,37 @@ async function ensureTaskLists() {
     if (!l) l = await gfetch('POST', `${TASKS_API}/users/@me/lists`, { title });
     out[sec] = l.id;
   }
-  gs.lists = out; saveGoogle();
-  return out;
+  const sameAccount = gs.lists.inbox === out.inbox;
+  const own = new Set(Object.values(out)), before = gs.extraLists;
+  gs.lists = out;
+  gs.extraLists = Object.fromEntries(lists.filter(l => !own.has(l.id)).map(l => [l.id, l.title || 'Untitled list']));
+  saveGoogle();
+  // Lists you deleted in Google since the last sync (not lists of another account you were signed in to).
+  const goneLists = new Set(sameAccount ? Object.keys(before).filter(id => !own.has(id) && !gs.extraLists[id]) : []);
+  return { lists: out, goneLists };
 }
+// "Work" and "Personal" lists or calendars go to the matching section.
+const sectionByName = (name, fallback) => { const n = String(name).trim().toLowerCase(); return n === 'work' || n === 'personal' ? n : fallback; };
+const isExtraList = id => !!id && Object.prototype.hasOwnProperty.call(gs.extraLists, id);
 const rootOf = t => ancestorsOf(t)[0] || null;
+// The Google list a task belongs in: its own (or its main task's) extra list, else the list for its section.
+function homeList(t) {
+  const root = rootOf(t);
+  if (isExtraList(t.googleListId)) return t.googleListId;
+  if (root && isExtraList(root.googleListId)) return root.googleListId;
+  return gs.lists[t.section];
+}
 function taskBody(t) {
   const notes = [t.notes, t.links.join('\n')].filter(Boolean).join('\n\n').slice(0, 8000);
   return { title: (t.title || 'Untitled').slice(0, 1000), notes, status: t.status === 'done' ? 'completed' : 'needsAction',
     due: t.dueDate ? `${t.dueDate}T00:00:00.000Z` : null };
 }
 async function syncTasks(stats) {
-  const lists = await ensureTaskLists();
+  const { lists, goneLists } = await ensureTaskLists();
   const listSec = Object.fromEntries(Object.entries(lists).map(([s, id]) => [id, s]));
+  for (const [id, title] of Object.entries(gs.extraLists)) listSec[id] = sectionByName(title, 'inbox');
   const remote = new Map();
-  for (const [sec, id] of Object.entries(lists)) {
+  for (const [id, sec] of Object.entries(listSec)) {
     for (const r of await gfetchAll(`${TASKS_API}/lists/${encodeURIComponent(id)}/tasks?maxResults=100&showCompleted=true&showHidden=true&showDeleted=true`))
       remote.set(r.id, { ...r, _list: id, _sec: sec });
   }
@@ -2115,7 +2152,7 @@ async function syncTasks(stats) {
       if (r.status === 'completed') continue; // don't flood the planner with old finished Google tasks
       const t = newTask({ title: r.title || 'Untitled', notes: r.notes || '', section: r._sec, dueDate: r.due ? r.due.slice(0, 10) : null,
         googleId: r.id, googleListId: r._list, googleSyncedAt: r.updated, sortOrder: nextSortOrder(null, r._sec) });
-      t.updatedAt = r.updated; putSynced('tasksById', t); created.push([t.id, r.parent]); stats.pulled++;
+      t.updatedAt = r.updated; putSynced('tasksById', t); byGid.set(r.id, t); created.push([t.id, r.parent]); stats.pulled++;
       continue;
     }
     if (tms(r.updated) > tms(local.googleSyncedAt) && !(localChanged(local) && tms(local.updatedAt) > tms(r.updated))) {
@@ -2131,11 +2168,13 @@ async function syncTasks(stats) {
   }
   for (const [id, parentGid] of created) {
     const p = parentGid && byGid.get(parentGid);
-    if (p && p.section === getTask(id).section) putSynced('tasksById', { ...getTask(id), parentId: p.id });
+    if (!p) continue;
+    const cur = getTask(p.id); // a new subtask follows its main task, even if you moved that to another section
+    if (cur && !cur.deletedAt) putSynced('tasksById', { ...getTask(id), parentId: cur.id, section: cur.section });
   }
   // Tasks removed from Google entirely.
   for (const t of allTasks()) {
-    if (t.googleId && listSec[t.googleListId] && !remote.has(t.googleId) && !t.deletedAt) {
+    if (t.googleId && (listSec[t.googleListId] || goneLists.has(t.googleListId)) && !remote.has(t.googleId) && !t.deletedAt) {
       if (!localChanged(t)) { putSynced('tasksById', { ...t, deletedAt: nowIso(), googleId: null, googleSyncedAt: null }); stats.pulled++; }
       else putSynced('tasksById', { ...t, googleId: null, googleSyncedAt: null });
     }
@@ -2148,10 +2187,10 @@ async function syncTasks(stats) {
     if (!t) continue;
     const hidden = t.deletedAt || !isVisible(t);
     if (hidden) {
-      if (t.googleId) { await gfetch('DELETE', `${TASKS_API}/lists/${encodeURIComponent(t.googleListId)}/tasks/${encodeURIComponent(t.googleId)}`); putSynced('tasksById', { ...t, googleId: null, googleListId: null, googleSyncedAt: null }); stats.pushed++; }
+      if (t.googleId) { await gfetch('DELETE', `${TASKS_API}/lists/${encodeURIComponent(t.googleListId)}/tasks/${encodeURIComponent(t.googleId)}`); putSynced('tasksById', { ...t, googleId: null, googleSyncedAt: null }); stats.pushed++; }
       continue;
     }
-    const list = lists[t.section], root = rootOf(t);
+    const list = homeList(t), root = rootOf(t);
     const parentGid = root && root.googleId && root.googleListId === list ? root.googleId : null;
     if (t.googleId && t.googleListId !== list) {
       await gfetch('DELETE', `${TASKS_API}/lists/${encodeURIComponent(t.googleListId)}/tasks/${encodeURIComponent(t.googleId)}`);
@@ -2213,10 +2252,39 @@ function fromGoogleEvent(item) {
   }
   return f;
 }
+const calWindow = () => `singleEvents=true&maxResults=2500&timeMin=${encodeURIComponent(new Date(parseKey(addDays(todayKey(), -60))).toISOString())}&timeMax=${encodeURIComponent(new Date(parseKey(addDays(todayKey(), 400))).toISOString())}`;
+// Copy events from your other ticked calendars. They are a plain mirror: replaced on every sync, never written back.
+async function syncOtherCalendars(stats, mainItems) {
+  if (!gs.calListAllowed) return;
+  const cals = (await gfetchAll('https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250'))
+    .filter(c => !c.primary && c.selected && !c.deleted && c.accessRole !== 'freeBusyReader');
+  gs.calendars = Object.fromEntries(cals.map(c => [c.id, c.summaryOverride || c.summary || 'Calendar'])); saveGoogle();
+  const instance = i => `${i.iCalUID}|${JSON.stringify(i.originalStartTime || i.start || null)}`;
+  const seen = new Set(mainItems.filter(i => i.status !== 'cancelled').map(instance)); // the same invitation can sit on two calendars
+  const fresh = new Map(), failed = new Set();
+  for (const c of cals) {
+    let items;
+    try { items = await gfetchAll(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(c.id)}/events?${calWindow()}`); }
+    catch (e) { if (!gToken) throw e; console.warn('Skipped calendar', e); failed.add(c.id); continue; }
+    for (const item of items) {
+      if (item.status === 'cancelled' || seen.has(instance(item))) continue;
+      seen.add(instance(item));
+      const id = `gcal:${c.id}:${item.id}`;
+      fresh.set(id, { ...newEvent({ ...fromGoogleEvent(item), section: sectionByName(gs.calendars[c.id], 'personal'), source: 'google', googleId: item.id, googleCalendarId: c.id, googleSyncedAt: item.updated }),
+        id, createdAt: item.created || nowIso(), updatedAt: item.updated || nowIso() });
+    }
+  }
+  for (const e of allEvents()) if (e.googleCalendarId && !failed.has(e.googleCalendarId) && !fresh.has(e.id)) { delete state.eventsById[e.id]; stats.pulled++; }
+  for (const [id, e] of fresh) {
+    const old = state.eventsById[id];
+    if (!old || old.updatedAt !== e.updatedAt) stats.pulled++;
+    putSynced('eventsById', e);
+  }
+  if (failed.size) throw new Error(`Could not read: ${[...failed].map(id => gs.calendars[id]).join(', ')}`);
+}
 async function syncCalendar(stats) {
-  const from = new Date(parseKey(addDays(todayKey(), -60))).toISOString(), to = new Date(parseKey(addDays(todayKey(), 400))).toISOString();
-  const items = await gfetchAll(`${CAL_API}?singleEvents=true&showDeleted=true&maxResults=2500&timeMin=${encodeURIComponent(from)}&timeMax=${encodeURIComponent(to)}`);
-  const byGid = new Map(allEvents().filter(e => e.googleId).map(e => [e.googleId, e]));
+  const items = await gfetchAll(`${CAL_API}?showDeleted=true&${calWindow()}`);
+  const byGid = new Map(allEvents().filter(e => e.googleId && !e.googleCalendarId).map(e => [e.googleId, e]));
   for (const item of items) {
     const p = (item.extendedProperties && item.extendedProperties.private) || {};
     if (p.plannerId && item.recurringEventId) continue; // an occurrence of a repeating planner event
@@ -2246,6 +2314,7 @@ async function syncCalendar(stats) {
   saveState();
   for (const e0 of allEvents()) {
     const e = state.eventsById[e0.id];
+    if (e.googleCalendarId) continue; // view-only copy
     if (e.deletedAt) {
       if (e.googleId) { await gfetch('DELETE', `${CAL_API}/${encodeURIComponent(e.googleId)}`); putSynced('eventsById', { ...e, googleId: null, googleSyncedAt: null }); stats.pushed++; }
       continue;
@@ -2261,6 +2330,7 @@ async function syncCalendar(stats) {
     }
   }
   saveState();
+  try { await syncOtherCalendars(stats, items); } finally { saveState(); }
 }
 
 async function googleSync(interactive) {
@@ -2270,13 +2340,15 @@ async function googleSync(interactive) {
   catch (e) { gs.lastError = e.message; saveGoogle(); if (interactive) toast(e.message); render(); return; }
   gSyncing = true; renderSyncBtn();
   const stats = { pulled: 0, pushed: 0 };
+  const problems = [];
+  // Tasks and Calendar run separately, so a problem with one does not hide the other.
+  const part = async (label, fn) => { try { await fn(stats); } catch (e) { console.error(e); problems.push(`${label}: ${e.message}`); } };
   try {
-    if (gs.tasks) await syncTasks(stats);
-    if (gs.calendar) await syncCalendar(stats);
-    gs.connected = true; gs.lastSyncAt = nowIso(); gs.lastError = null;
-    if (interactive || stats.pulled) toast(`Google sync done: ${stats.pulled} in, ${stats.pushed} out`);
-  } catch (e) {
-    console.error(e); gs.lastError = e.message; toast(`Sync stopped: ${e.message}`);
+    if (gs.tasks) await part('Tasks', syncTasks);
+    if (gs.calendar && gToken) await part('Calendar', syncCalendar);
+    gs.connected = true; gs.lastError = problems.join(' ') || null;
+    if (problems.length) toast(`Sync problem. ${gs.lastError}`);
+    else { gs.lastSyncAt = nowIso(); if (interactive || stats.pulled) toast(`Google sync done: ${stats.pulled} in, ${stats.pushed} out`); }
   } finally {
     gSyncing = false; saveGoogle(); saveState(); render();
   }
@@ -2303,8 +2375,12 @@ function googleCard() {
     el('h3', {}, 'Google Calendar and Google Tasks'),
     el('p', { class: 'muted small', style: 'margin-top:0' },
       'Two-way sync. Inbox uses your default Google Tasks list; Personal and Work get their own lists. ',
+      'Tasks from your other Google lists appear in Inbox (or in Work or Personal, if the list has that name) and stay in their own Google list. ',
       'Google Tasks only has one level of subtasks, so deeper branches show under their main task there. ',
-      'Events sync with your main Google Calendar (60 days back, about a year ahead).'),
+      'Events sync with your main Google Calendar (60 days back, about a year ahead). ',
+      'Other calendars you have ticked in Google Calendar show here view-only.'),
+    gs.connected && gs.calendar && gs.calListAllowed === false ? el('p', { class: 'small', style: 'color:var(--stuck)' },
+      'Only your main calendar is showing. To see the others, press Disconnect, connect again and allow access to your list of calendars.') : null,
     field('OAuth client ID (from Google Cloud, not a secret)', idInput),
     el('div', { class: 'row', style: 'margin-bottom:10px' }, box('tasks', 'Sync tasks'), box('calendar', 'Sync calendar')),
     status,
