@@ -816,7 +816,7 @@ function countsOf(tasks) {
   return c;
 }
 const pctOf = p => (p.total ? Math.round(100 * p.done / p.total) : 0);
-const isStale = t => t.status !== 'done' && daysBetween(dateKey(new Date(t.updatedAt)), todayKey()) >= STALE_DAYS;
+const isStale = t => t.status !== 'done' && !(t.dueDate && t.dueDate >= todayKey()) && daysBetween(dateKey(new Date(t.updatedAt)), todayKey()) >= STALE_DAYS;
 // Next action: an unfinished leaf task that is not blocked and not waiting on anyone.
 const isNextAction = t => t.status !== 'done' && !t.blockedBy && !t.waitingOn && !childrenOf(t.id).length;
 const nextActions = section => visibleTasks(section).filter(isNextAction);
