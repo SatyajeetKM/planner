@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "planner-connector",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  // Needed to look up Claude's published identity safely.
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "workers_dev": true,
+  "preview_urls": false,
+  // Off so that sign-in addresses and task requests are never written to logs.
+  "observability": { "enabled": false },
+  // Created automatically on the first deploy. Holds sign-ins only, as hashes and encrypted data. Never tasks.
+  "kv_namespaces": [{ "binding": "OAUTH_KV" }]
+}
