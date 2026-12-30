@@ -2054,7 +2054,12 @@ function renderBackup() {
    equals cs.cursor; otherwise another device was first, so we download and merge before trying again.
    cs.base remembers the hash of each item as last seen in the cloud. An item whose hash differs has changed here.
    Deleting forever is always recorded in state.purges. An item that is merely missing here is downloaded again, never deleted. */
-const CLOUD_CONFIG = null; // { apiKey, authDomain, projectId, appId } from the Firebase console
+const CLOUD_CONFIG = { // from the Firebase console, public by design
+  apiKey: 'AIzaSyAWVHqo20_JBgytMrd6LyllQ4WTTshODQM',
+  authDomain: 'zippy-haiku-518419-e6.firebaseapp.com',
+  projectId: 'zippy-haiku-518419-e6',
+  appId: '1:721172217985:web:3d321364af5f35be59cd80',
+};
 const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/13.5.1/';
 const CLOUD_META_KEY = 'planner.cloud.v1';
 const CLOUD_POLL_MS = 20000; // costs one read while nothing has changed; the free plan has 50,000 a day
