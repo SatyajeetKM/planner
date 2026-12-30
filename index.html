@@ -92,7 +92,7 @@
   .seg { display: inline-flex; background: var(--bg2); border-radius: 11px; padding: 3px; gap: 2px; }
   .seg button { border: 0; background: none; padding: 6px 14px; border-radius: 8px; color: var(--muted); font-weight: 500; display: inline-flex; gap: 6px; align-items: center; transition: background .2s, color .2s; }
   .seg button[aria-pressed="true"] { background: var(--panel); color: var(--text); font-weight: 650; box-shadow: var(--shadow-sm); }
-  input[type=text], input[type=date], input[type=time], input[type=number], input[type=search], select, textarea {
+  input[type=text], input[type=email], input[type=password], input[type=date], input[type=time], input[type=number], input[type=search], select, textarea {
     border: 1px solid var(--line); border-radius: 10px; padding: 8px 11px; background: var(--panel2); max-width: 100%; transition: border-color .2s, box-shadow .2s; }
   input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
   textarea { width: 100%; min-height: 90px; resize: vertical; }
@@ -297,6 +297,7 @@
   .kv dd { margin: 2px 0 0; }
   .more-list { display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
   .more-list .btn { padding: 12px 14px; }
+  #cloudBtn[data-state="ok"] { color: var(--done); } #cloudBtn[data-state="bad"] { color: var(--danger); } #cloudBtn[data-state="busy"] { color: var(--muted); }
   #syncBtn.spin svg { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -345,7 +346,8 @@
     <div class="top-row">
       <span class="brand"><span class="logo" id="logo"></span><span>Planner</span></span>
       <div class="search-box" id="searchBox"><input id="search" class="search" type="search" placeholder="Search everything…  ( / )" aria-label="Search"></div>
- <button id="syncBtn" class="icon-btn" aria-label="Sync with Google" hidden></button>
+      <button id="cloudBtn" class="icon-btn" hidden></button>
+      <button id="syncBtn" class="icon-btn" aria-label="Sync with Google" hidden></button>
       <button id="quickAddBtn" class="icon-btn primary" title="Quick add (n)" aria-label="Quick add"></button>
       <button id="themeBtn" class="icon-btn" title="Light / dark mode" aria-label="Theme"></button>
     </div>
@@ -367,10 +369,10 @@
 <script>
 'use strict';
 /* =====================================================================
-   Planner, rounds 1 and 2.
-   Data lives in the browser (localStorage) until round 3 (Supabase).
+   Planner, rounds 1 to 3.
+   Data lives in the browser (localStorage) and, once you sign in, also in your own Supabase database.
    All reads and writes go through loadState(), saveState(), upsertItem()
-   and purgeItem() so a sync backend can replace them later.
+   and purgeItem(). The cloud part watches those and syncs in the background.
    All user text is rendered with textContent, never innerHTML.
    Links are built with document.createElement('a') and only https:// is allowed.
    ===================================================================== */
@@ -387,6 +389,7 @@ const PERIODS = { morning: 'Morning', work: 'Work', evening: 'Evening' };
 const FREQUENCIES = { daily: 'Daily', weekdays: 'Weekdays', days: 'Chosen days', weekly: 'Weekly', monthly: 'Monthly' };
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const BACKUP_REMINDER_DAYS = 7;
+const BACKUP_REMINDER_DAYS_CLOUD = 30; // while cloud saving works
 const STALE_DAYS = 14;
 const TOP_N = 3;
 const OWNER_SECTIONS = { personal: 'Personal', work: 'Work' };
@@ -539,9 +542,9 @@ const NORMALIZERS = {
   logsById: normalizeLog, notesById: normalizeNote, eventsById: normalizeEvent,
 };
 
-/* ---------- Storage layer (swap for Supabase in round 3) ---------- */
+/* ---------- Storage layer (the cloud section below syncs it) ---------- */
 function emptyState() {
-  const s = { schemaVersion: SCHEMA_VERSION, settings: { lastBackupAt: null } };
+  const s = { schemaVersion: SCHEMA_VERSION, settings: { lastBackupAt: null }, purges: {} };
   for (const c of COLLECTIONS) s[c] = {};
   return s;
 }
@@ -559,6 +562,8 @@ function migrate(raw) {
     }
   }
   if (raw.settings && typeof raw.settings === 'object') s.settings.lastBackupAt = isoOrNull(raw.settings.lastBackupAt);
+  // Items deleted forever that the cloud has not been told about yet.
+  if (raw.purges && typeof raw.purges === 'object') for (const k of Object.keys(raw.purges)) if (COLLECTIONS.includes(k.split('/')[0])) s.purges[k] = 1;
   repairTree(s.tasksById);
   return s;
 }
@@ -576,27 +581,44 @@ function repairTree(tasks) {
     }
   }
 }
+let savedRaw = null; // what this tab last read or wrote
 function loadState() {
-  try { return migrate(JSON.parse(localStorage.getItem(STORAGE_KEY))); }
+  try { savedRaw = localStorage.getItem(STORAGE_KEY); return migrate(JSON.parse(savedRaw)); }
   catch (e) { console.error('Could not read saved data', e); return emptyState(); }
 }
+// Pick up what another tab saved. Returns true if anything was different.
+function refreshFromStorage() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw === null || raw === savedRaw) return false;
+  state = loadState();
+  return true;
+}
+function persistState() {
+  const raw = JSON.stringify(state);
+  try { localStorage.setItem(STORAGE_KEY, raw); savedRaw = raw; return true; }
+  catch (e) { console.error(e); toast('Could not save. Browser storage may be full.'); return false; }
+}
 function saveState() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-  catch (e) { console.error(e); toast('Could not save. Browser storage may be full.'); }
+  persistState();
+  if (typeof scheduleCloudSync === 'function') scheduleCloudSync();
   if (typeof scheduleGoogleSync === 'function') scheduleGoogleSync();
 }
 function upsertItem(collection, item) {
+  if (!gSyncing) refreshFromStorage(); // do not overwrite what another tab just saved
   const n = NORMALIZERS[collection]({ ...item, updatedAt: nowIso() });
   state[collection][n.id] = n;
   saveState();
   return n;
 }
 function upsertMany(collection, items) {
+  if (!gSyncing) refreshFromStorage(); // do not overwrite what another tab just saved
   const t = nowIso();
   for (const item of items) state[collection][item.id] = NORMALIZERS[collection]({ ...item, updatedAt: t });
   saveState();
 }
-function purgeItem(collection, id) { delete state[collection][id]; saveState(); }
+// Every permanent delete goes through forget(), so the cloud copy is deleted too.
+function forget(collection, id) { delete state[collection][id]; state.purges[`${collection}/${id}`] = 1; }
+function purgeItem(collection, id) { forget(collection, id); saveState(); }
 
 /* ---------- UI preferences (per device, not part of backup) ---------- */
 function loadUi() {
@@ -674,6 +696,7 @@ const ICONS = {
   star: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   pin: 'M12 17v5M9 3h6l-1 7 4 3v2H6v-2l4-3z',
+  cloud: 'M17.5 19a4.5 4.5 0 1 0-1.4-8.8 6.5 6.5 0 1 0-9.8 7.6 5 5 0 0 0 2.2 1.2z',
   sync: 'M21 12a9 9 0 0 1-15.5 6.3L3 16M3 12a9 9 0 0 1 15.5-6.3L21 8M21 3v5h-5M3 21v-5h5',
 };
 function icon(name) {
@@ -841,7 +864,7 @@ function restoreTask(t) {
   upsertMany('tasksById', group.map(x => ({ ...x, deletedAt: null, ...(x.id === t.id ? { parentId } : {}) })));
 }
 function purgeTask(t) {
-  for (const d of descendantsOf(t.id)) delete state.tasksById[d.id];
+  for (const d of descendantsOf(t.id)) forget('tasksById', d.id);
   purgeItem('tasksById', t.id);
 }
 function moveSibling(t, dir) {
@@ -957,8 +980,10 @@ function renderBanner() {
   if (ui.bannerSnoozedUntil && todayKey() < ui.bannerSnoozedUntil) return;
   const since = state.settings.lastBackupAt || items.map(i => i.createdAt).sort()[0];
   const days = daysBetween(dateKey(new Date(since)), todayKey());
-  if (days < BACKUP_REMINDER_DAYS) return;
-  const msg = state.settings.lastBackupAt
+  const inCloud = cloudOn() && cs.lastSyncAt && !cs.lastError;
+  if (days < (inCloud ? BACKUP_REMINDER_DAYS_CLOUD : BACKUP_REMINDER_DAYS)) return;
+  const msg = inCloud ? `Your data is saved in the cloud, but it is ${days} days since you kept a backup file. One protects you from accidental deletes.`
+    : state.settings.lastBackupAt
     ? `Your last backup was ${days} days ago. Your data lives only in this browser.`
     : `You haven't made a backup yet. Your data lives only in this browser.`;
   box.append(el('div', { class: 'banner' }, el('span', {}, msg),
@@ -1889,9 +1914,9 @@ function renderBin() {
   const binCard = el('div', { class: 'card' }, el('div', { class: 'row spread' }, el('h3', { style: 'margin:0' }, 'Deleted'),
     anyDeleted ? el('button', { class: 'btn small danger', onclick: () => {
       if (!confirm('Permanently delete everything in the recycle bin? This cannot be undone.')) return;
-      for (const t of allTasks().filter(t => t.deletedAt)) delete state.tasksById[t.id];
-      for (const r of deletedRoutines) delete state.routinesById[r.id];
-      for (const d of deletedOther) delete state[d.c][d.item.id];
+      for (const t of allTasks().filter(t => t.deletedAt)) forget('tasksById', t.id);
+      for (const r of deletedRoutines) forget('routinesById', r.id);
+      for (const d of deletedOther) forget(d.c, d.item.id);
       saveState(); render(); toast('Recycle bin emptied');
     } }, 'Empty bin') : null));
   if (!anyDeleted) binCard.append(el('div', { class: 'empty' }, 'The recycle bin is empty.'));
@@ -1964,9 +1989,10 @@ function importBackup(text, mode) {
   const incoming = migrate(raw);
   const count = COLLECTIONS.reduce((n, c) => n + Object.keys(incoming[c]).length, 0);
   if (mode === 'replace') {
-    if (!confirm(`Replace ALL current data with this backup (${count} items)? Consider downloading a backup first.`)) return false;
-    const settings = state.settings;
-    state = { ...incoming, settings };
+    if (!confirm(`Replace ALL current data${cloudOn() ? ' on every device and in the cloud' : ''} with this backup (${count} items)? Consider downloading a backup first.`)) return false;
+    const old = state;
+    state = { ...incoming, settings: old.settings, purges: old.purges };
+    for (const c of COLLECTIONS) for (const id of Object.keys(old[c])) if (!state[c][id]) forget(c, id);
   } else {
     let added = 0, updated = 0;
     for (const c of COLLECTIONS) for (const [id, item] of Object.entries(incoming[c])) {
@@ -1992,12 +2018,13 @@ function renderBackup() {
   const paste = el('textarea', { placeholder: 'Or paste backup JSON here' });
   return [
     el('h2', { style: 'margin-bottom:12px' }, 'Backup and sync'),
+    cloudCard(),
     googleCard(),
     el('div', { class: 'card' },
       el('h3', {}, 'Save a backup'),
       el('p', { class: 'muted small', style: 'margin-top:0' },
-        `Your data is stored only in this browser on this device (${counts.tasks} tasks, ${counts.routines} routines, ${counts.events} events, ${counts.notes} notes, ${counts.logs} problems). `,
-        'Clearing browser data will erase it, so download a backup regularly. ',
+        `${cloudOn() ? 'Your data is in this browser and in your cloud database' : 'Your data is stored only in this browser on this device'} (${counts.tasks} tasks, ${counts.routines} routines, ${counts.events} events, ${counts.notes} notes, ${counts.logs} problems). `,
+        cloudOn() ? 'The free cloud plan keeps no backups of its own, so download one about once a month. ' : 'Clearing browser data will erase it, so download a backup regularly. ',
         last ? `Last backup: ${new Date(last).toLocaleString()}.` : 'No backup made yet.'),
       el('div', { class: 'row' },
         el('button', { class: 'btn primary', onclick: () => { exportFile(); render(); } }, 'Download backup file'),
@@ -2015,6 +2042,352 @@ function renderBackup() {
           importBackup(text, mode.value);
         } }, 'Import'))),
   ];
+}
+
+/* ---------- Cloud database (Supabase) ----------
+   The browser copy stays the working copy, so the planner still opens and saves offline. When you are signed in,
+   every change is also saved to your own Supabase project and changes from your other devices come back.
+   The database accepts only signed-in requests and Row Level Security limits them to your own rows. The project URL and
+   the publishable key are meant to be public. Never put a secret or service_role key here.
+   How it works: cs.base remembers the hash and version (rev) of each item as last seen in the cloud. An item whose hash differs
+   has changed here and is uploaded. The database refuses an upload based on an old version; then we download and merge first.
+   Deleting forever is always recorded in state.purges. An item that is merely missing here is downloaded again, never deleted. */
+const CLOUD_URL = ''; // your Supabase project URL, so every device has it
+const CLOUD_KEY = ''; // the publishable key (sb_publishable_...), never a secret key
+const CLOUD_META_KEY = 'planner.cloud.v1';
+const CLOUD_TABLE = '/rest/v1/planner_items';
+const CLOUD_POLL_MS = 60000;
+function loadCloud() {
+  const d = { url: '', key: '', email: '', userId: null, session: null, cursor: 0, base: {}, lastSyncAt: null, lastError: null };
+  try { return { ...d, ...(JSON.parse(localStorage.getItem(CLOUD_META_KEY)) || {}) }; } catch { return d; }
+}
+let cs = loadCloud();
+function saveCloud() {
+  try { localStorage.setItem(CLOUD_META_KEY, JSON.stringify(cs)); }
+  catch (e) { console.error(e); throw new Error('This browser\'s storage is full, so cloud saving stopped.'); }
+}
+const cloudUrl = () => CLOUD_URL || cs.url;
+const cloudKey = () => CLOUD_KEY || cs.key;
+const cloudOn = () => !!(cs.session && cloudUrl() && cloudKey());
+let cRun = null, cTimer = null, cPending = false;
+const cloudFresh = new Map(); // items another device just made: give that device time to send them to Google first
+const waitForOtherDevice = t => !!t && !t.googleId && Date.now() - (cloudFresh.get(t.id) || 0) < 2 * 60000;
+
+/* Setup values */
+function cleanCloudUrl(v) {
+  v = v.trim();
+  const ref = v.match(/^https:\/\/supabase\.com\/dashboard\/project\/([a-z0-9]{15,40})(?:[/?#]|$)/) || v.match(/^([a-z0-9]{20})$/);
+  if (ref) return `https://${ref[1]}.supabase.co`;
+  try {
+    const u = new URL(v);
+    if (u.protocol === 'https:' && /^[a-z0-9]+\.supabase\.co$/.test(u.hostname)) return u.origin;
+    if (u.hostname === 'localhost' && location.hostname === 'localhost') return u.origin; // for testing
+  } catch {}
+  return null;
+}
+function cloudKeyProblem(k) {
+  let role = null;
+  if (k.startsWith('eyJ')) { try { role = JSON.parse(atob(k.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role; } catch {} }
+  if (k.startsWith('sb_secret_') || role === 'service_role') return 'That is a secret key. Do not use it here. Copy the publishable key instead.';
+  if (!k.startsWith('sb_publishable_') && role !== 'anon') return 'That does not look like a publishable key. It starts with sb_publishable_';
+  return null;
+}
+
+/* Requests */
+function cloudError(message, kind) { const e = new Error(message); e.kind = kind; return e; }
+async function cfetch(method, path, { body, token, prefer } = {}) {
+  let res;
+  try {
+    res = await fetch(cloudUrl() + path, { method, signal: AbortSignal.timeout(30000), cache: 'no-store',
+      headers: { apikey: cloudKey(), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}), ...(prefer ? { Prefer: prefer } : {}) },
+      body: body ? JSON.stringify(body) : undefined });
+  } catch {
+    throw cloudError(navigator.onLine === false ? 'You are offline. Changes are kept on this device and upload when you are back online.'
+      : 'Could not reach the cloud database. Your changes are kept on this device. If this continues, open supabase.com/dashboard and check whether the project is paused.', 'offline');
+  }
+  const data = await res.json().catch(() => null);
+  if (res.ok) return data;
+  const code = (data && (data.error_code || data.code)) || '';
+  const e = cloudError(`The cloud database said ${res.status}${data && (data.msg || data.message) ? ': ' + (data.msg || data.message) : ''}`, 'http');
+  e.status = res.status; e.code = code;
+  if (res.status === 540) e.message = 'The cloud database is paused. Open supabase.com/dashboard, choose the project and press Resume project.';
+  else if (code === 'invalid_credentials') e.message = 'Wrong email or password.';
+  else if (code === 'PGRST205' || code === '42P01' || code === '42501') e.message = 'The database is not set up yet. Run the setup SQL in the Supabase SQL Editor.';
+  return e.status === 429 ? Promise.reject(cloudError('Too many tries. Wait a few minutes and try again.', 'http')) : Promise.reject(e);
+}
+function setSession(r) { cs.session = { access: r.access_token, refresh: r.refresh_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000 }; }
+async function cloudToken(force) {
+  if (!force && Date.now() < cs.session.exp - 60000) return cs.session.access;
+  try { setSession(await cfetch('POST', '/auth/v1/token?grant_type=refresh_token', { body: { refresh_token: cs.session.refresh } })); }
+  catch (e) {
+    if (e.kind === 'offline' || e.status >= 500 || !e.status) throw e;
+    cs.session = null; saveCloud();
+    throw cloudError('You were signed out of the cloud. Sign in again to keep saving there.', 'signedout');
+  }
+  saveCloud();
+  return cs.session.access;
+}
+async function cloudApi(method, path, opts) {
+  try { return await cfetch(method, path, { ...opts, token: await cloudToken() }); }
+  catch (e) { if (e.status !== 401) throw e; }
+  return cfetch(method, path, { ...opts, token: await cloudToken(true) });
+}
+
+/* Comparing items. Keys are sorted because the database does not keep their order. */
+const stable = v => (Array.isArray(v) ? `[${v.map(x => stable(x === undefined ? null : x)).join()}]`
+  : v && typeof v === 'object' ? `{${Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join()}}`
+  : JSON.stringify(v));
+function hashOf(item) {
+  const s = stable(item);
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) { const ch = s.charCodeAt(i); a = Math.imul(a ^ ch, 2654435761); b = Math.imul(b ^ ch, 1597334677); }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+const splitKey = k => { const i = k.indexOf('/'); return [k.slice(0, i), k.slice(i + 1)]; };
+const allItems = () => COLLECTIONS.flatMap(c => Object.values(state[c]).map(item => [`${c}/${item.id}`, c, item]));
+
+// Both devices changed the same item: the newer edit wins. Routine ticks from both are kept.
+function mergeItem(c, local, remote) {
+  const d = tms(local.updatedAt) - tms(remote.updatedAt) || tms(local.googleSyncedAt) - tms(remote.googleSyncedAt);
+  const [win, lose] = d > 0 ? [local, remote] : [remote, local];
+  const out = { ...win };
+  if (c === 'routinesById') out.history = { ...lose.history, ...win.history };
+  if (tms(lose.googleSyncedAt) > tms(win.googleSyncedAt)) { // keep the newer link to Google, and send the newer edit there
+    out.googleId = lose.googleId; out.googleSyncedAt = lose.googleSyncedAt;
+    if (c === 'tasksById') out.googleListId = lose.googleListId;
+    out.updatedAt = new Date(Math.max(tms(win.updatedAt), tms(lose.googleSyncedAt) + 1)).toISOString();
+  }
+  return out;
+}
+// Two devices can import the same Google item separately. Keep one copy, the same one on every device.
+function dropGoogleDuplicates() {
+  const remap = {};
+  for (const c of ['tasksById', 'eventsById']) {
+    const groups = new Map();
+    for (const x of Object.values(state[c])) if (x.googleId && !x.deletedAt && !x.googleCalendarId) groups.set(x.googleId, [...(groups.get(x.googleId) || []), x]);
+    for (const g of groups.values()) {
+      if (g.length < 2) continue;
+      const keep = [...g].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || (a.id < b.id ? -1 : 1))[0];
+      const newest = [...g].sort((a, b) => tms(b.updatedAt) - tms(a.updatedAt) || (a.id < b.id ? -1 : 1))[0];
+      state[c][keep.id] = { ...newest, id: keep.id, createdAt: keep.createdAt };
+      for (const x of g) if (x.id !== keep.id) { remap[x.id] = keep.id; forget(c, x.id); }
+    }
+  }
+  if (!Object.keys(remap).length) return;
+  const fix = (o, f) => { if (o[f] && remap[o[f]]) o[f] = remap[o[f]]; };
+  for (const t of allTasks()) { fix(t, 'parentId'); fix(t, 'meetingId'); }
+  for (const l of Object.values(state.logsById)) fix(l, 'taskId');
+  repairTree(state.tasksById);
+}
+
+/* One sync: download what is new, merge, upload what changed here. */
+async function pullRows() {
+  // Something we had is missing here without having been deleted by you: fetch everything again.
+  for (const [k, b] of Object.entries(cs.base)) {
+    const [c, id] = splitKey(k);
+    if (b[0] !== null && !state[c][id] && !state.purges[k]) { delete cs.base[k]; cs.cursor = 0; }
+  }
+  const rows = new Map();
+  let cursor = cs.cursor;
+  for (;;) {
+    const page = await cloudApi('GET', `${CLOUD_TABLE}?select=collection,id,data,purged,rev,changed_at&rev=gt.${cursor}&order=rev.asc&limit=1000`);
+    if (!page.length) break;
+    for (const r of page) rows.set(`${r.collection}/${r.id}`, r);
+    cursor = page[page.length - 1].rev;
+  }
+  return { rows, cursor };
+}
+function applyRows({ rows, cursor }) {
+  refreshFromStorage(); // another tab may have saved while we were downloading
+  const fresh = [...rows].filter(([k, r]) => COLLECTIONS.includes(r.collection) && !UNSAFE_KEYS.has(r.id) && !(cs.base[k] && cs.base[k][1] >= r.rev));
+  cs.cursor = cursor;
+  if (!fresh.length) return false;
+  const changedHere = new Set(allItems().filter(([k, , item]) => !cs.base[k] || cs.base[k][0] !== hashOf(item)).map(([k]) => k));
+  for (const [k, r] of fresh) {
+    const c = r.collection, local = state[c][r.id];
+    if (r.purged) {
+      cs.base[k] = [null, r.rev];
+      if (local && !(changedHere.has(k) && tms(local.updatedAt) > tms(r.changed_at))) delete state[c][r.id];
+      continue;
+    }
+    const remote = NORMALIZERS[c]({ ...r.data, id: r.id });
+    cs.base[k] = [hashOf(remote), r.rev];
+    delete state.purges[k]; // it was changed elsewhere after you last saw it, so keep it
+    state[c][r.id] = local && changedHere.has(k) ? mergeItem(c, local, remote) : remote;
+    if (!local && !remote.googleId) cloudFresh.set(r.id, Date.now());
+  }
+  repairTree(state.tasksById);
+  // A repair is a local fix, not an edit, so it is not uploaded.
+  for (const [k, , item] of allItems()) if (!changedHere.has(k) && cs.base[k]) cs.base[k][0] = hashOf(item);
+  dropGoogleDuplicates();
+  // Save the data before the record of what was synced, so an interruption can never look like a deletion.
+  if (!persistState()) { cs = loadCloud(); throw new Error('This browser\'s storage is full, so the cloud data could not be saved here.'); }
+  return true;
+}
+function localChanges() {
+  const depth = t => ancestorsOf(t).length; // parents first, so another device never sees a subtask without its parent
+  const out = allItems().map(([k, c, item]) => ({ k, h: hashOf(item), row: { collection: c, id: item.id, data: item, purged: false, base_rev: cs.base[k] ? cs.base[k][1] : 0 }, d: c === 'tasksById' ? depth(item) : 0 }))
+    .filter(x => !cs.base[x.k] || cs.base[x.k][0] !== x.h).sort((a, b) => a.d - b.d);
+  for (const k of Object.keys(state.purges)) {
+    const [c, id] = splitKey(k), b = cs.base[k];
+    if (!b || b[0] === null || state[c][id]) delete state.purges[k];
+    else out.push({ k, h: null, row: { collection: c, id, data: {}, purged: true, base_rev: b[1] } });
+  }
+  return out;
+}
+async function pushChanges() {
+  const list = localChanges();
+  let refused = 0;
+  while (list.length) {
+    const batch = [];
+    let size = 0;
+    while (list.length && batch.length < 300 && (!batch.length || size < 400000)) { const x = list.shift(); size += JSON.stringify(x.row).length; batch.push(x); }
+    const saved = await cloudApi('POST', `${CLOUD_TABLE}?on_conflict=user_id,collection,id&select=collection,id,rev`,
+      { body: batch.map(x => x.row), prefer: 'resolution=merge-duplicates,return=representation' });
+    const revs = new Map(saved.map(r => [`${r.collection}/${r.id}`, r.rev]));
+    for (const x of batch) {
+      if (!revs.has(x.k)) { refused++; continue; }
+      cs.base[x.k] = [x.h, revs.get(x.k)];
+      if (x.h === null) delete state.purges[x.k];
+    }
+    saveCloud();
+  }
+  return refused;
+}
+async function cloudSyncOnce() {
+  cs = loadCloud(); // another tab may have synced
+  if (!cloudOn()) return false;
+  refreshFromStorage();
+  cPending = false;
+  let changed = false;
+  try {
+    for (let round = 0; ; round++) {
+      if (applyRows(await pullRows())) changed = true;
+      saveCloud();
+      if (!(await pushChanges())) break;
+      if (round === 1) cs.cursor = 0; // still refused: compare everything
+      if (round === 3) throw new Error('Another device is saving at the same time. Trying again shortly.');
+    }
+    if (localChanges().length) scheduleCloudSync(); // edited while uploading
+    cs.lastSyncAt = nowIso(); cs.lastError = null; saveCloud();
+    return true;
+  } catch (e) {
+    if (e.kind !== 'offline') console.error(e);
+    cPending = true; cs.lastError = e.message;
+    try { saveCloud(); } catch {}
+    return false;
+  } finally { if (changed) renderSoon(); }
+}
+const withCloudLock = fn => (navigator.locks ? navigator.locks.request('planner-cloud', fn) : fn());
+function cloudSync(insideGoogle) {
+  if (cRun) return cRun;
+  if (!cloudOn() || (gSyncing && !insideGoogle)) return Promise.resolve(false);
+  cRun = withCloudLock(cloudSyncOnce).finally(() => { cRun = null; showCloudStatus(); });
+  showCloudStatus();
+  return cRun;
+}
+function scheduleCloudSync() {
+  if (!cloudOn()) return;
+  cPending = true;
+  clearTimeout(cTimer);
+  cTimer = setTimeout(async () => { if (cRun) await cRun; cloudSync(); }, 1500);
+  renderCloudBtn();
+}
+setInterval(() => { if (!document.hidden) cloudSync(); }, CLOUD_POLL_MS);
+window.addEventListener('online', () => cloudSync());
+
+/* Signing in and out */
+async function cloudSignIn(email, password) {
+  const r = await cfetch('POST', '/auth/v1/token?grant_type=password', { body: { email, password } });
+  const hasData = allItems().length > 0, project = `${cloudUrl()} ${r.user.id}`;
+  if (cs.userId !== project) {
+    if (cs.userId && hasData && !confirm('This device has planner data from a different cloud account. Add it to this account?')) return false;
+    if (hasData) exportFile(); // a safety copy before the first upload
+    cs.base = {}; cs.cursor = 0; state.purges = {};
+  }
+  cs.userId = project; cs.email = email; setSession(r); cs.lastError = null;
+  persistState(); saveCloud();
+  const ok = await cloudSync();
+  render();
+  toast(ok ? `Signed in. ${allItems().length} items are saved in the cloud.` : `Signed in, but not saved yet. ${cs.lastError || ''}`);
+  return true;
+}
+async function cloudSignOut(wipe) {
+  const saved = await cloudSync();
+  const unsaved = !saved || localChanges().length > 0;
+  if (wipe && !confirm(unsaved ? 'Some changes on this device are NOT in the cloud yet and will be lost. Remove everything from this device anyway?'
+    : 'Everything is saved in the cloud. Sign out and remove the planner data from this device?')) return;
+  await withCloudLock(async () => {
+    if (cs.session) cfetch('POST', '/auth/v1/logout?scope=local', { token: cs.session.access }).catch(() => {});
+    cs.session = null; cs.lastError = null;
+    if (wipe) {
+      cs.base = {}; cs.cursor = 0; cs.userId = null; cs.email = ''; cs.lastSyncAt = null;
+      gToken = null; gs.connected = false; saveGoogle();
+      const settings = state.settings;
+      state = emptyState(); state.settings = settings; persistState();
+    }
+    cPending = false; saveCloud();
+  });
+  render(); toast(wipe ? 'Signed out. The data was removed from this device.' : 'Signed out. Your data is still on this device.');
+}
+
+/* Status and settings card */
+function cloudStatus() {
+  if (!cloudOn()) return cs.userId ? ['bad', 'Not signed in to the cloud. Changes are only on this device.'] : null;
+  if (cRun) return ['busy', 'Saving to the cloud…'];
+  if (cs.lastError) return ['bad', cs.lastError];
+  if (cPending) return ['busy', 'Changes waiting to be saved to the cloud…'];
+  return ['ok', cs.lastSyncAt ? `Saved in the cloud (${new Date(cs.lastSyncAt).toLocaleString()})` : 'Connected to the cloud'];
+}
+function renderCloudBtn() {
+  const b = document.getElementById('cloudBtn'), s = cloudStatus();
+  b.hidden = !s;
+  if (!s) return;
+  b.dataset.state = s[0]; b.title = s[1]; b.setAttribute('aria-label', s[1]);
+}
+function showCloudStatus() {
+  renderCloudBtn();
+  const s = cloudStatus(), p = document.getElementById('cloudStatus');
+  if (p && s) { p.textContent = s[1]; p.style.color = s[0] === 'bad' ? 'var(--danger)' : ''; }
+  if (p && !cloudOn()) renderSoon();
+}
+function cloudCard() {
+  const s = cloudStatus();
+  const status = s ? el('p', { class: 'small muted', id: 'cloudStatus', role: 'status', style: s[0] === 'bad' ? 'color:var(--danger)' : '' }, s[1]) : null;
+  if (cloudOn()) {
+    return el('div', { class: 'card' }, el('h3', {}, 'Cloud saving is on'),
+      el('p', { class: 'muted small', style: 'margin-top:0' }, `Signed in as ${cs.email}. Everything in the planner is saved in your private database and shows on every device where you sign in. It still works offline and catches up later.`),
+      status,
+      el('div', { class: 'row' },
+        el('button', { class: 'btn primary', onclick: async () => { toast((await cloudSync()) ? 'Everything is saved in the cloud' : cs.lastError || 'Not saved yet'); } }, 'Save now'),
+        el('button', { class: 'btn', onclick: () => cloudSignOut(false) }, 'Sign out'),
+        el('button', { class: 'btn danger', onclick: () => cloudSignOut(true) }, 'Sign out and remove data from this device')));
+  }
+  const fixed = !!(CLOUD_URL && CLOUD_KEY);
+  const url = el('input', { type: 'text', value: cs.url, placeholder: 'https://yourproject.supabase.co', autocomplete: 'off', style: 'width:100%' });
+  const key = el('input', { type: 'text', value: cs.key, placeholder: 'sb_publishable_…', autocomplete: 'off', style: 'width:100%' });
+  const email = el('input', { type: 'email', value: cs.email, autocomplete: 'username', required: true, style: 'width:100%' });
+  const pass = el('input', { type: 'password', autocomplete: 'current-password', required: true, style: 'width:100%' });
+  const btn = el('button', { class: 'btn primary', type: 'submit' }, 'Sign in');
+  const problem = el('p', { class: 'small', role: 'alert', style: 'color:var(--danger)' });
+  const form = el('form', { onsubmit: async e => {
+    e.preventDefault(); problem.textContent = '';
+    if (!fixed) {
+      const u = cleanCloudUrl(url.value), k = key.value.trim(), bad = u ? cloudKeyProblem(k) : 'That project URL does not look right. It looks like https://yourproject.supabase.co';
+      if (bad) { problem.textContent = bad; return; }
+      cs.url = u; cs.key = k; saveCloud();
+    }
+    btn.disabled = true; btn.textContent = 'Signing in…';
+    try { await cloudSignIn(email.value.trim(), pass.value); }
+    catch (err) { problem.textContent = err.message; }
+    btn.disabled = false; btn.textContent = 'Sign in';
+  } }, fixed ? null : [field('Project URL (from Supabase)', url), field('Publishable key (from Supabase, not a secret)', key)],
+    field('Email', email), field('Password', pass), problem, btn);
+  return el('div', { class: 'card' }, el('h3', {}, 'Cloud saving'),
+    el('p', { class: 'muted small', style: 'margin-top:0' }, 'Sign in to save everything in your own private database and see it on every device. What is already on this device is kept and uploaded, and a backup file downloads first.'),
+    status, form);
 }
 
 /* ---------- Google Calendar and Google Tasks sync ----------
@@ -2184,6 +2557,7 @@ async function syncTasks(stats) {
   for (const t0 of ordered) {
     const t = getTask(t0.id);
     if (!t) continue;
+    if (waitForOtherDevice(t) || (!t.googleId && waitForOtherDevice(rootOf(t)))) continue;
     const hidden = t.deletedAt || !isVisible(t);
     if (hidden) {
       if (t.googleId) { await gfetch('DELETE', `${TASKS_API}/lists/${encodeURIComponent(t.googleListId)}/tasks/${encodeURIComponent(t.googleId)}`); putSynced('tasksById', { ...t, googleId: null, googleSyncedAt: null }); stats.pushed++; }
@@ -2273,7 +2647,7 @@ async function syncOtherCalendars(stats, mainItems) {
         id, createdAt: item.created || nowIso(), updatedAt: item.updated || nowIso() });
     }
   }
-  for (const e of allEvents()) if (e.googleCalendarId && !failed.has(e.googleCalendarId) && !fresh.has(e.id)) { delete state.eventsById[e.id]; stats.pulled++; }
+  for (const e of allEvents()) if (e.googleCalendarId && !failed.has(e.googleCalendarId) && !fresh.has(e.id)) { forget('eventsById', e.id); stats.pulled++; }
   for (const [id, e] of fresh) {
     const old = state.eventsById[id];
     if (!old || old.updatedAt !== e.updatedAt) stats.pulled++;
@@ -2318,6 +2692,7 @@ async function syncCalendar(stats) {
       if (e.googleId) { await gfetch('DELETE', `${CAL_API}/${encodeURIComponent(e.googleId)}`); putSynced('eventsById', { ...e, googleId: null, googleSyncedAt: null }); stats.pushed++; }
       continue;
     }
+    if (waitForOtherDevice(e)) continue;
     if (!e.googleId) {
       const r = await gfetch('POST', CAL_API, eventBody(e));
       putSynced('eventsById', { ...e, googleId: r.id, googleSyncedAt: new Date(Math.max(tms(e.updatedAt), tms(r.updated))).toISOString() });
@@ -2337,7 +2712,9 @@ async function googleSync(interactive) {
   if (!googleClientId() || !(gs.calendar || gs.tasks)) return;
   try { if (!(await getGoogleToken(interactive))) return; }
   catch (e) { gs.lastError = e.message; saveGoogle(); if (interactive) toast(e.message); render(); return; }
+  if (gSyncing) return; // another sync started while signing in
   gSyncing = true; renderSyncBtn();
+  await cloudSync(true); // first get what other devices already exchanged with Google
   const stats = { pulled: 0, pushed: 0 };
   const problems = [];
   // Tasks and Calendar run separately, so a problem with one does not hide the other.
@@ -2441,10 +2818,19 @@ document.getElementById('search').addEventListener('input', e => {
 });
 
 /* ---------- Main render ---------- */
+// For changes that arrive in the background: do not redraw while you are typing in the page.
+let renderWaiting = false;
+function renderSoon() {
+  const a = document.activeElement;
+  if (a && a.closest('#view') && a.matches('input:not([type=checkbox]), textarea, select')) { renderWaiting = true; return; }
+  render();
+}
+document.getElementById('view').addEventListener('focusout', () => setTimeout(() => { if (renderWaiting) renderSoon(); }, 200));
 function render() {
+  renderWaiting = false;
   const view = document.getElementById('view');
   const focusedId = document.activeElement && document.activeElement.closest && document.activeElement.closest('.inline-add') ? 'inline' : null;
-  renderTabs(); renderBanner(); renderSyncBtn();
+  renderTabs(); renderBanner(); renderSyncBtn(); renderCloudBtn();
   let content;
   if (search) content = renderSearch();
   else switch (ui.tab) {
@@ -2474,7 +2860,14 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'n') { e.preventDefault(); openQuickAdd(); }
 });
 // Pick up changes made in another tab of the same browser.
-window.addEventListener('storage', e => { if (e.key === STORAGE_KEY) { state = loadState(); render(); } });
+window.addEventListener('storage', e => {
+  if (e.key === STORAGE_KEY && refreshFromStorage()) renderSoon();
+  if (e.key === CLOUD_META_KEY && !cRun) { cs = loadCloud(); showCloudStatus(); }
+});
+// A page that was asleep in the background may have missed changes. Save before going to sleep, catch up on return.
+function catchUp() { if (refreshFromStorage()) renderSoon(); cloudSync(); }
+window.addEventListener('pageshow', e => { if (e.persisted) catchUp(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUp(); else if (cPending) cloudSync(); });
 // New day: routines reset automatically (history is stored per date, so nothing piles up).
 setInterval(() => { if (todayKey() !== currentDay) { currentDay = todayKey(); render(); } }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && todayKey() !== currentDay) { currentDay = todayKey(); render(); } });
@@ -2485,9 +2878,15 @@ document.getElementById('quickAddBtn').append(icon('plus'));
 document.getElementById('syncBtn').append(icon('sync'));
 document.getElementById('syncBtn').addEventListener('click', () => googleSync(true));
 if (googleClientId() && gs.connected) loadGis().catch(() => {}); // preload so the sign-in popup opens straight from a click
+document.getElementById('cloudBtn').append(icon('cloud'));
+document.getElementById('cloudBtn').addEventListener('click', async () => {
+  if (!cloudOn()) { goTab('backup'); return; }
+  toast((await cloudSync()) ? 'Everything is saved in the cloud' : cs.lastError || 'Not saved yet');
+});
 document.getElementById('dlgClose').append(icon('close'));
 applyTheme();
 render();
+cloudSync();
 </script>
 </body>
 </html>
