@@ -2333,7 +2333,7 @@ async function cloudSignOut(wipe) {
     cs.signedIn = false; cs.lastError = null;
     if (wipe) {
       cs.base = {}; cs.cursor = 0; cs.userId = null; cs.email = ''; cs.lastSyncAt = null;
-      gToken = null; gs.connected = false; saveGoogle();
+      clearToken(); gs.connected = false; gs.account = ''; saveGoogle();
       const settings = state.settings;
       state = emptyState(); state.settings = settings; persistState();
     }
@@ -2389,28 +2389,40 @@ function cloudCard() {
 
 /* ---------- Google Calendar and Google Tasks sync ----------
    Runs fully in the browser with Google Identity Services (no server, no secret).
-   The OAuth client ID is not a secret. The access token lives in memory only.
+   The OAuth client ID is not a secret. The access token lasts about an hour and is kept in this browser until then, so
+   reopening the planner can sync at once. Google gives browser-only apps no way to renew it without a tap, so with automatic
+   sync on, the first tap after it runs out asks for a new one.
    Tasks: Inbox <-> your default Google Tasks list, Personal and Work <-> lists the planner creates.
    Your other Google Tasks lists sync too: their tasks land in Inbox (or in Work/Personal if the list has that name)
    and always stay in their own Google list, whichever planner section you sort them into.
    Google Tasks has one level of subtasks, so deeper branches are flattened under their main task there.
    Calendar: planner events <-> your primary Google Calendar. Google events in a window around today are imported.
-   Your other calendars (the ones ticked in Google Calendar) are copied in view-only and never written to. */
+   Your other calendars (the ones ticked in Google Calendar) are copied in view-only and never written to.
+   Voice tasks: an event in the main calendar called "Task ..." becomes a planner task (see taskFromTitle). */
 const GOOGLE_CLIENT_ID = ''; // optional: paste your OAuth client ID here so every device has it
 const GOOGLE_KEY = 'planner.google.v1';
+const GOOGLE_TOKEN_KEY = 'planner.googletoken.v1';
+const GOOGLE_POLL_MS = 60000;
 const GOOGLE_SCOPES = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/tasks';
 // Needed only to see which other calendars you have. If it is not allowed, just the main calendar syncs.
 const GOOGLE_CAL_LIST_SCOPE = 'https://www.googleapis.com/auth/calendar.calendarlist.readonly';
 const G_LIST_TITLES = { personal: 'Personal (Planner)', work: 'Work (Planner)' };
 function loadGoogle() {
-  const d = { clientId: '', connected: false, calendar: true, tasks: true, lists: {}, extraLists: {}, calendars: {}, calListAllowed: null, lastSyncAt: null, lastError: null };
+  const d = { clientId: '', connected: false, auto: true, account: '', calendar: true, tasks: true, lists: {}, extraLists: {}, calendars: {}, calListAllowed: null, lastSyncAt: null, lastError: null };
   try { return { ...d, ...(JSON.parse(localStorage.getItem(GOOGLE_KEY)) || {}) }; } catch { return d; }
 }
 let gs = loadGoogle();
 const saveGoogle = () => { try { localStorage.setItem(GOOGLE_KEY, JSON.stringify(gs)); } catch {} };
 const googleClientId = () => (gs.clientId || GOOGLE_CLIENT_ID).trim();
 let gToken = null, gTokenExp = 0, gSyncing = false, gAutoTimer = null;
-const hasToken = () => gToken && Date.now() < gTokenExp - 60000;
+const hasToken = () => {
+  if (!gToken) try { // still valid from before a reload, or from another tab
+    const d = JSON.parse(localStorage.getItem(GOOGLE_TOKEN_KEY));
+    if (d && d.clientId === googleClientId() && d.exp > Date.now()) { gToken = d.token; gTokenExp = d.exp; }
+  } catch {}
+  return !!gToken && Date.now() < gTokenExp - 60000;
+};
+function clearToken() { gToken = null; try { localStorage.removeItem(GOOGLE_TOKEN_KEY); } catch {} }
 const tms = v => (v ? Date.parse(v) || 0 : 0);
 const localChanged = x => tms(x.updatedAt) > tms(x.googleSyncedAt);
 
@@ -2435,19 +2447,21 @@ async function getGoogleToken(interactive) {
         if (r.error) return fail(new Error(r.error_description || r.error));
         if (!google.accounts.oauth2.hasGrantedAllScopes(r, ...GOOGLE_SCOPES.split(' '))) return fail(new Error('Please allow both Calendar and Tasks access.'));
         gs.calListAllowed = google.accounts.oauth2.hasGrantedAllScopes(r, GOOGLE_CAL_LIST_SCOPE);
-        gToken = r.access_token; gTokenExp = Date.now() + (Number(r.expires_in) || 3600) * 1000; ok(gToken);
+        gToken = r.access_token; gTokenExp = Date.now() + (Number(r.expires_in) || 3600) * 1000;
+        try { localStorage.setItem(GOOGLE_TOKEN_KEY, JSON.stringify({ token: gToken, exp: gTokenExp, clientId: googleClientId() })); } catch {}
+        ok(gToken);
       },
       error_callback: e => fail(new Error(e && e.type === 'popup_closed' ? 'Sign-in window was closed.' : 'Google sign-in failed or the popup was blocked.')),
     });
-    client.requestAccessToken({ prompt: gs.connected ? '' : 'consent' });
+    client.requestAccessToken({ prompt: gs.connected ? '' : 'consent', ...(gs.connected && gs.account ? { login_hint: gs.account } : {}) });
   });
 }
-async function gfetch(method, url, body) {
-  const res = await fetch(url, { method, headers: { Authorization: `Bearer ${gToken}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+async function gfetch(method, url, body, headers) {
+  const res = await fetch(url, { method, headers: { Authorization: `Bearer ${gToken}`, ...headers, ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined });
-  if (res.status === 401) { gToken = null; throw new Error('Google sign-in expired. Press Sync again.'); }
+  if (res.status === 401) { clearToken(); throw new Error('Google sign-in expired. Press Sync again.'); }
   if (method === 'DELETE' && (res.status === 404 || res.status === 410)) return null;
-  if (!res.ok) { let m = ''; try { m = (await res.json()).error.message; } catch {} throw new Error(`Google said ${res.status}${m ? ': ' + m : ''}`); }
+  if (!res.ok) { let m = ''; try { m = (await res.json()).error.message; } catch {} throw Object.assign(new Error(`Google said ${res.status}${m ? ': ' + m : ''}`), { status: res.status }); }
   return res.status === 204 ? null : res.json().catch(() => null);
 }
 async function gfetchAll(url, key = 'items') {
@@ -2626,8 +2640,9 @@ const calWindow = () => `singleEvents=true&maxResults=2500&timeMin=${encodeURICo
 // Copy events from your other ticked calendars. They are a plain mirror: replaced on every sync, never written back.
 async function syncOtherCalendars(stats, mainItems) {
   if (!gs.calListAllowed) return;
-  const cals = (await gfetchAll('https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250'))
-    .filter(c => !c.primary && c.selected && !c.deleted && c.accessRole !== 'freeBusyReader');
+  const all = await gfetchAll('https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250');
+  gs.account = (all.find(c => c.primary) || {}).id || ''; // so Google does not ask which account to use each time
+  const cals = all.filter(c => !c.primary && c.selected && !c.deleted && c.accessRole !== 'freeBusyReader');
   gs.calendars = Object.fromEntries(cals.map(c => [c.id, c.summaryOverride || c.summary || 'Calendar'])); saveGoogle();
   const instance = i => `${i.iCalUID}|${JSON.stringify(i.originalStartTime || i.start || null)}`;
   const seen = new Set(mainItems.filter(i => i.status !== 'cancelled').map(instance)); // the same invitation can sit on two calendars
@@ -2652,6 +2667,41 @@ async function syncOtherCalendars(stats, mainItems) {
   }
   if (failed.size) throw new Error(`Could not read: ${[...failed].map(id => gs.calendars[id]).join(', ')}`);
 }
+/* Voice tasks. Assistants such as Claude or Bixby can add calendar events but not planner tasks, so an event called
+   "Task: call the bank" or "Task call the bank" becomes a task. The event stays in Google Calendar, where it still reminds you. */
+// Without a colon, these next words mean an ordinary event ("Task force meeting"), not a task.
+const NOT_A_TASK = /^(?:forces?|lists?|managers?|management|boards?|trackers?|tracking|groups?|teams?|masters?|owners?|planning|allocation|assignments?|analysis|schedul(?:er|ing)|automation|based|oriented|meetings?|sync|stand-?up|handover|discussion|session|workshop|(?:review|update|demo|training|planner)(?:\s+(?:meeting|call|session|sync|with)\b.*)?$)(?![\w-])/i;
+// Returns the task's title, or null if the event is not a task.
+function taskFromTitle(title) {
+  const m = /^\s*(?:(?:add\s+)?(?:an?\s+)?(?:new\s+)?)task(\s*:|[,.]?\s+(?:[-\u2013\u2014]\s+)?)\s*(\S.*)$/i.exec(title || '');
+  if (!m || (!/[^\s]/.test(m[1]) && NOT_A_TASK.test(m[2]))) return null;
+  const text = m[2].replace(/^to\s+(?=\S)/i, '').trim();
+  return text[0].toUpperCase() + text.slice(1);
+}
+const isTaskEvent = item => {
+  const p = (item.extendedProperties && item.extendedProperties.private) || {};
+  return !p.plannerId && !p.plannerKind // made or edited in the planner as an event
+    && !item.recurringEventId && (!item.eventType || item.eventType === 'default')
+    && (!item.organizer || item.organizer.self) && !(item.attendees || []).some(a => !a.self) // meetings with other people
+    && !!taskFromTitle(item.summary);
+};
+// Marks the event as used, then adds the task. The mark only succeeds for one device, so one event never gives two tasks.
+async function taskFromEvent(item, stats) {
+  const id = `caltask-${item.id}`;
+  try {
+    await gfetch('PATCH', `${CAL_API}/${encodeURIComponent(item.id)}`, { extendedProperties: { private: { plannerTaskId: id } } }, { 'If-Match': item.etag });
+  } catch (e) {
+    if (!gToken) throw e;
+    if (e.status === 412) return; // another device has it, or it was just edited: the next sync looks again
+    if (e.status && e.status < 500) throw e;
+    // No clear answer: the mark may be there, so add the task rather than risk losing it.
+  }
+  if (getTask(id)) return;
+  const f = fromGoogleEvent(item);
+  const notes = [f.startTime ? `Time: ${f.startTime}` : '', f.location, f.notes && plainText(f.notes)].filter(Boolean).join('\n');
+  putSynced('tasksById', { ...newTask({ title: taskFromTitle(item.summary), notes, section: 'inbox', dueDate: f.date, sortOrder: nextSortOrder(null, 'inbox') }), id });
+  saveState(); stats.pulled++;
+}
 async function syncCalendar(stats) {
   const items = await gfetchAll(`${CAL_API}?showDeleted=true&${calWindow()}`);
   const byGid = new Map(allEvents().filter(e => e.googleId && !e.googleCalendarId).map(e => [e.googleId, e]));
@@ -2661,6 +2711,11 @@ async function syncCalendar(stats) {
     const local = p.plannerId ? state.eventsById[p.plannerId] : byGid.get(item.id);
     if (item.status === 'cancelled') {
       if (local && !local.deletedAt && !localChanged(local)) { putSynced('eventsById', { ...local, deletedAt: nowIso(), googleId: null, googleSyncedAt: null }); stats.pulled++; }
+      continue;
+    }
+    if (p.plannerTaskId || (isTaskEvent(item) && !(local && (local.deletedAt || localChanged(local) || meetingTasks(local.id).length)))) {
+      if (!p.plannerTaskId) await taskFromEvent(item, stats);
+      if (local && !local.deletedAt) forget('eventsById', local.id); // it is a task now; the event in Google is not touched
       continue;
     }
     if (!local) {
@@ -2704,34 +2759,57 @@ async function syncCalendar(stats) {
   try { await syncOtherCalendars(stats, items); } finally { saveState(); }
 }
 
-async function googleSync(interactive) {
+// Is there something here that Google does not have yet?
+const googlePending = () => (gs.tasks && allTasks().some(t => (t.googleId ? localChanged(t) : isVisible(t))))
+  || (gs.calendar && allEvents().some(e => !e.googleCalendarId && (e.googleId ? localChanged(e) : !e.deletedAt)));
+// how: true = you pressed sync, 'tap' = automatic, may open the Google window, false = automatic, never opens it.
+async function googleSync(how) {
   if (gSyncing) return;
   if (!googleClientId() || !(gs.calendar || gs.tasks)) return;
-  try { if (!(await getGoogleToken(interactive))) return; }
-  catch (e) { gs.lastError = e.message; saveGoogle(); if (interactive) toast(e.message); render(); return; }
+  try { if (!(await getGoogleToken(how))) return; }
+  catch (e) { gs.lastError = e.message; saveGoogle(); if (how) toast(how === 'tap' ? 'Automatic sync could not sign in to Google. Press the sync button to try again.' : e.message); renderSoon(); return; }
   if (gSyncing) return; // another sync started while signing in
   gSyncing = true; renderSyncBtn();
-  await cloudSync(true); // first get what other devices already exchanged with Google
+  // One tab at a time, or two tabs would both send the same new task.
+  if (navigator.locks) await navigator.locks.request('planner-google', how ? {} : { ifAvailable: true }, lock => (lock ? googleSyncOnce(how) : null)).finally(() => { gSyncing = false; renderSyncBtn(); });
+  else await googleSyncOnce(how);
+}
+async function googleSyncOnce(how) {
   const stats = { pulled: 0, pushed: 0 };
   const problems = [];
   // Tasks and Calendar run separately, so a problem with one does not hide the other.
   const part = async (label, fn) => { try { await fn(stats); } catch (e) { console.error(e); problems.push(`${label}: ${e.message}`); } };
+  const hadError = gs.lastError;
   try {
-    if (gs.tasks) await part('Tasks', syncTasks);
-    if (gs.calendar && gToken) await part('Calendar', syncCalendar);
+    refreshFromStorage();
+    await cloudSync(true); // first get what other devices already exchanged with Google
+    if (gs.calendar) await part('Calendar', syncCalendar); // first, so new voice tasks reach Google Tasks in the same sync
+    if (gs.tasks && gToken) await part('Tasks', syncTasks);
     gs.connected = true; gs.lastError = problems.join(' ') || null;
-    if (problems.length) toast(`Sync problem. ${gs.lastError}`);
-    else { gs.lastSyncAt = nowIso(); if (interactive || stats.pulled) toast(`Google sync done: ${stats.pulled} in, ${stats.pushed} out`); }
+    if (problems.length) { if (how || gs.lastError !== hadError) toast(`Sync problem. ${gs.lastError}`); }
+    else { gs.lastSyncAt = nowIso(); if (how === true || stats.pulled) toast(`Google sync done: ${stats.pulled} in, ${stats.pushed} out`); }
   } finally {
-    gSyncing = false; saveGoogle(); saveState(); render();
+    saveGoogle(); saveState(); gSyncing = false;
+    if (!problems.length && googlePending()) scheduleGoogleSync(); // edited while syncing
+    if (how === true) render(); else if (stats.pulled || stats.pushed || problems.length || hadError || ui.tab === 'backup') renderSoon(); else renderSyncBtn();
   }
 }
 // After a local change, sync again shortly (only while signed in; never opens a popup by itself).
 function scheduleGoogleSync() {
-  if (gSyncing || !hasToken()) return;
+  if (gSyncing || !gs.connected || !gs.auto || !hasToken()) return;
   clearTimeout(gAutoTimer); gAutoTimer = setTimeout(() => googleSync(false), 15000);
 }
-setInterval(() => { if (hasToken() && !document.hidden) googleSync(false); }, 5 * 60000);
+function autoGoogleSync() { if (gs.connected && gs.auto && !document.hidden && hasToken()) googleSync(false); }
+setInterval(autoGoogleSync, GOOGLE_POLL_MS);
+// Google only opens its sign-in window from a tap, so when the hour is over the next tap anywhere renews it.
+let gTapFailed = false; // do not keep asking if that window was closed or blocked
+document.addEventListener('click', async e => {
+  if (gTapFailed || gSyncing || !gs.connected || !gs.auto || !e.isTrusted || !(window.google && google.accounts && google.accounts.oauth2) || navigator.onLine === false || hasToken()) return;
+  if (ui.tab === 'backup' || !e.target.closest || e.target.closest('#syncBtn, #cloudBtn, a[href]')) return; // these open their own windows
+  gTapFailed = true; // until it works
+  await googleSync('tap');
+  if (hasToken()) gTapFailed = false;
+}, true);
 function renderSyncBtn() {
   const b = document.getElementById('syncBtn');
   b.hidden = !googleClientId();
@@ -2741,9 +2819,9 @@ function renderSyncBtn() {
 function googleCard() {
   const idInput = el('input', { type: 'text', value: gs.clientId, placeholder: '1234567890-abc.apps.googleusercontent.com', style: 'width:100%' });
   const box = (key, label) => el('label', { class: 'row' }, el('input', { type: 'checkbox', checked: gs[key],
-    onchange: e => { gs[key] = e.target.checked; saveGoogle(); } }), label);
+    onchange: e => { gs[key] = e.target.checked; saveGoogle(); if (key === 'auto') autoGoogleSync(); } }), label);
   const status = gs.lastError ? el('p', { class: 'small', style: 'color:var(--danger)' }, `Last problem: ${gs.lastError}`)
-    : gs.lastSyncAt ? el('p', { class: 'small muted' }, `Last synced ${new Date(gs.lastSyncAt).toLocaleString()}.${hasToken() ? ' Signed in; syncs automatically while this tab is open.' : ''}`) : null;
+    : gs.lastSyncAt ? el('p', { class: 'small muted' }, `Last synced ${new Date(gs.lastSyncAt).toLocaleString()}.${!gs.auto ? '' : hasToken() ? ' Syncs by itself while the planner is open.' : ' The next tap outside this page signs in again and syncs.'}`) : null;
   return el('div', { class: 'card' },
     el('h3', {}, 'Google Calendar and Google Tasks'),
     el('p', { class: 'muted small', style: 'margin-top:0' },
@@ -2752,10 +2830,16 @@ function googleCard() {
       'Google Tasks only has one level of subtasks, so deeper branches show under their main task there. ',
       'Events sync with your main Google Calendar (60 days back, about a year ahead). ',
       'Other calendars you have ticked in Google Calendar show here view-only.'),
+    el('p', { class: 'muted small' },
+      'Voice tasks: ask your assistant to add an event called "Task call the bank" to your main Google Calendar. It becomes a task in Inbox, due on the day of the event. ',
+      'The event stays in Google Calendar. Repeating events and meetings with other people stay events.'),
+    el('p', { class: 'muted small' },
+      'Automatic sync runs when you open the planner and every minute while it is on screen. Google asks for a new sign-in about once an hour, ',
+      'so your first tap after that may open a Google window for a moment.'),
     gs.connected && gs.calendar && gs.calListAllowed === false ? el('p', { class: 'small', style: 'color:var(--stuck)' },
       'Only your main calendar is showing. To see the others, press Disconnect, connect again and allow access to your list of calendars.') : null,
     field('OAuth client ID (from Google Cloud, not a secret)', idInput),
-    el('div', { class: 'row', style: 'margin-bottom:10px' }, box('tasks', 'Sync tasks'), box('calendar', 'Sync calendar')),
+    el('div', { class: 'row', style: 'margin-bottom:10px' }, box('tasks', 'Sync tasks'), box('calendar', 'Sync calendar'), box('auto', 'Sync automatically')),
     status,
     el('div', { class: 'row' },
       el('button', { class: 'btn primary', onclick: () => {
@@ -2765,7 +2849,7 @@ function googleCard() {
       } }, gs.connected ? 'Sync now' : 'Connect Google and sync'),
       gs.connected || gToken ? el('button', { class: 'btn', onclick: () => {
         if (gToken && window.google) google.accounts.oauth2.revoke(gToken, () => {});
-        gToken = null; gs.connected = false; saveGoogle(); render(); toast('Disconnected from Google');
+        clearToken(); gs.connected = false; gs.account = ''; saveGoogle(); render(); toast('Disconnected from Google');
       } }, 'Disconnect') : null));
 }
 
@@ -2862,7 +2946,7 @@ window.addEventListener('storage', e => {
   if (e.key === CLOUD_META_KEY && !cRun) { cs = loadCloud(); showCloudStatus(); }
 });
 // A page that was asleep in the background may have missed changes. Save before going to sleep, catch up on return.
-function catchUp() { if (refreshFromStorage()) renderSoon(); cloudSync(); }
+function catchUp() { if (refreshFromStorage()) renderSoon(); cloudSync(); autoGoogleSync(); }
 window.addEventListener('pageshow', e => { if (e.persisted) catchUp(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUp(); else if (cPending) cloudSync(); });
 // New day: routines reset automatically (history is stored per date, so nothing piles up).
@@ -2884,6 +2968,7 @@ document.getElementById('dlgClose').append(icon('close'));
 applyTheme();
 render();
 cloudSync();
+autoGoogleSync();
 </script>
 </body>
 </html>
