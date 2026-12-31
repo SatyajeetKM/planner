@@ -501,6 +501,7 @@
   .k-event { --k: var(--done); --k-soft: var(--done-soft); --k-text: var(--done); }
   .k-work { --k: var(--doing); --k-soft: var(--doing-soft); --k-text: var(--doing); }
   .k-holiday { --k: var(--stuck); --k-soft: var(--stuck-soft); --k-text: var(--stuck); }
+  .k-block { --k: #c026d3; --k-soft: #fbeafd; --k-text: #a21caf; } [data-theme="dark"] .k-block { --k: #e879f9; --k-soft: #371c3d; --k-text: #f0abfc; }
   .k-due { --k: var(--danger); --k-soft: var(--danger-soft); --k-text: var(--danger); }
   .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
   .cal .dow { font-size: 11px; color: var(--muted); text-align: center; font-weight: 700; padding: 2px 0 4px; }
@@ -537,6 +538,52 @@
   #cloudBtn[data-state="ok"] { color: var(--done); } #cloudBtn[data-state="bad"] { color: var(--danger); } #cloudBtn[data-state="busy"] { color: var(--muted); }
   #syncBtn.spin svg { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Day and week in the calendar */
+  .tag.plan { color: #a21caf; background: #fbeafd; font-weight: 650; } [data-theme="dark"] .tag.plan { color: #f0abfc; background: #371c3d; }
+  .tg-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; } @media (min-width: 1000px) { .tg-cols { grid-template-columns: minmax(0, 1fr) 260px; } }
+  .card.tg-card { padding: 0; overflow: hidden; } .tg-scroll { overflow: auto; height: max(420px, calc(100vh - 250px)); position: relative; }
+  .tg-heads, .tg-body { display: grid; } .tg-heads { position: sticky; top: 0; z-index: 4; background: var(--panel); border-bottom: 1px solid var(--line2); }
+  .tg-head { padding: 6px 4px; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; min-width: 0; } .tg-head .cal-ev { border: 0; text-align: left; }
+  .tg-day { border: 0; background: none; padding: 0; font-size: 12px; color: var(--muted); } .tg-day b { display: inline-grid; place-items: center; min-width: 26px; height: 26px; margin-left: 4px; border-radius: 50%; font-size: 14px; color: var(--text); } .tg-head.today .tg-day b { background: var(--accent); color: #fff; }
+  .tg-load { font-size: 11px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; } .tg-load.over { color: var(--danger); font-weight: 700; }
+  .tg-hours { position: relative; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; } .tg-hours span { position: absolute; right: 6px; transform: translateY(-50%); }
+  .tg-col { position: relative; border-left: 1px solid var(--line); background: repeating-linear-gradient(transparent 0 23px, color-mix(in srgb, var(--line) 45%, transparent) 23px 24px, transparent 24px 47px, var(--line) 47px 48px); cursor: cell; } .tg-col.today { background-color: color-mix(in srgb, var(--accent) 4%, transparent); }
+  .tg-work { position: absolute; left: 0; right: 0; background: color-mix(in srgb, var(--doing) 7%, transparent); }
+  .tg-item { position: absolute; z-index: 1; border: 0; border-left: 3px solid var(--k); border-radius: 6px; background: var(--k-soft); color: var(--k-text); padding: 3px 6px; text-align: left; overflow: hidden; font-size: 12px; line-height: 1.3; display: flex; flex-direction: column; justify-content: flex-start; box-shadow: 0 0 0 1px var(--panel); }
+  .tg-item b { font-weight: 650; overflow: hidden; overflow-wrap: anywhere; } .tg-item span { font-size: 11px; white-space: nowrap; } .tg-item.low { padding: 1px 6px; } .tg-item:is(.low, .mid) b { white-space: nowrap; text-overflow: ellipsis; flex: none; } .tg-item.low span { display: none; } .tg-item:hover { z-index: 2; box-shadow: 0 0 0 1.5px var(--k); }
+  .tg-block { cursor: grab; } .tg-block.is-done, .ev-row.is-done { opacity: .6; } .tg-block.is-done b, .ev-row.is-done .title-btn { text-decoration: line-through; }
+  .tg-size { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; } @media (pointer: coarse) { .tg-size { display: none; } }
+  .tg-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--danger); z-index: 3; pointer-events: none; } .tg-now::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+  .tg-drop { position: absolute; left: 2px; right: 2px; border-radius: 6px; border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); z-index: 3; pointer-events: none; }
+  .plan-item { display: block; width: 100%; text-align: left; border: 1px solid var(--line); border-left: 3px solid var(--line2); border-radius: 9px; background: var(--panel2); padding: 7px 9px; margin-top: 6px; cursor: grab; } .plan-item b { font-weight: 600; font-size: 14px; display: block; overflow-wrap: anywhere; } .plan-item .path { display: block; } .plan-item:hover { border-color: var(--accent); }
+  :is(.plan-item, .tg-block, .board-card, .tl-bar) { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .dragging { opacity: .45; }
+
+  /* Board */
+  .board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+  .board-col { background: var(--bg2); border-radius: var(--radius); padding: 10px; min-height: 180px; min-width: 0; } .board-col h3 { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 2px 4px 8px; } .board-col.drop { outline: 2px dashed var(--accent); outline-offset: -2px; }
+  .board-card { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--line2); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; cursor: grab; } .board-card:hover { border-color: var(--line2); } .board-card .title-btn { font-weight: 600; min-width: 0; } .board-card .meta { margin-top: 6px; } .board-card .tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; } .board-card .status-sel { margin-left: auto; }
+  .board-card.is-done .title-btn { color: var(--muted); text-decoration: line-through; } .board-card.flash { animation: flash 1.2s var(--ease); } .board-none { color: var(--muted); font-size: 13px; padding: 14px 4px; text-align: center; }
+
+  /* Timeline */
+  .card.tl-card { padding: 0; overflow: hidden; } .tl-scroll { overflow: auto; max-height: max(420px, calc(100vh - 230px)); }
+  .tl-in { position: relative; } .tl-heads { position: sticky; top: 0; z-index: 5; display: flex; height: 48px; background: var(--panel); border-bottom: 1px solid var(--line2); font-size: 12px; color: var(--muted); }
+  .tl-name { position: sticky; left: 0; z-index: 4; width: var(--name); flex: none; display: flex; align-items: center; gap: 6px; padding-right: 8px; background: var(--panel); border-right: 1px solid var(--line2); } .tl-heads .tl-name { padding-left: 12px; font-weight: 650; }
+  .tl-name .title-btn { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; } .tl-row.is-done .title-btn { color: var(--muted); text-decoration: line-through; }
+  .tl-open { width: 22px; height: 22px; flex: none; border: 0; background: none; padding: 0; display: grid; place-items: center; color: var(--muted); } .tl-open svg { width: 15px; height: 15px; } .tl-open[aria-expanded="true"] svg { transform: rotate(90deg); }
+  .tl-track { position: relative; flex: none; } .tl-month { position: absolute; top: 0; height: 100%; border-left: 1px solid var(--line2); overflow: clip; } .tl-month span { position: sticky; left: calc(var(--name) + 8px); padding: 4px 8px; font-weight: 650; color: var(--text); white-space: nowrap; display: inline-block; }
+  .tl-tick { position: absolute; bottom: 4px; text-align: center; font-variant-numeric: tabular-nums; } .tl-tick.today { color: var(--accent-text); font-weight: 800; }
+  .tl-rows { position: relative; } .tl-row { display: flex; height: 40px; border-bottom: 1px solid var(--line); } .tl-rows:is(.z-day, .z-week) .tl-track { background: repeating-linear-gradient(90deg, transparent 0 calc(var(--px) * 5), color-mix(in srgb, var(--bg2) 70%, transparent) calc(var(--px) * 5) calc(var(--px) * 7)); }
+  .tl-bar { position: absolute; top: 9px; height: 22px; border: 0; border-radius: 6px; padding: 0; overflow: hidden; cursor: grab; z-index: 2; background: color-mix(in srgb, var(--b) 30%, var(--panel)); box-shadow: inset 0 0 0 1.5px var(--b); color: var(--text); font-size: 12px; font-weight: 650; }
+  .tl-bar.s-todo { --b: var(--todo); } .tl-bar.s-doing { --b: var(--doing); } .tl-bar.s-stuck { --b: var(--stuck); } .tl-bar.s-done { --b: var(--done); } .tl-bar.late { --b: var(--danger); } .tl-bar.main { border-radius: 4px; }
+  .tl-bar .fill { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--done) 45%, transparent); } .tl-bar span { position: relative; padding: 0 8px; white-space: nowrap; } .tl-grip { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; } .tl-grip[data-side="start"] { left: 0; } .tl-grip[data-side="end"] { right: 0; } @media (pointer: coarse) { .tl-grip { display: none; } }
+  .tl-today { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); z-index: 1; pointer-events: none; } .tl-add { position: sticky; z-index: 2; min-height: 28px !important; margin: 6px 0 0 8px; padding: 2px 10px !important; }
+  .tl-links { position: absolute; top: 0; pointer-events: none; z-index: 3; } .tl-links .dep { fill: none; stroke-width: 1.8; } .tl-links .dep.ok { stroke: var(--muted); } .tl-links .dep.bad { stroke: var(--danger); } .tl-links marker .ok { fill: var(--muted); } .tl-links marker .bad { fill: var(--danger); }
+  @media (max-width: 640px) {
+    .seg.views { display: flex; width: 100%; } .seg.views button { flex: 1; justify-content: center; padding: 6px 4px; font-size: 13px; } .seg.views svg { display: none; }
+    .board { grid-template-columns: repeat(4, 80vw); overflow-x: auto; scroll-snap-type: x proximity; margin: 0 -16px; padding: 0 16px 8px; scroll-padding: 16px; } .board-col { scroll-snap-align: start; } .flow-dragging .board { scroll-snap-type: none; }
+    .tg-scroll { height: calc(100vh - 330px); min-height: 380px; } .tl-name .title-btn { font-size: 13px; } .tl-open { width: 18px; }
+  }
 
   /* Fingers need about 44px. Small labels keep their look: a see-through border makes only the part you tap larger. */
   @media (pointer: coarse), (max-width: 640px) {
@@ -729,6 +776,9 @@ const oneOf = (v, obj, d) => (Object.prototype.hasOwnProperty.call(obj, v) ? v :
 const isoOrNull = v => (typeof v === 'string' && !isNaN(Date.parse(v)) ? v : null);
 const keyOrNull = v => (isDateKey(v) ? v : null);
 const timeOrNull = v => (typeof v === 'string' && /^\d{2}:\d{2}$/.test(v) ? v : null);
+// Time blocks { id, date, start, end, google? }, in order. The id is also the id of its Google Calendar event, hence the letters allowed.
+const cleanBlocks = v => (Array.isArray(v) ? v : []).filter(b => b && /^[a-v0-9]{5,100}$/.test(b.id) && isDateKey(b.date) && timeOrNull(b.start) && timeOrNull(b.end) && b.end > b.start)
+  .map(b => ({ id: b.id, date: b.date, start: b.start, end: b.end, ...(b.google === true ? { google: true } : {}) })).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
 const minutesOrNull = v => (typeof v === 'number' && v >= 1 && v <= 60000 ? Math.round(v) : null);
 const strList = v => (Array.isArray(v) ? v.filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean) : []);
 // Returns a normalised https:// URL, or null for anything else (javascript:, data:, http:, junk).
@@ -756,6 +806,10 @@ function normalizeTask(raw) {
   t.priority = oneOf(t.priority, PRIORITIES, 'medium');
   t.dueDate = keyOrNull(t.dueDate); t.followUpDate = keyOrNull(t.followUpDate);
   if (!t.dueDate || !timeOrNull(t.dueTime)) delete t.dueTime; // like `favorite`, exists only on tasks that have one, so other tasks are not uploaded again
+  t.startDate = keyOrNull(t.startDate); // these three also exist only on tasks that have them
+  if (!t.startDate) delete t.startDate; else if (t.dueDate && t.startDate > t.dueDate) t.startDate = t.dueDate;
+  t.blocks = cleanBlocks(t.blocks); if (!t.blocks.length) delete t.blocks;
+  if (!t.blocksSent || typeof t.blocksSent !== 'object' || !Object.keys(t.blocksSent).length) delete t.blocksSent;
   t.blockedBy = str(t.blockedBy); t.waitingOn = str(t.waitingOn);
   // Ids of the tasks that have to be done first. It exists only on tasks that have some, and so does the colour.
   t.dependsOn = [...new Set(strList(t.dependsOn))].filter(id => id !== t.id);
@@ -955,7 +1009,7 @@ function upsertMany(collection, items) {
 /* ---------- Undo and redo for tasks ----------
    Everything that one click changes is one step. Undoing puts back only the fields that the step changed, so it never
    takes away what came later or from another device. The steps last until the page is closed. */
-const UNDO_MAX = 100, NOT_UNDONE = new Set(['id', 'createdAt', 'updatedAt', 'googleId', 'googleListId', 'googleSyncedAt']);
+const UNDO_MAX = 100, NOT_UNDONE = new Set(['id', 'createdAt', 'updatedAt', 'googleId', 'googleListId', 'googleSyncedAt', 'blocksSent']);
 let undoSteps = [], redoSteps = [], openStep = null, replaying = false;
 function remember(before, after) {
   if (replaying) return;
@@ -1015,7 +1069,8 @@ function loadUi() {
               problemTag: null, autoComplete: false,
               flowFocus: {}, flowView: {}, flowShow: { links: true, dim: true, done: true, mini: true },
               side: null, density: 'comfortable', navOrder: {}, recent: [], lastTasks: 'personal', statsOpen: true, swiped: false,
-              dayHours: { weekday: 420, weekend: 180 }, hoursToday: null, focusGoal: 25, focusSound: true, haveTime: 15 };
+              dayHours: { weekday: 420, weekend: 180 }, hoursToday: null, focusGoal: 25, focusSound: true, haveTime: 15,
+              calView: 'month', board: {}, tlZoom: 'week', tlOpen: {}, tlDone: false, tlProject: {} };
   try { return { ...d, ...(JSON.parse(localStorage.getItem(UI_KEY)) || {}) }; } catch { return d; }
 }
 function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch {} }
@@ -1095,6 +1150,8 @@ const ICONS = {
   settings: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
   side: 'M3 4h18v16H3zM9 4v16',
   full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+  board: 'M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z',
+  timeline: 'M3 6h9M8 12h9M12 18h9M3 3v18',
   focus: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
   flag: 'M5 21V4M5 4h13l-3 4.5 3 4.5H5',
   filter: 'M3 5h18l-7 8.5V20l-4-2v-4.5z',
@@ -1344,24 +1401,32 @@ function meetingMinutes(key) {
 }
 // What a day holds: meetings, work already done (today only) and open tasks. Tasks that wait for someone take no time now.
 function loadOn(key) {
-  const today = key === todayKey();
-  const tasks = topOnly(visibleTasks().filter(t => t.status !== 'done' && !t.waitingOn && (t.dueDate === key || (today && (t.focusDate === key || isOverdue(t))))));
-  const missing = tasks.filter(t => leftOf(t) === null), left = sum(tasks.map(t => leftOf(t) || 0)), meetings = meetingMinutes(key);
+  const k = todayKey(), today = key === k, planned = new Set(blocksOn(key).map(x => x.t).filter(t => t.status !== 'done'));
+  const isDue = t => !t.waitingOn && (t.dueDate === key || (today && (t.focusDate === key || isOverdue(t))));
+  const tasks = topOnly(visibleTasks().filter(t => t.status !== 'done' && (planned.has(t) || isDue(t)))), logged = t => ((t.timeLog || {})[key] || 0) + focusMinutes(t.id);
+  // A time block takes its length. A task that is due also takes what its blocks on other days leave open. null: nobody knows.
+  const need = new Map(tasks.map(t => {
+    const branch = branchOf(t).filter(x => x.status !== 'done'), open = leftOf(t), blocks = branch.flatMap(x => x.blocks || []), size = list => sum(list.map(blockMin));
+    const here = Math.max(0, size(blocks.filter(b => b.date === key)) - (today ? sum(branch.map(logged)) : 0));
+    if (!isDue(t) || open === null) return [t, here || (blocks.some(b => b.date === key) ? 0 : null)];
+    return [t, Math.max(here, open - size(blocks.filter(b => b.date >= k && b.date !== key)))];
+  }));
+  const missing = tasks.filter(t => need.get(t) === null), left = sum(tasks.map(t => need.get(t) || 0)), meetings = meetingMinutes(key);
   let used = 0;
   if (today) {
-    const logged = t => ((t.timeLog || {})[key] || 0) + focusMinutes(t.id);
-    const done = topOnly([...new Set([...todaysTasks(key), ...focusTasks()])].filter(t => t.status === 'done'));
+    const done = topOnly([...new Set([...todaysTasks(key), ...focusTasks(), ...blocksOn(key).map(x => x.t)])].filter(t => t.status === 'done'));
     used = sum(allTasks().filter(t => !t.deletedAt).map(logged)) + sum(done.filter(t => !branchOf(t).some(logged)).map(t => t.estimateMinutes || usedOf(t)));
   }
   const total = meetings + used + left, hours = hoursOn(key);
-  return { tasks, missing, left, meetings, used, total, hours, room: hours - total };
+  return { tasks, need, missing, left, meetings, used, total, hours, room: hours - total };
 }
 // The least important open tasks that would have to go for the rest to fit.
-function couldMove(load) {
-  const free = rankNext(load.tasks.filter(t => leftOf(t) > 0 && t.status !== 'doing' && !t.dueTime)).reverse(), out = [];
+function couldMove(load) { // what has a time block today was planned on purpose
+  const size = t => load.need.get(t);
+  const free = rankNext(load.tasks.filter(t => size(t) > 0 && t.status !== 'doing' && !t.dueTime && !branchOf(t).some(x => (x.blocks || []).some(b => b.date === todayKey())))).reverse(), out = [];
   let over = -load.room;
-  for (const t of free) { if (over <= 0) break; out.push(t); over -= leftOf(t); }
-  for (const t of [...out].reverse()) if (over + leftOf(t) <= 0) { out.splice(out.indexOf(t), 1); over += leftOf(t); }
+  for (const t of free) { if (over <= 0) break; out.push(t); over -= size(t); }
+  for (const t of [...out].reverse()) if (over + size(t) <= 0) { out.splice(out.indexOf(t), 1); over += size(t); }
   return out;
 }
 
@@ -1378,6 +1443,9 @@ function scoreOf(t) {
     else if (n <= 7) add(n <= 3 ? 20 : 10, cap(`due in ${n} days`));
   }
   if (t.focusDate === k) add(40, `One of your top ${TOP_N}`);
+  const block = nextBlock(t);
+  if (block && block.date === k) add(35, block.start <= nowTime() ? 'Planned for now' : `Planned for ${block.start}`); else if (block) add(-15);
+  if (t.startDate > k) add(-25);
   if (t.priority !== 'low') add(t.priority === 'high' ? 25 : 10, t.priority === 'high' ? 'High priority' : null);
   const unlocks = unlockedBy(t).length;
   if (unlocks) add(Math.min(24, 8 * unlocks), `Unlocks ${unlocks} task${unlocks === 1 ? '' : 's'}`);
@@ -1499,7 +1567,7 @@ function duplicateBranch(t) {
   const copies = list.map(x => {
     const c = { ...x, ...baseItem(), id: ids.get(x.id), parentId: ids.get(x.parentId) || x.parentId, status: 'todo', completedAt: null, focusDate: null,
       meetingId: null, googleId: null, googleListId: null, googleSyncedAt: null, dependsOn: (x.dependsOn || []).map(d => ids.get(d) || d) };
-    c.actualMinutes = null; delete c.timeLog; delete c.favorite;
+    c.actualMinutes = null; delete c.timeLog; delete c.blocks; delete c.blocksSent; delete c.favorite;
     return c;
   });
   copies[0].title = `${t.title || 'Untitled'} (copy)`.slice(0, 500);
@@ -1775,6 +1843,7 @@ function taskTags(t, inFlow = false) {
       onclick: e => { celebrate(e.currentTarget); changeStatus(t, 'done'); setTimeout(render, 180); } }, '✓ Ready to complete') : null,
     t.dueDate ? el('span', { class: `tag${isOverdue(t) || (open && t.dueDate === k) ? ' overdue' : ''}`, title: `Due date: ${[fmtDate(t.dueDate), t.dueTime].filter(Boolean).join(' ')}` },
       [isOverdue(t) ? `Overdue · ${fmtDate(t.dueDate)}` : t.dueDate === k ? 'Due today' : `Due ${fmtDate(t.dueDate)}`, t.dueTime].filter(Boolean).join(' ')) : null,
+    ...(open && nextBlock(t) ? [el('span', { class: 'tag plan', title: `Time block: ${blockLabel(nextBlock(t))}–${nextBlock(t).end}` }, icon('calendar'), blockLabel(nextBlock(t)))] : []),
     timeTag(t),
     ...linkTags(t, inFlow),
     t.waitingOn ? el('span', { class: 'tag warn', title: `Waiting on: ${t.waitingOn}` },
@@ -1936,8 +2005,8 @@ function renderSection(section) {
       el('h2', {}, SECTIONS[section]),
       isInbox ? el('div', { class: 'muted small' }, 'Capture quickly, then sort into Personal or Work.')
         : [el('div', { class: 'muted small' }, tasksDoneText(section)), statusChips(section)]),
-    isInbox ? null : el('div', { class: 'seg', role: 'group', 'aria-label': 'View' },
-      ...[['map', 'Flowchart'], ['list', 'List']].map(([m, label]) =>
+    isInbox ? null : el('div', { class: 'seg views', role: 'group', 'aria-label': 'View' },
+      ...[['map', 'Flowchart'], ['list', 'List'], ['board', 'Board'], ['timeline', 'Timeline']].map(([m, label]) =>
         el('button', { 'aria-pressed': mode === m ? 'true' : 'false',
           onclick: () => { ui.viewMode[section] = m; saveUi(); render(); } }, icon(m), label))));
 
@@ -1945,7 +2014,7 @@ function renderSection(section) {
     el('button', { 'aria-pressed': String(section === id), onclick: () => goTab(id) }, label))), hero];
   const focus = mode === 'map' ? flowFocusOf(section) : null; // while one branch is shown, new tasks go into it
   parts.push(quickTaskForm(isInbox ? 'Capture a task…' : focus ? `Add a subtask to "${short(focus.title)}"…` : 'Add a main task…', section, focus));
-  parts.push(mode === 'map' ? renderMap(section) : renderList(section));
+  parts.push(mode === 'map' ? renderMap(section) : mode === 'board' ? renderBoard(section) : mode === 'timeline' ? renderTimeline(section) : renderList(section));
   return parts;
 }
 function quickAddForm(placeholder, onAdd) {
@@ -2830,7 +2899,7 @@ function openTaskEditor(id, openGroup) {
     status: el('select', {}, options(STATUSES, t.status)),
     priority: el('select', {}, options(PRIORITIES, t.priority)),
     dueDate: el('input', { type: 'date', value: t.dueDate || '' }),
-    dueTime: el('input', { type: 'time', value: t.dueTime || '' }),
+    dueTime: el('input', { type: 'time', value: t.dueTime || '' }), startDate: el('input', { type: 'date', value: t.startDate || '' }),
     blockedBy: el('input', { type: 'text', value: t.blockedBy, placeholder: 'What is blocking this?' }),
     waitingOn: el('input', { type: 'text', value: t.waitingOn, placeholder: 'Who or what are you waiting on?' }),
     followUpDate: el('input', { type: 'date', value: t.followUpDate || '' }),
@@ -2860,7 +2929,7 @@ function openTaskEditor(id, openGroup) {
     const changes = {
       title: f.title.value.trim() || 'Untitled', notes: f.notes.value,
       status: f.status.value, priority: f.priority.value,
-      dueDate: f.dueDate.value || (f.dueTime.value ? dayForTime(f.dueTime.value) : null), dueTime: f.dueTime.value, blockedBy: f.blockedBy.value.trim(),
+      dueDate: f.dueDate.value || (f.dueTime.value ? dayForTime(f.dueTime.value) : null), dueTime: f.dueTime.value, startDate: f.startDate.value || undefined, blockedBy: f.blockedBy.value.trim(),
       waitingOn: f.waitingOn.value.trim(), followUpDate: f.followUpDate.value || null, dependsOn: blockers.ids(), color,
       links: readLinks(f.links),
     };
@@ -2895,9 +2964,12 @@ function openTaskEditor(id, openGroup) {
     el('div', { class: 'two keep' }, field('Due date', f.dueDate), field('Time', f.dueTime)),
     el('div', { class: 'row spread', style: 'margin:-4px 0 14px' }, el('label', { class: 'row' }, f.focus, `One of today's top ${TOP_N}`),
       t.status === 'done' ? null : el('button', { class: 'btn small', type: 'button', onclick: () => { save(); closeDialog(); startFocus(t.id); } }, icon('focus'), 'Focus on this')),
-    group('time', 'Time needed', openGroup === 'time' || !!(t.estimateMinutes || t.actualMinutes),
-      () => [((m = estimate.read()) => (m ? `Estimated ${durText(m)}` : null))(), ((m = spent.read()) => (m ? `${durText(m)} spent` : null))()],
-      estimate.box, spent.box),
+    group('time', 'Time and planning', openGroup === 'time' || !!(t.estimateMinutes || t.actualMinutes || t.startDate || t.blocks),
+      () => [nextBlock(t) ? `Planned ${blockLabel(nextBlock(t))}` : null, f.startDate.value ? `Starts ${fmtDate(f.startDate.value)}` : null, ((m = estimate.read()) => (m ? `Estimated ${durText(m)}` : null))(), ((m = spent.read()) => (m ? `${durText(m)} spent` : null))()],
+      estimate.box, el('div', { class: 'field' }, el('span', {}, 'Planned times'),
+        (t.blocks || []).slice(-6).map(b => el('button', { type: 'button', class: 'note-line', onclick: () => { save(); render(); openBlockEditor(t.id, b.id); } }, `${blockLabel(b)}–${b.end}`, blockLater(b) ? null : el('span', { class: 'muted' }, ' · over'))),
+        el('div', {}, el('button', { type: 'button', class: 'btn small', onclick: () => { save(); render(); openBlockEditor(t.id, null, { minutes: estimate.read() ? undefined : BLOCK_USUAL }); } }, icon('calendar'), 'Plan a time'))),
+      el('div', { class: 'two' }, field('Start date (for the timeline)', f.startDate), spent.box)),
     group('place', 'Section and project', t.section === 'inbox', () => [SECTIONS[f.section.value], parentName(), f.favorite.checked ? 'Favourite' : null],
       el('div', { class: 'two' }, field('Section', f.section), field('Parent task', f.parent)),
       isProject(t) ? el('label', { class: 'row', style: 'margin:-4px 0 14px' }, f.favorite, 'Favourite project, shown in the menu') : null,
@@ -3236,7 +3308,7 @@ function changeDates(was, field, changes) {
   render();
   toast(changes[field] ? `${field === 'dueDate' ? 'Moved to' : 'Follow up on'} ${fmtDate(changes[field])}` : 'Saved', { label: 'Undo', fn: () => {
     const now = getTask(was.id);
-    if (now) upsertItem('tasksById', { ...now, dueDate: was.dueDate, dueTime: was.dueTime, focusDate: was.focusDate, waitingOn: was.waitingOn, followUpDate: was.followUpDate });
+    if (now) upsertItem('tasksById', { ...now, dueDate: was.dueDate, dueTime: was.dueTime, startDate: was.startDate, focusDate: was.focusDate, waitingOn: was.waitingOn, followUpDate: was.followUpDate });
     render();
   } });
 }
@@ -3301,19 +3373,21 @@ const focusSkipped = new Set(); // "Something else" passes over a task until the
 // The open tasks, those of today, and the next actions besides them, best first.
 function dayLists() {
   const k = todayKey(), open = visibleTasks().filter(t => t.status !== 'done');
-  const listed = rankTasks(open.filter(t => t.focusDate === k || isOverdue(t) || t.dueDate === k || needsFollowUp(t)));
+  const listed = rankTasks(open.filter(t => t.focusDate === k || isOverdue(t) || t.dueDate === k || needsFollowUp(t) || (t.blocks || []).some(b => b.date === k)));
   const listedIds = new Set(listed.map(t => t.id)), named = new Set(listed.map(t => (nextStepOf(t) || {}).id)); // already there as somebody's next step
   return { open, listed, listedIds, pool: rankNext(nextActions().filter(t => !listedIds.has(t.id) && !named.has(t.id) && t.section !== 'inbox')) };
 }
 function currentFocus(open, listed, suggested) {
   const canDo = t => t.status !== 'stuck' && !isBlocked(t) && !t.waitingOn, isTop = TODAY_FILTERS.top[1];
   const ready = rankNext(listed.filter(canDo)), started = rankNext(open.filter(t => t.status === 'doing' && canDo(t) && (listed.includes(t) || isNextAction(t))));
-  const order = [...new Set([...open.filter(t => focusOn(t.id)), ...started.filter(isTop), ...started, ...ready.filter(isTop), ...ready, ...suggested])];
+  const now = blocksOn(todayKey()).filter(({ t, b }) => b.start <= nowTime() && blockLater(b) && open.includes(t) && canDo(t)).map(x => x.t); // you planned this for now
+  const order = [...new Set([...open.filter(t => focusOn(t.id)), ...now, ...started.filter(isTop), ...started, ...ready.filter(isTop), ...ready, ...suggested])];
   if (order.length && order.every(t => focusSkipped.has(t.id))) focusSkipped.clear();
   return { task: order.find(t => !focusSkipped.has(t.id)) || null, choices: order.length };
 }
 function focusCard(t, choices, listed) {
-  const why = t.status === 'doing' ? 'You already started this' : whyText(t) || 'Nothing more urgent is ready';
+  const slot = blocksOn(todayKey()).find(({ t: x, b }) => x === t && b.start <= nowTime() && blockLater(b));
+  const why = slot ? `Planned until ${slot.b.end}` : t.status === 'doing' ? 'You already started this' : whyText(t) || 'Nothing more urgent is ready';
   const path = [SECTIONS[t.section], pathText(t)].filter(Boolean).join(' › '), hint = todayHint(t, listed);
   return el('div', { class: 'card focus-card' },
     el('div', { class: 'row spread', style: 'flex-wrap:nowrap' }, el('span', { class: 'eyebrow' }, `${t.status === 'doing' ? 'Current focus' : 'Recommended next'} · ${why}`), starButton(t)),
@@ -3373,7 +3447,7 @@ function timeCard(load) {
     el('div', { class: 'time-key small muted' }, [[used, 't-done', 'done'], [meetings, 't-meet', 'meetings'], [left, 't-left', 'tasks left']].filter(([m]) => m).map(([m, cls, label]) => el('span', {}, el('i', { class: cls }), `${durText(m)} ${label}`))),
     n ? el('div', { class: 'row spread small', style: 'margin-top:8px' }, el('span', { class: 'muted' }, `${n} task${n === 1 ? ' has' : 's have'} no estimate`), el('button', { class: 'btn small', onclick: openEstimates }, 'Estimate')) : null,
     moves.length ? [el('div', { class: 'period-title' }, 'To make it fit, you could move'), moves.map(t => el('div', { class: 'pick-row' }, el('div', { class: 'grow' },
-      el('button', { class: 'title-btn', style: 'padding:0', onclick: () => openTaskEditor(t.id) }, t.title || 'Untitled'), el('div', { class: 'path' }, durText(leftOf(t)))),
+      el('button', { class: 'title-btn', style: 'padding:0', onclick: () => openTaskEditor(t.id) }, t.title || 'Untitled'), el('div', { class: 'path' }, durText(load.need.get(t)))),
     el('button', { class: 'btn small', 'aria-label': `${t.dueDate && t.dueDate <= k ? 'Move to tomorrow' : 'Not today'}: ${t.title || 'Untitled'}`, onclick: () => notToday(getTask(t.id)) }, t.dueDate && t.dueDate <= k ? 'Tomorrow' : 'Not today'))),
     el('div', { class: 'muted small', style: 'margin-top:6px' }, next > 0 ? `Tomorrow still has ${durText(next)} free.` : 'Tomorrow is full too, so another day may be better.')] : null);
 }
@@ -3383,8 +3457,8 @@ function miniCalendar(k) {
   const grid = el('div', { class: 'mini-cal' }, ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(d => el('div', { class: 'dow' }, d)));
   for (let i = 0; i < (new Date(y, m - 1, 1).getDay() + 6) % 7; i++) grid.append(el('div'));
   for (let d = 1; d <= new Date(y, m, 0).getDate(); d++) {
-    const key = dateKey(new Date(y, m - 1, d)), due = deadlinesOn(key).length, evs = eventsOn(key).filter(e => e.kind !== 'work').length;
-    const what = [due ? `${due} due` : null, evs ? `${evs} event${evs === 1 ? '' : 's'}` : null].filter(Boolean).join(', ');
+    const key = dateKey(new Date(y, m - 1, d)), due = deadlinesOn(key).length, evs = eventsOn(key).filter(e => e.kind !== 'work').length, plans = blocksOn(key).length;
+    const what = [due ? `${due} due` : null, evs ? `${evs} event${evs === 1 ? '' : 's'}` : null, plans ? `${plans} planned` : null].filter(Boolean).join(', ');
     grid.append(el('button', { class: key === k ? 'today' : null, title: what || null, 'aria-label': `${fmtLong(key)}${what ? `: ${what}` : ''}`, onclick: () => open(key) },
       String(d), what ? el('i', { class: due ? 'k-due' : null }) : null));
   }
@@ -3461,7 +3535,9 @@ function renderToday() {
   else {
     addRows(`Top ${TOP_N}`, rest.filter(isTop));
     if (!picked) taskCard.append(el('div', { class: 'muted small', style: 'margin-top:6px' }, `Pick up to ${TOP_N} tasks that would make today a good day. Tap a star to pick one.`));
-    addRows('Needs attention', rest.filter(t => !isTop(t)), todayAll ? Infinity : TODAY_MAX);
+    const urgent = t => isOverdue(t) || t.dueDate === k || needsFollowUp(t);
+    addRows('Needs attention', rest.filter(t => !isTop(t) && urgent(t)), todayAll ? Infinity : TODAY_MAX);
+    addRows('Planned for today', rest.filter(t => !isTop(t) && !urgent(t)));
     if (!rest.length) taskCard.append(el('div', { class: 'muted small', style: 'margin-top:6px' }, focus && listedIds.has(focus.id) ? 'Nothing else is due or needs a follow-up today.' : 'Nothing is due, overdue or needs a follow-up today.'));
     // What was unlocked since yesterday comes first, and also shows once the top tasks are picked.
     const freed = pool.filter(freedLately);
@@ -3475,9 +3551,10 @@ function renderToday() {
     el('div', { class: 'row spread' }, el('h3', { class: 'ih', style: 'margin:0' }, icon('upcoming'), 'Schedule'),
       el('div', { class: 'row' },
         el('button', { class: 'btn small', onclick: () => openEventEditor(null, k) }, icon('plus'), 'Event'),
-        el('button', { class: 'btn small', onclick: () => { ui.calDay = k; ui.calMonth = k.slice(0, 7); goTab('calendar'); } }, 'Calendar'))));
-  if (!evs.length) schedCard.append(el('div', { class: 'muted small', style: 'margin-top:8px' }, 'Nothing on the calendar today.'));
-  for (const e of evs) schedCard.append(eventRow(e, clashes));
+        el('button', { class: 'btn small', onclick: () => { ui.calDay = k; ui.calMonth = k.slice(0, 7); ui.calView = 'day'; goTab('calendar'); } }, icon('calendar'), 'Plan the day'))));
+  const rows = scheduleRows(k, evs, clashes);
+  if (!rows.length) schedCard.append(el('div', { class: 'muted small', style: 'margin-top:8px' }, 'Nothing on the calendar today.'));
+  schedCard.append(...rows);
 
   // Routines
   const routCard = el('div', { class: 'card today-routines' },
@@ -3668,11 +3745,11 @@ function renderUpcoming() {
   const k = todayKey(), last = addDays(k, upcomingDays), out = [el('h2', { style: 'margin-bottom:12px' }, 'Upcoming')];
   for (let i = 1; i <= upcomingDays; i++) {
     const key = addDays(k, i), evs = eventsOn(key), clashes = clashesOn(key, evs), tasks = [...new Set([...deadlinesOn(key), ...followUpsOn(key)])];
-    if (!evs.length && !tasks.length) continue;
+    if (!evs.length && !tasks.length && !blocksOn(key).length) continue;
     const load = loadOn(key);
     out.push(el('div', { class: 'card' }, el('div', { class: 'row spread' }, el('h3', {}, i === 1 ? `Tomorrow · ${fmtLong(key)}` : fmtLong(key)),
       load.total ? el('span', { class: `tag${load.room < 0 ? ' overdue' : ''}`, title: `${durText(load.total)} planned of ${durText(load.hours)}${load.missing.length ? `. Without an estimate: ${load.missing.length}` : ''}` }, icon('upcoming'), load.room < 0 ? `${durText(-load.room)} too much` : `${durText(load.total)} planned`) : null),
-      evs.map(e => eventRow(e, clashes)), rankTasks(tasks).map(t => listRow(t, false, true))));
+      scheduleRows(key, evs, clashes), rankTasks(tasks).map(t => listRow(t, false, true))));
   }
   if (out.length === 1) out.push(el('div', { class: 'card empty' }, el('span', { class: 'big' }, icon('upcoming')), `Nothing planned for the next ${upcomingDays} days.`));
   const more = visibleTasks().filter(t => t.status !== 'done' && t.dueDate && t.dueDate > last).length;
@@ -3720,11 +3797,21 @@ function renderCalendar() {
   const select = key => { ui.calDay = key; ui.calMonth = key.slice(0, 7); saveUi(); render(); };
   const label = new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 
+  const view = ui.calView === 'day' || ui.calView === 'week' ? (isPhone() ? 'day' : ui.calView) : 'month';
   const head = el('div', { class: 'row spread', style: 'margin-bottom:12px' },
     el('h2', {}, 'Calendar'),
+    el('div', { class: 'seg', role: 'group', 'aria-label': 'Calendar view' }, Object.entries({ month: 'Month', week: 'Week', day: 'Day' }).filter(([v]) => v !== 'week' || !isPhone()).map(([v, l]) =>
+      el('button', { 'aria-pressed': String(view === v), onclick: () => { ui.calView = v; ui.calMonth = sel.slice(0, 7); saveUi(); render(); } }, l))),
     el('div', { class: 'row' },
       el('button', { class: 'btn small', onclick: () => select(k) }, 'Today'),
-      el('button', { class: 'btn small primary', onclick: () => openEventEditor(null, sel) }, icon('plus'), 'Add event')));
+      el('button', { class: 'btn small', onclick: () => openPlanPicker(sel < k ? k : sel) }, icon('upcoming'), 'Plan a task'),
+      el('button', { class: 'btn small primary', onclick: () => openEventEditor(null, sel) }, icon('plus'), 'Event')));
+  if (view !== 'month') {
+    const by = view === 'week' ? 7 : 1, days = view === 'week' ? Array.from({ length: 7 }, (_, i) => addDays(mondayOf(sel), i)) : [sel];
+    const title = by === 1 ? fmtLong(sel) : `${fmtDate(days[0])} – ${fmtDate(days[6])}`;
+    return [head, el('div', { class: 'row spread', style: 'margin-bottom:10px' }, el('button', { class: 'btn small', 'aria-label': `Previous ${view}`, onclick: () => select(addDays(sel, -by)) }, '‹'),
+      el('strong', {}, title), el('button', { class: 'btn small', 'aria-label': `Next ${view}`, onclick: () => select(addDays(sel, by)) }, '›')), renderTimeGrid(days, sel)];
+  }
 
   const grid = el('div', { class: 'cal' }, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => el('div', { class: 'dow' }, d)));
   const first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate();
@@ -3732,9 +3819,11 @@ function renderCalendar() {
   for (let d = 1; d <= days; d++) {
     const key = dateKey(new Date(y, m - 1, d));
     const evs = eventsOn(key), clashes = clashesOn(key, evs), due = deadlinesOn(key);
-    const items = [...evs.map(e => ({ kind: e.kind, text: `${e.startTime ? e.startTime + ' ' : ''}${e.title || 'Untitled'}` })),
+    const blocks = blocksOn(key);
+    const items = [...[...evs.map(e => ({ at: e.startTime || '', kind: e.kind, text: `${e.startTime ? e.startTime + ' ' : ''}${e.title || 'Untitled'}` })),
+                      ...blocks.map(({ t, b }) => ({ at: b.start, kind: 'block', text: `${b.start} ${t.title || 'Untitled'}` }))].sort((a, b) => a.at.localeCompare(b.at)),
                    ...due.map(t => ({ kind: 'due', text: `Due${t.dueTime ? ` ${t.dueTime}` : ''}: ${t.title || 'Untitled'}` }))];
-    const desc = [`${evs.length} event${evs.length === 1 ? '' : 's'}`, due.length ? `${due.length} due` : null, clashes.size ? 'clash' : null].filter(Boolean).join(', ');
+    const desc = [`${evs.length} event${evs.length === 1 ? '' : 's'}`, blocks.length ? `${blocks.length} time block${blocks.length === 1 ? '' : 's'}` : null, due.length ? `${due.length} due` : null, clashes.size ? 'clash' : null].filter(Boolean).join(', ');
     grid.append(el('button', { class: `cal-cell${key === k ? ' today' : ''}${key === sel ? ' sel' : ''}`, 'aria-label': `${fmtLong(key)}: ${desc}`,
         'aria-pressed': key === sel ? 'true' : 'false', onclick: () => select(key) },
       el('span', { class: 'row', style: 'gap:4px;width:100%' }, el('span', { class: 'cal-num' }, String(d)),
@@ -3749,25 +3838,26 @@ function renderCalendar() {
       el('strong', {}, label),
       el('button', { class: 'btn small', 'aria-label': 'Next month', onclick: () => setMonth(y, m + 1) }, '›')),
     grid,
-    el('div', { class: 'legend' }, Object.entries({ meeting: 'Meeting', event: 'Appointment', work: 'Work hours', holiday: 'Day off', due: 'Deadline' })
+    el('div', { class: 'legend' }, Object.entries({ meeting: 'Meeting', event: 'Appointment', block: 'Time block', work: 'Work hours', holiday: 'Day off', due: 'Deadline' })
       .map(([kind, l]) => el('span', {}, el('i', { class: `k-${kind}`, style: 'background:var(--k)' }), l))));
 
   const evs = eventsOn(sel), clashes = clashesOn(sel, evs), due = deadlinesOn(sel), fups = followUpsOn(sel);
   const dayCard = el('div', { class: 'card' },
     el('div', { class: 'row spread' }, el('h3', { style: 'margin:0' }, fmtLong(sel)),
-      el('button', { class: 'btn small', onclick: () => openEventEditor(null, sel) }, icon('plus'), 'Event on this day')));
-  if (!evs.length && !due.length && !fups.length) dayCard.append(el('div', { class: 'empty' }, el('span', { class: 'big' }, icon('calendar')), 'Nothing planned for this day.'));
-  for (const e of evs) dayCard.append(eventRow(e, clashes));
+      el('button', { class: 'btn small', onclick: () => { ui.calView = 'day'; saveUi(); render(); } }, icon('upcoming'), 'Plan this day')));
+  const rows = scheduleRows(sel, evs, clashes);
+  if (!rows.length && !due.length && !fups.length) dayCard.append(el('div', { class: 'empty' }, el('span', { class: 'big' }, icon('calendar')), 'Nothing planned for this day.'));
+  dayCard.append(...rows);
   if (due.length) { dayCard.append(el('div', { class: 'period-title' }, 'Deadlines')); for (const t of due) dayCard.append(listRow(t, false, true)); }
   if (fups.length) { dayCard.append(el('div', { class: 'period-title' }, 'Follow-ups')); for (const t of fups) dayCard.append(listRow(t, false, true)); }
   return [head, monthCard, dayCard];
 }
 
-function openEventEditor(id, presetDate) {
+function openEventEditor(id, presetDate, start = '09:00') {
   const existing = id ? state.eventsById[id] : null;
   if (id && !existing) return;
   if (existing && existing.googleCalendarId) return openEventViewer(existing);
-  const ev = existing || newEvent({ date: presetDate || todayKey(), startTime: '09:00', endTime: '09:30' });
+  const ev = existing || newEvent({ date: presetDate || todayKey(), startTime: start, endTime: plusMin(start, 30) });
   const f = {
     title: el('input', { type: 'text', value: ev.title, maxlength: 300, placeholder: 'e.g. Team meeting' }),
     kind: el('select', {}, options(EVENT_KINDS, ev.kind)),
@@ -3856,6 +3946,402 @@ function openEventEditor(id, presetDate) {
     el('button', { class: 'btn primary', onclick: () => { const s = save(); closeDialog(); render(); if (!existing) toast(`Added "${short(s.title)}" on ${fmtDate(s.date)}`); } }, 'Save'),
   ]);
   setTimeout(() => f.title.focus(), 0);
+}
+
+/* ---------- Time blocks: when you plan to work on a task ----------
+   They are kept on the task (t.blocks), so undo, backups, the recycle bin and cloud saving cover them. A block is your plan;
+   the due date stays the deadline. Only blocks marked `google` are written to Google Calendar (see syncBlocks). */
+const BLOCK_USUAL = 30, BLOCK_MAX = 240; // minutes for a task without an estimate, and the most that is suggested at once
+const timeOf = m => { m = Math.max(0, Math.min(m, 1439)); return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; };
+const nowTime = () => timeOf(new Date().getHours() * 60 + new Date().getMinutes());
+const blockMin = b => toMin(b.end) - toMin(b.start);
+const blockLater = b => b.date > todayKey() || (b.date === todayKey() && b.end > nowTime()); // not over yet
+const blockLabel = b => `${b.date === todayKey() ? 'Today' : b.date === addDays(todayKey(), 1) ? 'Tomorrow' : parseKey(b.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} ${b.start}`;
+const nextBlock = t => (t.blocks || []).find(blockLater); // blocks are kept in order
+function allBlocks() { // day -> [{ t, b }], in order
+  if (index && index.blocks) return index.blocks;
+  const map = new Map();
+  for (const t of allTasks()) if (t.blocks && isVisible(t)) for (const b of t.blocks) { if (!map.has(b.date)) map.set(b.date, []); map.get(b.date).push({ t, b }); }
+  for (const list of map.values()) list.sort((x, y) => x.b.start.localeCompare(y.b.start) || x.t.title.localeCompare(y.t.title));
+  if (index) index.blocks = map;
+  return map;
+}
+const blocksOn = key => allBlocks().get(key) || [];
+// What takes up your time on a day: meetings, appointments and time blocks. Other people's calendars and finished tasks do not count.
+const busyOn = (key, not) => [...eventsOn(key).filter(e => e.startTime && !e.googleCalendarId && (e.kind === 'meeting' || e.kind === 'event')).map(e => ({ from: toMin(e.startTime), to: endMin(e), title: e.title })),
+  ...blocksOn(key).filter(({ t, b }) => b.id !== not && t.status !== 'done').map(({ t, b }) => ({ from: toMin(b.start), to: toMin(b.end), title: t.title }))];
+const overlapsOf = b => busyOn(b.date, b.id).filter(x => x.from < toMin(b.end) && x.to > toMin(b.start)).map(x => x.title || 'Untitled');
+// The first gap of that length: from 9:00, or from when your work hours start, and today not before now. null if the day is full.
+function freeStart(key, minutes, not) {
+  const work = eventsOn(key).find(e => e.kind === 'work' && e.startTime && !e.googleCalendarId), busy = busyOn(key, not);
+  let from = work ? toMin(work.startTime) : 540;
+  if (key === todayKey()) from = Math.max(from, Math.ceil(toMin(nowTime()) / 15) * 15);
+  for (let m = from; m + minutes <= 1425; m += 15) if (!busy.some(x => x.from < m + minutes && x.to > m)) return m;
+  return null;
+}
+const blockLength = t => Math.min(BLOCK_MAX, Math.max(15, Math.ceil((leftOf(t) || BLOCK_USUAL) / 15) * 15));
+const newBlock = (date, from, minutes) => ({ id: `b${uuid().replace(/-/g, '')}`, date, start: timeOf(Math.min(from, 1425)), end: timeOf(Math.min(from, 1425) + minutes), ...(gs.connected && gs.calendar && gs.blocks ? { google: true } : {}) });
+// Adds a block, or replaces the one with the same id. b = null removes it.
+function putBlock(id, blockId, b) {
+  const t = getTask(id);
+  if (!t) return;
+  upsertItem('tasksById', { ...t, blocks: [...(t.blocks || []).filter(x => x.id !== blockId), ...(b ? [b] : [])] });
+  render();
+  toastUndo(b ? `"${short(t.title)}" · ${blockLabel(b)}–${b.end}` : `Took "${short(t.title)}" off the calendar`);
+}
+// Open tasks that you could plan: they can be started and have no time block ahead of them.
+const toPlan = () => rankNext(visibleTasks().filter(t => isNextAction(t) && !nextBlock(t)));
+
+function openBlockEditor(id, blockId, preset = {}) {
+  const t = getTask(id), old = t && (t.blocks || []).find(b => b.id === blockId);
+  if (!t || (blockId && !old)) return;
+  const length = old ? blockMin(old) : preset.minutes || blockLength(t), day = preset.date && preset.date >= todayKey() ? preset.date : todayKey();
+  const b = old || newBlock(preset.date && preset.from !== undefined ? preset.date : day, preset.from ?? freeStart(day, length) ?? 540, length);
+  const f = { date: el('input', { type: 'date', value: b.date, required: true }), start: el('input', { type: 'time', value: b.start, required: true }), google: el('input', { type: 'checkbox', checked: b.google === true }) };
+  const size = durationField('How long', blockMin(b)), note = el('div', { class: 'small', role: 'status', style: 'min-height:20px;margin:-4px 0 12px' });
+  const read = () => {
+    const from = toMin(f.start.value || b.start), { google, ...rest } = b;
+    return { ...rest, date: f.date.value || b.date, start: timeOf(from), end: timeOf(from + (size.read(blockMin(b)) || BLOCK_USUAL)), ...(f.google.checked ? { google: true } : {}) };
+  };
+  const draw = () => {
+    const now = read(), over = now.end > now.start ? overlapsOf(now) : [], late = t.dueDate && now.date > t.dueDate;
+    note.replaceChildren(...[over.length ? el('span', { class: 'tag overdue' }, `At the same time as ${over.map(short).join(', ')}`) : null, late ? el('span', { class: 'tag warn' }, `After its due date, ${fmtDate(t.dueDate)}`) : null].filter(Boolean),
+      over.length || late ? '' : el('span', { class: 'muted' }, `Until ${now.end}`));
+  };
+  for (const x of [f.date, f.start, size.box]) { x.addEventListener('input', draw); x.addEventListener('change', draw); }
+  draw();
+  openDialog(old ? 'Time block' : 'Plan a time', [
+    el('p', { style: 'margin:0 0 12px' }, el('button', { class: 'title-btn', style: 'padding:0;font-weight:650', onclick: () => openTaskEditor(t.id) }, t.title || 'Untitled'), el('span', { class: 'path', style: 'display:block' }, [SECTIONS[t.section], pathText(t)].filter(Boolean).join(' › '))),
+    el('div', { class: 'two keep' }, field('Day', f.date), field('Start', f.start)), size.box, note,
+    el('div', { class: 'row', style: 'margin-bottom:12px' }, el('button', { class: 'btn small', type: 'button', onclick: () => {
+      const day = f.date.value || b.date, from = freeStart(day, size.read() || BLOCK_USUAL, b.id);
+      if (from === null) { toast('No gap of that length is left on this day'); return; }
+      f.start.value = timeOf(from); draw();
+    } }, icon('upcoming'), 'First free time')),
+    b.google || (gs.connected && gs.calendar) ? el('label', { class: 'row', style: 'margin-bottom:12px' }, f.google, 'Also show it in Google Calendar') : null,
+  ], [
+    old ? el('div', { class: 'left' }, el('button', { class: 'btn danger', onclick: () => { closeDialog(); putBlock(t.id, b.id, null); } }, icon('trash'), 'Remove')) : null,
+    old && t.status !== 'done' ? el('button', { class: 'btn', onclick: () => { closeDialog(); startFocus(t.id, blockMin(b)); } }, icon('focus'), 'Start') : null,
+    el('button', { class: 'btn', onclick: closeDialog }, 'Cancel'),
+    el('button', { class: 'btn primary', onclick: () => { const now = read(); if (now.end <= now.start) { toast('A time block has to end on the same day'); return; } closeDialog(); putBlock(t.id, b.id, now); } }, 'Save')]);
+}
+// Choose what to plan: the best next actions first, or any open task that you search for.
+function openPlanPicker(date, from) {
+  const input = el('input', { type: 'text', placeholder: 'Find a task', 'aria-label': 'Find a task', autocomplete: 'off' }), list = el('div'), first = toPlan();
+  const draw = () => {
+    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const found = (words.length ? visibleTasks().filter(t => t.status !== 'done' && words.every(w => `${t.title} ${pathText(t)}`.toLowerCase().includes(w))) : first).slice(0, 8);
+    list.replaceChildren(...found.map(t => el('button', { class: 'note-line', onclick: () => openBlockEditor(t.id, null, { date, from }) }, t.title || 'Untitled',
+      el('span', { class: 'path' }, [leftOf(t) ? durText(leftOf(t)) : null, SECTIONS[t.section], pathText(t), t.dueDate ? `due ${fmtDate(t.dueDate)}` : null].filter(Boolean).join(' · ')))),
+    ...(found.length ? [] : [el('div', { class: 'muted small', style: 'padding:8px 4px' }, words.length ? 'No open task matches.' : 'Every task that can start has a time already.')]),
+    ...(words.length ? [el('button', { class: 'btn small', style: 'margin-top:8px', onclick: () => { const t = addTask(input.value, 'inbox'); render(); openBlockEditor(t.id, null, { date, from }); } }, icon('plus'), `New task in Inbox: "${short(input.value.trim())}"`)] : []));
+  };
+  input.addEventListener('input', draw); draw();
+  openDialog(`Plan ${from === undefined ? 'a task' : timeOf(from)} · ${fmtDate(date)}`, [el('div', { class: 'field' }, input), list],
+    [el('button', { class: 'btn', onclick: () => openEventEditor(null, date, from === undefined ? undefined : timeOf(from)) }, icon('calendar'), 'Add an event instead'), el('button', { class: 'btn', onclick: closeDialog }, 'Cancel')]);
+  setTimeout(() => input.focus(), 0);
+}
+function blockRow({ t, b }) {
+  const done = t.status === 'done', over = done ? [] : overlapsOf(b), on = b.date === todayKey();
+  return el('div', { class: `ev-row k-block${done ? ' is-done' : ''}` }, el('div', { class: 'ev-time' }, `${b.start}–${b.end}`),
+    el('div', { class: 'grow' }, el('button', { class: 'title-btn', style: 'padding:0', onclick: () => openBlockEditor(t.id, b.id) }, t.title || 'Untitled'),
+      el('div', { class: 'path' }, [done ? 'Done' : on && !blockLater(b) ? 'Time is over, not done yet' : 'Time block', SECTIONS[t.section], pathText(t)].filter(Boolean).join(' · ')),
+      over.length ? el('span', { class: 'tag overdue clip', style: 'align-self:flex-start;margin-top:4px' }, `At the same time as ${over.map(short).join(', ')}`) : null),
+    on && !done ? el('button', { class: 'act', title: 'Start a focus session', 'aria-label': `Focus on ${t.title || 'Untitled'}`, onclick: () => startFocus(t.id, blockMin(b)) }, icon('focus')) : null);
+}
+// Events and time blocks of a day in one list, in order.
+const scheduleRows = (key, evs, clashes) => [...evs.map(e => [e.startTime || '', eventRow(e, clashes)]), ...blocksOn(key).map(x => [x.b.start, blockRow(x)])]
+  .sort((a, b) => a[0].localeCompare(b[0])).map(x => x[1]);
+
+/* ---------- Dragging on the board, the calendar and the timeline ----------
+   A mouse drags at once. A finger has to rest first, because moving it scrolls. aim(at) shows where it would go and returns
+   [text, target], or null; drop(target) does it. */
+let dragOn = false;
+function startDrag(e, { label, box, aim, clear = () => {}, drop, from: node }) {
+  if (e.button || dragOn) return;
+  const from = { x: e.clientX, y: e.clientY }, touch = e.pointerType !== 'mouse';
+  let on = false, at = from, target = null, timer = null, ghost = null, frame = 0;
+  const scroller = () => document.querySelector(box); // a redraw may have replaced it
+  const look = () => {
+    ghost.style.left = `${Math.min(at.x, window.innerWidth - 230)}px`; ghost.style.top = `${at.y}px`;
+    clear();
+    const hit = aim(at, from); target = hit ? hit[1] : null; ghost.lastChild.textContent = hit ? hit[0] : '';
+  };
+  const begin = () => {
+    on = dragOn = true; node.classList.add('dragging');
+    ghost = el('div', { class: 'flow-ghost' }, label, el('span', { class: 'where' }));
+    document.body.append(ghost); document.documentElement.classList.add('flow-dragging');
+    if (touch && navigator.vibrate) navigator.vibrate(15);
+    const slide = () => { // near an edge the view moves along
+      if (!on) return;
+      const s = scroller(), r = s && s.getBoundingClientRect(), by = (v, lo, hi) => (v < lo + 40 ? -9 : v > hi - 40 ? 9 : 0);
+      if (r && Math.hypot(at.x - from.x, at.y - from.y) > 5) {
+        const was = [s.scrollLeft, s.scrollTop, window.scrollY];
+        if (at.y < r.top || at.y > r.bottom || (was[1] + s.clientHeight >= s.scrollHeight && was[1] === 0)) window.scrollBy(0, by(at.y, headRoom(), window.innerHeight - (isPhone() ? 66 : 0)));
+        if (at.y > r.top - 20 && at.y < r.bottom + 20) { s.scrollLeft += by(at.x, Math.max(0, r.left), Math.min(window.innerWidth, r.right)); s.scrollTop += by(at.y, Math.max(0, r.top), Math.min(window.innerHeight - (isPhone() ? 66 : 0), r.bottom)); }
+        if (was[0] !== s.scrollLeft || was[1] !== s.scrollTop || was[2] !== window.scrollY) look();
+      }
+      frame = requestAnimationFrame(slide);
+    };
+    look(); slide();
+  };
+  const move = ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    at = { x: ev.clientX, y: ev.clientY };
+    const far = Math.hypot(at.x - from.x, at.y - from.y);
+    if (on) look(); else if (touch ? far > 10 : far > 5) { if (touch) end(); else begin(); }
+  };
+  const stop = ev => { if (on && ev.cancelable) ev.preventDefault(); };
+  const noClick = ev => { ev.preventDefault(); ev.stopPropagation(); };
+  const esc = ev => { if (ev.key === 'Escape' && on) { ev.preventDefault(); ev.stopPropagation(); end(); } };
+  const up = ev => { if (ev.pointerId === e.pointerId) end(ev.type === 'pointerup'); };
+  const end = done => {
+    clearTimeout(timer); cancelAnimationFrame(frame);
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); window.removeEventListener('keydown', esc, true);
+    for (const n of ['touchmove', 'contextmenu', 'selectstart']) document.removeEventListener(n, stop);
+    if (!on) return;
+    on = dragOn = false; clear(); ghost.remove(); node.classList.remove('dragging'); document.documentElement.classList.remove('flow-dragging');
+    window.addEventListener('click', noClick, true); setTimeout(() => window.removeEventListener('click', noClick, true), 50); // letting go is not a click
+    if (done && target !== null) drop(target);
+    if (renderWaiting) renderSoon();
+  };
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); window.addEventListener('keydown', esc, true);
+  document.addEventListener('touchmove', stop, { passive: false }); document.addEventListener('contextmenu', stop); document.addEventListener('selectstart', stop);
+  if (touch) timer = setTimeout(begin, 380);
+}
+
+/* ---------- Day and week in the calendar: a grid of hours ---------- */
+const TG_HOUR = 48, TG_SNAP = 15; // pixels per hour, minutes
+// Puts things that overlap next to each other. Each gets lane and lanes.
+function setLanes(items) {
+  items.sort((a, b) => a.from - b.from || b.to - a.to);
+  let group = [], end = -1;
+  const close = () => { const n = Math.max(0, ...group.map(x => x.lane + 1)); for (const x of group) x.lanes = n; group = []; };
+  for (const x of items) {
+    if (x.from >= end) close();
+    x.lane = 0; while (group.some(y => y.lane === x.lane && y.to > x.from)) x.lane++;
+    group.push(x); end = Math.max(end, x.to);
+  }
+  close();
+  return items;
+}
+function renderTimeGrid(days, sel) {
+  const k = todayKey(), px = m => m * TG_HOUR / 60, one = days.length === 1;
+  const spot = at => { // the day and minute under the pointer
+    const under = document.elementFromPoint(at.x, at.y), col = under && under.closest('.tg-col');
+    return col ? { day: col.dataset.day, col, minute: (at.y - col.getBoundingClientRect().top) * 60 / TG_HOUR } : null;
+  };
+  const snap = m => Math.round(m / TG_SNAP) * TG_SNAP;
+  let ghostBox = null;
+  const clear = () => { if (ghostBox) ghostBox.remove(); ghostBox = null; };
+  const preview = (col, from, to) => { ghostBox = el('div', { class: 'tg-drop', style: `top:${px(from)}px;height:${px(to - from)}px` }); col.append(ghostBox); };
+  const place = (minutes, grab = 0) => at => {
+    const s = spot(at);
+    if (!s) return null;
+    const from = Math.max(0, Math.min(snap(s.minute - grab), 1440 - Math.max(minutes, TG_SNAP)));
+    preview(s.col, from, from + minutes);
+    return [`${parseKey(s.day).toLocaleDateString(undefined, { weekday: 'short' })} ${timeOf(from)}–${timeOf(from + minutes)}`, { day: s.day, from }];
+  };
+  const dragBlock = (e, t, b) => {
+    const node = e.currentTarget, grab = (e.clientY - node.getBoundingClientRect().top) * 60 / TG_HOUR, length = blockMin(b), now = () => ((getTask(t.id) || {}).blocks || []).find(x => x.id === b.id);
+    const base = { label: short(t.title), box: '.tg-scroll', clear, from: node };
+    if (e.target.closest('.tg-size')) startDrag(e, { ...base, aim: at => {
+      const col = [...document.querySelectorAll('.tg-col')].find(c => c.dataset.day === b.date), from = toMin(b.start);
+      const to = Math.max(from + TG_SNAP, Math.min(1439, snap((at.y - col.getBoundingClientRect().top) * 60 / TG_HOUR)));
+      preview(col, from, to); return [`until ${timeOf(to)} · ${durText(to - from)}`, timeOf(to)];
+    }, drop: end => { const x = now(); if (x && end > x.start && end !== x.end) putBlock(t.id, b.id, { ...x, end }); } });
+    else startDrag(e, { ...base, aim: place(length, grab), drop: ({ day, from }) => { const x = now(), start = timeOf(from); if (x && (x.date !== day || x.start !== start)) putBlock(t.id, b.id, { ...x, date: day, start, end: timeOf(from + length) }); } });
+  };
+  const column = key => {
+    const evs = eventsOn(key), blocks = blocksOn(key), clashes = clashesOn(key, evs);
+    const items = setLanes([...evs.filter(e => e.startTime && e.kind !== 'work').map(e => ({ e, from: toMin(e.startTime), to: Math.max(endMin(e), toMin(e.startTime) + 20) })),
+      ...blocks.map(({ t, b }) => ({ t, b, from: toMin(b.start), to: Math.max(toMin(b.end), toMin(b.start) + 20) }))]);
+    const col = el('div', { class: `tg-col${key === k ? ' today' : ''}`, 'data-day': key, style: `height:${24 * TG_HOUR}px`, onclick: e => {
+      if (e.target === col || e.target.classList.contains('tg-work')) openPlanPicker(key, Math.floor(spot({ x: e.clientX, y: e.clientY }).minute / 30) * 30);
+    } }, evs.filter(e => e.startTime && e.kind === 'work').map(e => el('div', { class: 'tg-work', title: e.title, style: `top:${px(toMin(e.startTime))}px;height:${px(endMin(e) - toMin(e.startTime))}px` })),
+    items.map(x => {
+      const at = `top:${px(x.from)}px;height:${px(x.to - x.from) - 2}px;left:calc(${100 * x.lane / x.lanes}% + 2px);width:calc(${100 / x.lanes}% - 4px)`, low = x.to - x.from < 40 ? ' low' : x.to - x.from < 75 ? ' mid' : '';
+      if (x.e) return el('button', { class: `tg-item k-${x.e.kind}${low}`, style: at, title: `${timeText(x.e)} ${x.e.title}${clashes.has(x.e.id) ? ` · clashes with ${clashes.get(x.e.id).join(', ')}` : ''}`, onclick: () => openEventEditor(x.e.id) },
+        el('b', {}, `${clashes.has(x.e.id) ? '⚠ ' : ''}${x.e.title || 'Untitled'}`), el('span', {}, timeText(x.e)));
+      const { t, b } = x, color = colorOf(t);
+      return el('button', { class: `tg-item tg-block k-block${low}${t.status === 'done' ? ' is-done' : ''}`, 'data-block': b.id, style: `${at}${color ? `;--k:${color}` : ''}`, title: `${b.start}–${b.end} ${[pathText(t), t.title].filter(Boolean).join(' › ')}`,
+        onclick: () => openBlockEditor(t.id, b.id), onpointerdown: e => dragBlock(e, t, b) }, el('b', {}, `${t.status === 'done' ? '✓ ' : ''}${t.title || 'Untitled'}`), el('span', {}, `${b.start}–${b.end}`), el('i', { class: 'tg-size', title: 'Drag to change how long' }));
+    }), key === k ? el('div', { class: 'tg-now', style: `top:${px(toMin(nowTime()))}px` }) : null);
+    return col;
+  };
+  const head = key => {
+    const load = loadOn(key), all = [...eventsOn(key).filter(e => !e.startTime).map(e => el('button', { class: `cal-ev k-${e.kind}`, title: e.title, onclick: () => openEventEditor(e.id) }, e.title || 'Untitled')),
+      ...deadlinesOn(key).map(t => el('button', { class: 'cal-ev k-due', title: `Due: ${t.title}`, onclick: () => openTaskEditor(t.id) }, `Due${t.dueTime ? ` ${t.dueTime}` : ''}: ${t.title || 'Untitled'}`))], max = one ? 6 : 3;
+    return el('div', { class: `tg-head${key === k ? ' today' : ''}` },
+      one ? null : el('button', { class: 'tg-day', 'aria-label': `Open ${fmtLong(key)}`, onclick: () => { ui.calDay = key; ui.calView = 'day'; saveUi(); render(); } }, parseKey(key).toLocaleDateString(undefined, { weekday: 'short' }), el('b', {}, String(parseKey(key).getDate()))),
+      load.total && key >= k ? el('span', { class: `tg-load${load.room < 0 ? ' over' : ''}`, title: `${durText(load.total)} planned of ${durText(load.hours)}` }, load.room < 0 ? `${durText(-load.room)} over` : one ? `${durText(load.total)} planned, ${durText(load.room)} free` : durText(load.total)) : null,
+      all.slice(0, all.length > max ? max - 1 : max), all.length > max ? el('button', { class: 'cal-more', style: 'border:0;background:none;text-align:left', onclick: () => { ui.calDay = key; ui.calView = 'month'; saveUi(); render(); } }, `+${all.length - max + 1} more`) : null);
+  };
+  const cols = `grid-template-columns:44px repeat(${days.length}, minmax(0, 1fr))`;
+  const box = el('div', { class: 'tg-scroll', 'data-scroll': 'calendar', tabindex: 0, role: 'region', 'aria-label': 'Hours of the day' },
+    el('div', { class: 'tg-heads', style: cols }, el('div'), days.map(head)),
+    el('div', { class: 'tg-body', style: cols }, el('div', { class: 'tg-hours' }, Array.from({ length: 23 }, (_, i) => el('span', { style: `top:${(i + 1) * TG_HOUR}px` }, `${pad(i + 1)}:00`))), days.map(column)));
+  const starts = days.flatMap(d => [...eventsOn(d).filter(e => e.startTime).map(e => toMin(e.startTime)), ...blocksOn(d).map(({ b }) => toMin(b.start))]);
+  box.firstScroll = () => { box.scrollTop = px(Math.max(0, Math.min(480, ...starts, ...(days.includes(k) ? [toMin(nowTime()) - 60] : [])) - 15)); };
+
+  const list = toPlan(), shown = list.slice(0, 12), day = sel < k ? k : sel;
+  const planCard = el('div', { class: 'card tg-plan' }, el('h3', { class: 'ih' }, icon('tasks'), `To plan${list.length ? ` · ${list.length}` : ''}`),
+    el('div', { class: 'muted small', style: 'margin-bottom:6px' }, !list.length ? 'Every task that can start has a time already.' : matchMedia('(pointer: coarse)').matches ? 'Tap a task to give it a time, or hold it and drag it to the calendar.' : 'Drag a task to the calendar, or click it to choose a time.'),
+    shown.map(t => {
+      const minutes = blockLength(t), missed = (t.blocks || []).length > 0;
+      return el('button', { class: 'plan-item', 'data-plan': t.id, style: colorOf(t) ? `border-left-color:${colorOf(t)}` : null, onclick: () => openBlockEditor(t.id, null, { date: day }),
+        onpointerdown: e => startDrag(e, { label: short(t.title), box: '.tg-scroll', from: e.currentTarget, clear, aim: place(minutes), drop: s => putBlock(t.id, '', newBlock(s.day, s.from, minutes)) }) },
+      el('b', {}, t.title || 'Untitled'), el('span', { class: 'path' }, [leftOf(t) ? durText(leftOf(t)) : null, SECTIONS[t.section], pathText(t)].filter(Boolean).join(' · ')),
+      isOverdue(t) || t.dueDate || missed ? el('span', { class: 'row', style: 'gap:4px;margin-top:3px' }, t.dueDate ? el('span', { class: `tag${t.dueDate <= k ? ' overdue' : ''}` }, isOverdue(t) ? 'Overdue' : t.dueDate === k ? 'Due today' : `Due ${fmtDate(t.dueDate)}`) : null,
+        missed ? el('span', { class: 'tag warn', title: 'Its time block is over and the task is not done' }, 'Was planned') : null) : null);
+    }), list.length > shown.length ? el('button', { class: 'btn small', style: 'margin-top:8px', onclick: () => openPlanPicker(day) }, `Find one of ${list.length - shown.length} more`) : null);
+  return el('div', { class: 'tg-cols' }, el('div', { class: 'card tg-card' }, box), planCard);
+}
+
+/* ---------- Board: one column for each status ---------- */
+const BOARD_MAX = 25; // more cards than this wait behind a button
+const BOARD_SHOW = { steps: ['Single steps', t => !childrenOf(t.id).length], main: ['Main tasks', t => !t.parentId], all: ['All tasks', () => true] };
+let boardAll = {}; // columns shown in full, until the page is reloaded
+function projectSelect(section, value, onchange) {
+  return el('select', { 'aria-label': 'Project', class: value ? 'on' : null, onchange: e => onchange(e.target.value) }, el('option', { value: '' }, 'All projects'),
+    childrenOf(null, section).filter(t => childrenOf(t.id).length).map(t => el('option', { value: t.id, selected: t.id === value }, short(t.title))));
+}
+function renderBoard(section) {
+  const conf = { show: 'steps', project: '', ...ui.board[section] }, set = changes => { ui.board = { ...ui.board, [section]: { ...conf, ...changes } }; boardAll = {}; saveUi(); render(); };
+  const root = conf.project && getTask(conf.project), project = root && root.section === section && isVisible(root) ? root : null;
+  const [, fits] = BOARD_SHOW[conf.show] || BOARD_SHOW.steps;
+  // Inside one project, "main tasks" are the ones right under it.
+  const pool = (project ? branchOf(project).slice(1) : visibleTasks(section)).filter(t => (project && conf.show === 'main' ? t.parentId === project.id : fits(t)));
+  const drop = (id, status) => {
+    const t = getTask(id);
+    if (!t || t.status === status) return;
+    changeStatus(t, status); flashId = id; render();
+    if (status === 'stuck' && !isBlocked(t) && !t.waitingOn) toastUndo(`"${short(t.title)}" is stuck`, { label: 'Say why', fn: () => openTaskEditor(id, 'wait') });
+    else if (status !== 'done') toastUndo(`"${short(t.title)}" moved to ${STATUSES[status]}`);
+  };
+  const clear = () => { for (const c of document.querySelectorAll('.board-col.drop')) c.classList.remove('drop'); };
+  const card = t => {
+    const path = pathText(project ? { ...t, parentId: t.parentId === project.id ? null : t.parentId } : t);
+    return el('div', { class: `board-card${t.status === 'done' ? ' is-done' : ''}${flashId === t.id ? ' flash' : ''}`, 'data-task': t.id, style: colorOf(t) ? `border-left-color:${colorOf(t)}` : null,
+      onpointerdown: e => { if (e.target.closest('select, .act, .tag.ready')) return; startDrag(e, { label: short(t.title), box: '.board', from: e.currentTarget, clear, aim: at => {
+        const under = document.elementFromPoint(at.x, at.y), col = under && under.closest('.board-col');
+        if (!col) return null;
+        col.classList.add('drop'); return [STATUSES[col.dataset.status], col.dataset.status];
+      }, drop: status => drop(t.id, status) }); } },
+    path ? el('div', { class: 'path' }, path) : null,
+    el('div', { class: 'row', style: 'flex-wrap:nowrap;align-items:flex-start' }, el('span', { class: `pri pri-${t.priority}`, style: 'margin-top:7px', title: `${PRIORITIES[t.priority]} priority` }), el('button', { class: 'title-btn', onclick: () => openTaskEditor(t.id) }, t.title || 'Untitled')),
+    el('div', { class: 'meta' }, taskTags(t), childrenOf(t.id).length ? miniProgress(t.id) : null, el('select', { class: `status-sel st-${t.status}`, 'aria-label': `Status of ${t.title || 'Untitled'}`, onchange: e => drop(t.id, e.target.value) }, options(STATUSES, t.status))));
+  };
+  const cols = Object.entries(STATUSES).map(([status, label]) => {
+    const list = pool.filter(t => t.status === status).sort(status === 'done' ? (a, b) => (b.completedAt || '').localeCompare(a.completedAt || '') : byUrgency), max = boardAll[status] ? Infinity : status === 'done' ? 10 : BOARD_MAX;
+    return el('section', { class: 'board-col', 'data-status': status, 'aria-label': `${label}, ${list.length}` }, el('h3', {}, el('i', { class: 'dot', style: `background:var(--${status})` }), label, el('span', { class: 'muted' }, String(list.length))),
+      list.slice(0, max).map(card), list.length ? null : el('div', { class: 'board-none' }, 'Nothing here'),
+      list.length > max ? el('button', { class: 'btn small', onclick: () => { boardAll[status] = true; render(); } }, `Show ${list.length - max} more`) : null);
+  });
+  return el('div', {}, el('div', { class: 'filters' }, projectSelect(section, project && project.id, v => set({ project: v })),
+    el('select', { 'aria-label': 'Which tasks', onchange: e => set({ show: e.target.value }) }, options(labelsOf(BOARD_SHOW), conf.show)),
+    el('span', { class: 'muted small' }, conf.show === 'steps' ? 'Tasks without subtasks. ' : '', isPhone() ? 'Hold a card to drag it.' : 'Drag a card to change its status.')),
+  el('div', { class: 'board', 'data-scroll': `board:${section}` }, cols));
+}
+
+/* ---------- Timeline: when tasks run, from their start date to their due date ---------- */
+const TL_ZOOMS = { day: ['Days', 34], week: ['Weeks', 13], month: ['Months', 4.5] }; // pixels per day
+const TL_ROW = 40;
+const mondayOf = key => addDays(key, -((parseKey(key).getDay() + 6) % 7));
+// Moves the dates of a task and of its open subtasks.
+function shiftTask(id, days) {
+  const t = getTask(id), k = todayKey();
+  if (!t || !days) return;
+  const list = branchOf(t).filter(x => (x === t || x.status !== 'done') && (x.startDate || x.dueDate));
+  upsertMany('tasksById', list.map(x => ({ ...x, ...(x.startDate ? { startDate: addDays(x.startDate, days) } : {}), ...(x.dueDate ? { dueDate: addDays(x.dueDate, days), focusDate: x.focusDate === k && addDays(x.dueDate, days) > k ? null : x.focusDate } : {}) })));
+  render(); toastUndo(`Moved "${short(t.title)}"${list.length > 1 ? ` and ${list.length - 1} more` : ''} by ${Math.abs(days)} day${Math.abs(days) === 1 ? '' : 's'} ${days > 0 ? 'later' : 'earlier'}`);
+}
+function renderTimeline(section) {
+  const k = todayKey(), [, px] = TL_ZOOMS[ui.tlZoom] || TL_ZOOMS.week, phone = isPhone(), nameW = phone ? 128 : 250, spans = new Map();
+  // A main task without dates of its own runs from its first subtask to its last.
+  const spanOf = t => {
+    if (!spans.has(t.id)) {
+      const kids = childrenOf(t.id).map(spanOf).filter(Boolean), min = kids.map(s => s.from).sort()[0], max = kids.map(s => s.to).sort().pop();
+      let from = t.startDate || min || t.dueDate, to = t.dueDate || max || t.startDate;
+      if (from && to && from > to) { if (t.startDate) to = from; else from = to; }
+      spans.set(t.id, from ? { from, to } : null);
+    }
+    return spans.get(t.id);
+  };
+  const root = ui.tlProject[section] && getTask(ui.tlProject[section]), project = root && root.section === section && isVisible(root) ? root : null;
+  const top = (project ? [project] : childrenOf(null, section)).filter(t => project || ui.tlDone || !isClosed(t)), rows = [];
+  const byStart = list => [...list].sort((a, b) => (spanOf(a) ? spanOf(a).from : '9999').localeCompare(spanOf(b) ? spanOf(b).from : '9999'));
+  const walk = (list, depth) => { for (const t of list) { rows.push({ t, depth }); if (ui.tlOpen[t.id] || t === project) walk(childrenOf(t.id).filter(c => ui.tlDone || !isClosed(c)), depth + 1); } };
+  walk(byStart(top), 0);
+  const all = rows.map(r => spanOf(r.t)).filter(Boolean), first = all.map(s => s.from).sort()[0] || k, last = all.map(s => s.to).sort().pop() || k;
+  const least = (a, b) => (a < b ? a : b), most = (a, b) => (a > b ? a : b);
+  const lo = mondayOf(most(addDays(least(first, k), -7), addDays(k, -365))), room = Math.ceil(1300 / px);
+  const hi = most(least(addDays(last, 21), addDays(k, 730)), addDays(lo, room)), days = daysBetween(lo, hi) + 1, width = Math.round(days * px), x = key => daysBetween(lo, key) * px;
+  const outside = all.filter(s => s.from < lo || s.to > hi).length;
+
+  const months = [], ticks = [];
+  for (let d = parseKey(lo); dateKey(d) <= hi; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
+    const end = new Date(d.getFullYear(), d.getMonth() + 1, 0), w = (daysBetween(dateKey(d), least(dateKey(end), hi)) + 1) * px;
+    months.push(el('div', { class: 'tl-month', style: `left:${x(dateKey(d))}px;width:${w}px` }, w > 60 ? el('span', {}, d.toLocaleDateString(undefined, { month: ui.tlZoom === 'month' ? 'short' : 'long', year: 'numeric' })) : null));
+  }
+  if (ui.tlZoom !== 'month') for (let key = lo; key <= hi; key = addDays(key, ui.tlZoom === 'day' ? 1 : 7)) ticks.push(el('div', { class: `tl-tick${key === k ? ' today' : ''}`, style: `left:${x(key)}px;width:${ui.tlZoom === 'day' ? px : px * 7}px` }, String(parseKey(key).getDate())));
+
+  const dragBar = (e, t, span) => {
+    const node = e.currentTarget, grip = e.target.closest('.tl-grip'), side = grip && grip.dataset.side, sc = document.querySelector('.tl-scroll'), left = sc.scrollLeft, style = node.style.cssText;
+    startDrag(e, { label: short(t.title), box: '.tl-scroll', from: node, clear: () => { node.style.cssText = style; }, aim: (at, from) => {
+      const n = Math.round((at.x - from.x + sc.scrollLeft - left) / px);
+      const f = side === 'end' ? span.from : addDays(span.from, n), u = side === 'start' ? span.to : addDays(span.to, n);
+      if (f > u) return [side === 'end' ? 'It cannot end before it starts' : 'It cannot start after its due date', null];
+      node.style.left = `${x(f)}px`; node.style.width = `${Math.max(8, (daysBetween(f, u) + 1) * px - 2)}px`;
+      return [f === u ? fmtDate(u) : `${fmtDate(f)} – ${fmtDate(u)}`, { n, f, u }];
+    }, drop: s => {
+      if (!s || !s.n) return;
+      if (!side) { shiftTask(t.id, s.n); return; }
+      const now = getTask(t.id);
+      if (!now) return;
+      upsertItem('tasksById', { ...now, ...(side === 'start' ? { startDate: s.f, dueDate: now.dueDate || span.to } : { dueDate: s.u, focusDate: s.u > k ? null : now.focusDate }) });
+      render(); toastUndo(side === 'start' ? `"${short(t.title)}" starts ${fmtDate(s.f)}` : `"${short(t.title)}" is now due ${fmtDate(s.u)}`);
+    } });
+  };
+  const at = new Map(rows.map((r, i) => [r.t.id, i]));
+  const line = ({ t, depth }) => {
+    const span = spanOf(t), kids = childrenOf(t.id).length, open = ui.tlOpen[t.id] || t === project, p = kids ? progressOf(t.id) : null, w = span ? Math.max(8, (daysBetween(span.from, span.to) + 1) * px - 2) : 0;
+    const dates = span && (span.from === span.to ? fmtDate(span.to) : `${fmtDate(span.from)} – ${fmtDate(span.to)}`);
+    return el('div', { class: `tl-row${t.status === 'done' ? ' is-done' : ''}`, 'data-task': t.id },
+      el('div', { class: 'tl-name', style: `padding-left:${6 + depth * (phone ? 8 : 16)}px` },
+        kids && t !== project ? el('button', { class: 'tl-open', 'aria-expanded': String(!!open), 'aria-label': `${open ? 'Close' : 'Open'} ${t.title || 'Untitled'}`, onclick: () => { ui.tlOpen = { ...ui.tlOpen, [t.id]: !open }; if (open) delete ui.tlOpen[t.id]; saveUi(); render(); } }, icon('chev')) : el('span', { class: 'tl-open' }),
+        colorDot(t), el('button', { class: 'title-btn', title: [pathText(t), t.title].filter(Boolean).join(' › '), onclick: () => openTaskEditor(t.id) }, t.title || 'Untitled')),
+      el('div', { class: 'tl-track', style: `width:${width}px` }, span ? (span.to < lo || span.from > hi ? null : el('button', { class: `tl-bar s-${t.status}${kids ? ' main' : ''}${isOverdue(t) ? ' late' : ''}`, style: `left:${x(span.from)}px;width:${w}px`, title: `${t.title}: ${dates}${p ? `, ${p.done} of ${p.total} steps done` : ''}`,
+        'aria-label': `${t.title || 'Untitled'}, ${dates}, ${isOverdue(t) ? 'overdue' : STATUSES[t.status]}`, onclick: () => openTaskEditor(t.id, 'time'), onpointerdown: e => dragBar(e, t, span) },
+      p ? el('i', { class: 'fill', style: `width:${pctOf(p)}%` }) : null, w > (p ? 40 : 110) ? el('span', {}, p ? `${p.done}/${p.total}` : dates) : null, el('i', { class: 'tl-grip', 'data-side': 'start' }), el('i', { class: 'tl-grip', 'data-side': 'end' })))
+        : el('button', { class: 'btn small tl-add', style: `left:${nameW + 8}px`, onclick: () => openTaskEditor(t.id, 'time') }, 'Add dates')));
+  };
+  // Arrows from a task to those that wait for it. Red: it should start before the other one is due.
+  const svg = svgEl('svg', { class: 'tl-links', width, height: rows.length * TL_ROW, style: `left:${nameW}px`, 'aria-hidden': 'true' },
+    svgEl('defs', {}, ['ok', 'bad'].map(c => svgEl('marker', { id: `tl-${c}`, viewBox: '0 0 8 8', refX: 7, refY: 4, markerWidth: 6, markerHeight: 6, orient: 'auto' }, svgEl('path', { d: 'M0 0L8 4L0 8z', class: c })))));
+  let bad = 0;
+  for (const [i, { t }] of rows.entries()) for (const d of linkedTasks(t)) {
+    const a = spanOf(d), b = spanOf(t);
+    if (!at.has(d.id) || !a || !b) continue;
+    const late = d.status !== 'done' && t.status !== 'done' && b.from < a.to, x1 = x(a.to) + px - 2, y1 = at.get(d.id) * TL_ROW + TL_ROW / 2, x2 = x(b.from), y2 = i * TL_ROW + TL_ROW / 2, bend = Math.max(14, Math.abs(x2 - x1) / 2);
+    bad += late;
+    svg.append(svgEl('path', { class: `dep ${late ? 'bad' : 'ok'}`, d: `M${x1} ${y1}C${x1 + bend} ${y1} ${x2 - bend} ${y2} ${x2 - 1} ${y2}`, 'marker-end': `url(#tl-${late ? 'bad' : 'ok'})` }));
+  }
+  const kidsShown = top.filter(t => childrenOf(t.id).length), anyOpen = kidsShown.some(t => ui.tlOpen[t.id]);
+  const box = el('div', { class: 'tl-scroll', 'data-scroll': `tl:${section}:${ui.tlZoom}`, 'data-origin': String(daysBetween('2000-01-03', lo) * px), tabindex: 0, role: 'region', 'aria-label': `${SECTIONS[section]} timeline`, style: `--name:${nameW}px;--px:${px}px` },
+    el('div', { class: 'tl-in', style: `width:${nameW + width}px` },
+      el('div', { class: 'tl-heads' }, el('div', { class: 'tl-name' }, 'Task'), el('div', { class: 'tl-track', style: `width:${width}px` }, months, ticks)),
+      el('div', { class: `tl-rows z-${ui.tlZoom}` }, el('div', { class: 'tl-today', style: `left:${nameW + x(k) + px / 2}px` }), rows.map(line), svg)));
+  const toToday = () => { box.scrollLeft = Math.max(0, x(k) - (box.clientWidth - nameW) / 4); };
+  box.firstScroll = toToday;
+  return el('div', {}, el('div', { class: 'filters' }, projectSelect(section, project && project.id, v => { ui.tlProject = { ...ui.tlProject, [section]: v }; saveUi(); render(); }),
+    el('div', { class: 'seg', role: 'group', 'aria-label': 'Scale' }, Object.entries(TL_ZOOMS).map(([z, [label]]) => el('button', { 'aria-pressed': String(ui.tlZoom === z), onclick: () => { ui.tlZoom = z; saveUi(); render(); } }, label))),
+    el('button', { class: 'btn small', onclick: toToday }, 'Today'),
+    kidsShown.length && !project ? el('button', { class: 'btn small', onclick: () => { ui.tlOpen = anyOpen ? {} : Object.fromEntries(kidsShown.map(t => [t.id, true])); saveUi(); render(); } }, anyOpen ? 'Close all' : 'Open all') : null,
+    el('label', { class: 'row small' }, el('input', { type: 'checkbox', checked: ui.tlDone, onchange: e => { ui.tlDone = e.target.checked; saveUi(); render(); } }), 'Show finished')),
+  rows.length ? el('div', { class: 'card tl-card' }, box) : el('div', { class: 'card empty' }, 'No open tasks here yet.'),
+  el('div', { class: 'muted small', style: 'margin-top:-6px' }, [phone ? 'Hold a bar and drag it to move the task. Tap it to change its dates.' : 'Drag a bar to move the task, or its ends to change the start and due dates. Subtasks move along with their main task.',
+    bad ? ` Red arrows (${bad}): a task starts before the one it waits for is due.` : '', outside ? ` ${outside} task${outside === 1 ? ' reaches' : 's reach'} beyond the dates shown.` : ''].join('')));
 }
 
 /* ---------- Notes (not tied to a task) ---------- */
@@ -4371,6 +4857,7 @@ function mergeItem(c, local, remote) {
   const [win, lose] = d > 0 ? [local, remote] : [remote, local];
   const out = { ...win };
   if (c === 'routinesById') out.history = { ...lose.history, ...win.history };
+  if (c === 'tasksById' && lose.blocksSent) out.blocksSent = { ...lose.blocksSent, ...win.blocksSent }; // so no time block is forgotten in Google Calendar
   if (tms(lose.googleSyncedAt) > tms(win.googleSyncedAt)) { // keep the newer link to Google, and send the newer edit there
     out.googleId = lose.googleId; out.googleSyncedAt = lose.googleSyncedAt;
     if (c === 'tasksById') out.googleListId = lose.googleListId;
@@ -4658,6 +5145,7 @@ function cloudCard() {
    Google Tasks has one level of subtasks, so deeper branches are flattened under their main task there.
    Calendar: planner events <-> your primary Google Calendar. Google events in a window around today are imported.
    Your other calendars (the ones ticked in Google Calendar) are copied in view-only and never written to.
+   Time blocks go there only if you switch that on (see syncBlocks).
    Voice tasks: an event in the main calendar called "Task ..." becomes a planner task (see taskFromTitle). */
 const GOOGLE_CLIENT_ID = '721172217985-ps3pija39nnlht45hookr9t8shdgsla2.apps.googleusercontent.com'; // public by design; an ID entered in Backup & sync wins over this one
 const GOOGLE_KEY = 'planner.google.v1';
@@ -4668,7 +5156,7 @@ const GOOGLE_SCOPES = 'https://www.googleapis.com/auth/calendar.events https://w
 const GOOGLE_CAL_LIST_SCOPE = 'https://www.googleapis.com/auth/calendar.calendarlist.readonly';
 const G_LIST_TITLES = { personal: 'Personal (Planner)', work: 'Work (Planner)' };
 function loadGoogle() {
-  const d = { clientId: '', connected: false, auto: true, account: '', calendar: true, tasks: true, lists: {}, extraLists: {}, calendars: {}, calListAllowed: null, lastSyncAt: null, lastError: null, openFails: 0 };
+  const d = { clientId: '', connected: false, auto: true, account: '', calendar: true, tasks: true, lists: {}, extraLists: {}, calendars: {}, calListAllowed: null, lastSyncAt: null, lastError: null, openFails: 0, blocks: false };
   try { return { ...d, ...(JSON.parse(localStorage.getItem(GOOGLE_KEY)) || {}) }; } catch { return d; }
 }
 let gs = loadGoogle();
@@ -4996,11 +5484,64 @@ async function taskFromEvent(item, stats) {
   putSynced('tasksById', { ...newTask({ title: taskFromTitle(item.summary), notes, section: 'inbox', dueDate: f.date, sortOrder: nextSortOrder(null, 'inbox') }), id });
   saveState(); stats.pulled++;
 }
+/* Time blocks. Each block marked for Google is one event in your main calendar with the task's title and nothing else about it.
+   The event's id is the block's id, so two devices can never add it twice. t.blocksSent remembers what Google has: { id: { s, u } },
+   s = day, times and title as written there, u = when Google last changed it. It exists only on tasks that sent a block. */
+const blockSig = (t, b) => [b.date, b.start, b.end, t.title || 'Untitled'].join('|');
+const blocksForGoogle = t => (t.blocks && isVisible(t) ? t.blocks.filter(b => b.google) : []);
+const blockWaits = (t, b) => { const was = (t.blocksSent || {})[b.id]; return was ? was.s !== blockSig(t, b) : b.date >= todayKey(); };
+const blocksPending = t => { const own = blocksForGoogle(t), ids = new Set(own.map(b => b.id)); return own.some(b => blockWaits(t, b)) || Object.keys(t.blocksSent || {}).some(id => !ids.has(id)); };
+function blockBody(t, b) {
+  return { status: 'confirmed', summary: t.title || 'Untitled', description: 'Time block from your planner', start: { dateTime: `${b.date}T${b.start}:00`, timeZone: userTz() }, end: { dateTime: `${b.date}T${b.end}:00`, timeZone: userTz() },
+    extendedProperties: { private: { plannerId: b.id, plannerBlock: '1' } } }; // plannerId: older versions of this page then leave the event alone
+}
+async function syncBlocks(stats, items) {
+  // Changes the task as it is now, since you may have edited it while Google was answering.
+  const note = (id, blockId, sent, edit) => {
+    const t = getTask(id);
+    if (!t) return;
+    const all = { ...t.blocksSent }; if (sent) all[blockId] = sent; else delete all[blockId];
+    putSynced('tasksById', { ...t, blocksSent: all, ...(edit ? { blocks: edit(t.blocks || []), updatedAt: new Date(Math.max(Date.now(), tms(t.updatedAt) + 1)).toISOString() } : {}) });
+  };
+  for (const { id } of allTasks().filter(t => t.blocks || t.blocksSent)) {
+    const t = getTask(id), own = t ? blocksForGoogle(t) : [];
+    if (!t) continue;
+    for (const b of own) {
+      const item = items.get(b.id), was = (t.blocksSent || {})[b.id], sig = blockSig(t, b);
+      if (was && item && was.s === sig) { // not changed here, so take over what was changed in Google
+        if (item.status === 'cancelled') { note(id, b.id, null, list => list.filter(x => x.id !== b.id)); stats.pulled++; continue; }
+        const f = tms(item.updated) > tms(was.u) ? fromGoogleEvent(item) : null, to = f && { ...b, date: f.date, start: f.startTime, end: f.endTime || '23:59' };
+        if (f && f.startTime && to.end > to.start && blockSig(t, to) !== sig) { note(id, b.id, { s: blockSig(t, to), u: item.updated }, list => list.map(x => (x.id === b.id ? to : x))); stats.pulled++; continue; }
+      }
+      if (!blockWaits(t, b)) continue;
+      const url = `${CAL_API}/${encodeURIComponent(b.id)}`, body = blockBody(t, b);
+      let r;
+      if (was || item) {
+        try { r = await gfetch('PATCH', url, body); }
+        catch (e) { if (e.status !== 404) throw e; note(id, b.id, null); continue; } // not in this Google account: added again by the next sync
+      } else {
+        try { r = await gfetch('POST', CAL_API, { ...body, id: b.id }); }
+        catch (e) { if (e.status !== 409) throw e; r = await gfetch('PATCH', url, body); } // it was there before, for example after an undo
+      }
+      note(id, b.id, { s: sig, u: r.updated }); stats.pushed++;
+    }
+    const keep = new Set(own.map(b => b.id));
+    for (const blockId of Object.keys(t.blocksSent || {})) if (!keep.has(blockId)) { await gfetch('DELETE', `${CAL_API}/${encodeURIComponent(blockId)}`); note(id, blockId, null); stats.pushed++; }
+  }
+  saveState();
+}
+// The switch under Backup & sync: also changes the blocks that are still ahead.
+function setBlocksToGoogle(on) {
+  gs.blocks = on; saveGoogle();
+  const list = allTasks().filter(t => (t.blocks || []).some(b => blockLater(b) && !!b.google !== on));
+  upsertMany('tasksById', list.map(t => ({ ...t, blocks: t.blocks.map(({ google, ...b }) => ({ ...b, ...((blockLater(b) ? on : google) ? { google: true } : {}) })) })));
+}
 async function syncCalendar(stats) {
   const items = await gfetchAll(`${CAL_API}?showDeleted=true&${calWindow()}`);
-  const byGid = new Map(allEvents().filter(e => e.googleId && !e.googleCalendarId).map(e => [e.googleId, e]));
+  const byGid = new Map(allEvents().filter(e => e.googleId && !e.googleCalendarId).map(e => [e.googleId, e])), blockItems = new Map();
   for (const item of items) {
     const p = (item.extendedProperties && item.extendedProperties.private) || {};
+    if (p.plannerBlock) { blockItems.set(item.id, item); continue; }
     if (p.plannerId && item.recurringEventId) continue; // an occurrence of a repeating planner event
     const local = p.plannerId ? state.eventsById[p.plannerId] : byGid.get(item.id);
     if (item.status === 'cancelled') {
@@ -5050,12 +5591,14 @@ async function syncCalendar(stats) {
     }
   }
   saveState();
+  await syncBlocks(stats, blockItems);
   try { await syncOtherCalendars(stats, items); } finally { saveState(); }
 }
 
 // Is there something here that Google does not have yet?
 const googlePending = () => (gs.tasks && allTasks().some(t => (t.googleId ? localChanged(t) : isVisible(t))))
-  || (gs.calendar && allEvents().some(e => !e.googleCalendarId && (e.googleId ? localChanged(e) : !e.deletedAt)));
+  || (gs.calendar && allEvents().some(e => !e.googleCalendarId && (e.googleId ? localChanged(e) : !e.deletedAt)))
+  || (gs.calendar && allTasks().some(blocksPending));
 // how: true = you pressed sync, 'tap' = automatic, may open the Google window, 'open' = the same without a tap and without questions, false = automatic, never opens it.
 async function googleSync(how) {
   if (gSyncing || gPaused) return;
@@ -5149,6 +5692,8 @@ function googleCard() {
       'Only your main calendar is showing. To see the others, press Disconnect, connect again and allow access to your list of calendars.') : null,
     field('OAuth client ID (from Google Cloud, not a secret)', idInput),
     el('div', { class: 'row', style: 'margin-bottom:10px' }, box('tasks', 'Sync tasks'), box('calendar', 'Sync calendar'), box('auto', 'Sync automatically')),
+    el('label', { class: 'row' }, el('input', { type: 'checkbox', checked: gs.blocks, onchange: e => { setBlocksToGoogle(e.target.checked); toast(e.target.checked ? 'Time blocks will show in Google Calendar' : 'Upcoming time blocks will be removed from Google Calendar'); } }), 'Show time blocks in Google Calendar'),
+    el('p', { class: 'muted small', style: 'margin-top:4px' }, 'Off: time blocks stay in the planner. On: each one becomes an event in your main calendar with the title of its task and marks you as busy. Moving or deleting that event in Google changes the block here too.'),
     status,
     el('div', { class: 'row' },
       el('button', { class: 'btn primary', onclick: () => {
@@ -5260,7 +5805,7 @@ document.getElementById('search').addEventListener('input', e => {
 let renderWaiting = false;
 function renderSoon() {
   const a = document.activeElement;
-  if (flowDrag) { renderWaiting = true; return; }
+  if (flowDrag || dragOn) { renderWaiting = true; return; }
   if (a && a.closest('#view') && a.matches('input:not([type=checkbox]), textarea, select')) { renderWaiting = true; return; }
   render();
 }
@@ -5298,7 +5843,12 @@ function render() {
   const oldFlow = viewKey === lastView && view.querySelector('.flow-scroll');
   const oldKey = oldFlow ? oldFlow.closest('.flow').dataset.key : null;
   const flowLeft = oldFlow ? oldFlow.scrollLeft : 0, flowTop = oldFlow ? oldFlow.scrollTop : 0;
+  const places = new Map(viewKey === lastView ? [...view.querySelectorAll('[data-scroll]')].map(n => [n.dataset.scroll, { x: n.scrollLeft + (+n.dataset.origin || 0), y: n.scrollTop }]) : []);
   view.replaceChildren(...[content].flat());
+  for (const n of view.querySelectorAll('[data-scroll]')) { // stay at the same place, or start at a useful one
+    const at = places.get(n.dataset.scroll);
+    if (at) { n.scrollLeft = at.x - (+n.dataset.origin || 0); n.scrollTop = at.y; } else if (n.firstScroll) n.firstScroll();
+  }
   const newFlow = view.querySelector('.flow-scroll');
   if (newFlow) { newFlow.scrollLeft = flowLeft; newFlow.scrollTop = flowTop; } else flowFull = false;
   document.documentElement.classList.toggle('flow-open', flowFull);

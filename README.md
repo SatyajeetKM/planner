@@ -10,6 +10,10 @@ Data is saved in the browser. After signing in with Google under **Backup & sync
 2. Turn on Google under Authentication, and add the site's domain to the authorized domains.
 3. Register a web app and put its `apiKey`, `authDomain`, `projectId` and `appId` in `CLOUD_CONFIG` in `index.html`. These are public by design; the rules protect the data. Never put a service account key in this repository.
 
+## Time blocks and Google Calendar
+
+A time block is a planned time for a task. Blocks are saved on the task and stay in the planner. Only if you switch on **Show time blocks in Google Calendar** under **Backup & sync** does each upcoming block also become an event in your main Google Calendar, with the task's title. Switching it off removes the upcoming ones again.
+
 ## Claude connector
 
 [`connector/`](connector/) is an optional service that lets Claude read, add, change and move tasks. Its [README](connector/README.md) covers setup, how it is protected and how to switch it off.
