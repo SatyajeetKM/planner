@@ -530,7 +530,15 @@
   .tag-filter button.tag[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); font-weight: 650; }
   .sol-card .try { background: var(--done-soft); border-radius: 10px; padding: 9px 12px; margin: 10px 0 4px; overflow-wrap: anywhere; }
   .sol-card .try b { color: var(--done); }
-  .kv { margin: 8px 0 0; }
+  .sol-card.on { border-color: var(--accent); } .sol-card.dropped { opacity: .65; } .sol-card .meta { margin-top: 8px; } .sol-card .meta:empty { display: none; }
+  .kb-find { flex: 1 1 180px; min-width: 0; max-width: 320px; } .kb-part { margin-top: 14px; } .kb-part .note-line { white-space: normal; } .kb-part .list-row { padding-left: 0; padding-right: 0; }
+  .err-text { font: 12.5px/1.5 ui-monospace, Consolas, monospace; background: var(--bg2); border-radius: 8px; padding: 8px 10px; margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow-y: auto; }
+  .similar { background: var(--accent-soft); border-radius: 12px; padding: 10px 12px; margin: 0 0 14px; } .similar details { margin-top: 4px; }
+  .similar summary { display: flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; list-style: none; font-weight: 600; overflow-wrap: anywhere; } .similar summary::-webkit-details-marker { display: none; }
+  .similar summary > svg { width: 15px; height: 15px; } .similar details[open] summary > svg { transform: rotate(90deg); } .similar .try { background: var(--panel); border-radius: 8px; padding: 7px 10px; }
+  .proc-steps .tpl-steps > ul { list-style: decimal; } .export-btn { width: 100%; justify-content: flex-start; text-align: left; margin-bottom: 8px; padding: 10px 14px; } .export-btn .path { display: block; }
+  .pick-solutions { position: sticky; top: 64px; z-index: 3; }
+  .kv { margin: 8px 0 0; } .kv:empty { display: none; }
   .kv dt { font-size: 11px; color: var(--muted); font-weight: 700; margin-top: 6px; }
   .kv dd { margin: 2px 0 0; }
   .more-list { display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
@@ -695,10 +703,10 @@
    Links are built with document.createElement('a') and only https:// is allowed.
    ===================================================================== */
 
-const SCHEMA_VERSION = 3; // 2 adds eventsById (calendar), 3 adds templatesById. Older backups import as-is.
+const SCHEMA_VERSION = 4; // 2 adds eventsById (calendar), 3 adds templatesById, 4 adds experimentsById and decisionsById. Older backups import as-is.
 const STORAGE_KEY = 'planner.data.v1';
 const UI_KEY = 'planner.ui.v1';
-const COLLECTIONS = ['tasksById', 'routinesById', 'logsById', 'notesById', 'eventsById', 'templatesById'];
+const COLLECTIONS = ['tasksById', 'routinesById', 'logsById', 'notesById', 'eventsById', 'templatesById', 'experimentsById', 'decisionsById'];
 const SECTIONS = { inbox: 'Inbox', personal: 'Personal', work: 'Work' };
 const STATUSES = { todo: 'To do', doing: 'Doing', stuck: 'Stuck', done: 'Done' };
 const PRIORITIES = { high: 'High', medium: 'Medium', low: 'Low' };
@@ -714,6 +722,9 @@ const OWNER_SECTIONS = { personal: 'Personal', work: 'Work' };
 const EVENT_KINDS = { meeting: 'Meeting', event: 'Appointment', work: 'Work hours', holiday: 'Holiday / day off' };
 const EVENT_REPEATS = { none: 'Does not repeat', daily: 'Every day', weekdays: 'Every weekday', weekly: 'Every week', monthly: 'Every month' };
 const PROJECT_COLORS = { red: '#e5484d', orange: '#e8833a', yellow: '#d9a514', green: '#30a46c', teal: '#12a5a5', blue: '#3b82f6', purple: '#8e4ec6', pink: '#d6409f' };
+const SEVERITIES = { low: 'Low', medium: 'Medium', high: 'High', critical: 'Critical' };
+const OUTCOMES = { open: 'Not finished', worked: 'Worked', failed: "Didn't work", unclear: 'Unclear' };
+const DECISION_STATES = { open: 'Still to decide', made: 'Decided', dropped: 'No longer valid' };
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 /* ---------- Date helpers (local dates as YYYY-MM-DD) ---------- */
@@ -758,6 +769,8 @@ const ROUTINE_DEFAULTS = {
 };
 const LOG_DEFAULTS = { problem: '', cause: '', methodsTried: '', whatWorked: '', tryFirst: '', date: null, tags: [], taskId: null,
   section: 'work', links: [] };
+const EXPERIMENT_DEFAULTS = { title: '', setup: '', expected: '', result: '', outcome: 'open', date: null, logId: null, section: 'work', links: [] };
+const DECISION_DEFAULTS = { title: '', why: '', options: '', effects: '', status: 'made', date: null, taskId: null, section: 'work', tags: [], links: [] };
 const NOTE_DEFAULTS = { title: '', body: '', links: [], pinned: false };
 const EVENT_DEFAULTS = { title: '', kind: 'meeting', section: 'work', date: null, startTime: null, endTime: null,
   repeat: 'none', repeatUntil: null, location: '', notes: '', links: [] };
@@ -767,6 +780,8 @@ const TEMPLATE_DEFAULTS = { title: '', section: 'work', steps: [] }; // steps[0]
 function newTask(fields) { return normalizeTask({ ...baseItem(), ...fields }); }
 function newRoutine(fields) { return normalizeRoutine({ ...baseItem(), ...fields }); }
 function newLog(fields) { return normalizeLog({ ...baseItem(), ...fields }); }
+function newExperiment(fields) { return normalizeExperiment({ ...baseItem(), ...fields }); }
+function newDecision(fields) { return normalizeDecision({ ...baseItem(), ...fields }); }
 function newNote(fields) { return normalizeNote({ ...baseItem(), ...fields }); }
 function newEvent(fields) { return normalizeEvent({ ...baseItem(), ...fields }); }
 function newTemplate(fields) { return normalizeTemplate({ ...baseItem(), ...fields }); }
@@ -854,7 +869,33 @@ function normalizeLog(raw) {
   l.taskId = str(l.taskId) || null;
   l.section = oneOf(l.section, OWNER_SECTIONS, 'work');
   l.links = cleanLinks(l.links);
+  // Everything below exists only on problems that have it, so older ones are not uploaded again.
+  for (const k of ['details', 'errorText', 'expected', 'actual', 'possibleCauses', 'verification', 'lessons', 'refs', 'category']) if (!str(l[k]).trim()) delete l[k];
+  if (!oneOf(l.severity, SEVERITIES, null)) delete l.severity;
+  cleanTaskIds(l);
+  l.relatedIds = [...new Set(strList(l.relatedIds))].filter(id => id !== l.id); if (!l.relatedIds.length) delete l.relatedIds;
   return l;
+}
+// The first linked task is in taskId. moreTaskIds exists only if there are more.
+function cleanTaskIds(x) {
+  const ids = [...new Set([x.taskId, ...strList(x.moreTaskIds)].filter(Boolean))];
+  x.taskId = ids[0] || null;
+  if (ids.length > 1) x.moreTaskIds = ids.slice(1); else delete x.moreTaskIds;
+}
+function normalizeExperiment(raw) {
+  const x = { ...EXPERIMENT_DEFAULTS, ...raw, ...normalizeCommon(raw) };
+  for (const k of ['title', 'setup', 'expected', 'result']) x[k] = str(x[k]);
+  x.outcome = oneOf(x.outcome, OUTCOMES, 'open'); x.section = oneOf(x.section, OWNER_SECTIONS, 'work');
+  x.date = keyOrNull(x.date) || dateKey(new Date(x.createdAt)); x.logId = str(x.logId) || null; x.links = cleanLinks(x.links);
+  return x;
+}
+function normalizeDecision(raw) {
+  const d = { ...DECISION_DEFAULTS, ...raw, ...normalizeCommon(raw) };
+  for (const k of ['title', 'why', 'options', 'effects']) d[k] = str(d[k]);
+  d.status = oneOf(d.status, DECISION_STATES, 'made'); d.section = oneOf(d.section, OWNER_SECTIONS, 'work');
+  d.date = keyOrNull(d.date) || dateKey(new Date(d.createdAt)); d.taskId = str(d.taskId) || null; cleanTaskIds(d);
+  d.tags = [...new Set(strList(d.tags).map(x => x.toLowerCase()))]; d.links = cleanLinks(d.links);
+  return d;
 }
 function normalizeNote(raw) {
   const n = { ...NOTE_DEFAULTS, ...raw, ...normalizeCommon(raw) };
@@ -880,6 +921,9 @@ function normalizeEvent(raw) {
 function normalizeTemplate(raw) {
   const t = { ...TEMPLATE_DEFAULTS, ...raw, ...normalizeCommon(raw) }, keys = new Set();
   t.title = str(t.title); t.section = oneOf(t.section, OWNER_SECTIONS, 'work');
+  if (t.procedure !== true) delete t.procedure; // a procedure in the knowledge base, with when to use it and the problem it came from
+  if (!str(t.about)) delete t.about;
+  if (!str(t.logId)) delete t.logId;
   if (!oneOf(t.color, PROJECT_COLORS, null)) delete t.color;
   t.steps = (Array.isArray(t.steps) ? t.steps : []).filter(x => x && typeof x === 'object').map((x, i) => {
     const key = str(x.key) || `s${i}`, root = keys.values().next().value;
@@ -896,6 +940,7 @@ function normalizeTemplate(raw) {
 const NORMALIZERS = {
   tasksById: normalizeTask, routinesById: normalizeRoutine,
   logsById: normalizeLog, notesById: normalizeNote, eventsById: normalizeEvent, templatesById: normalizeTemplate,
+  experimentsById: normalizeExperiment, decisionsById: normalizeDecision,
 };
 
 /* ---------- Storage layer (the cloud section below syncs it) ---------- */
@@ -907,7 +952,7 @@ function emptyState() {
 function migrate(raw) {
   const s = emptyState();
   if (!raw || typeof raw !== 'object') return s;
-  // Versions 2 and 3 only added a collection each, so older data needs no conversion.
+  // Versions 2 to 4 only added collections, so older data needs no conversion.
   for (const c of COLLECTIONS) {
     const src = raw[c];
     if (!src || typeof src !== 'object') continue;
@@ -1145,6 +1190,8 @@ const ICONS = {
   star: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z',
   upcoming: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
   tasks: 'M9 6h12M9 12h12M9 18h12M3 6l1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2',
+  experiments: 'M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9',
+  decisions: 'M12 21v-7M12 14L5 7M12 14l7-7M5 12V7h5M19 12V7h-5',
   solutions: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5',
   archive: 'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
   settings: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
@@ -1247,13 +1294,14 @@ const getTask = id => state.tasksById[id];
 // Who is under whom and who waits for whom. Kept only while a page is being drawn, when nothing changes.
 let index = null;
 function buildIndex() {
-  const kids = new Map(), waiting = new Map(), add = (m, k, t) => { if (m.has(k)) m.get(k).push(t); else m.set(k, [t]); };
+  const kids = new Map(), waiting = new Map(), problems = new Map(), add = (m, k, t) => { if (m.has(k)) m.get(k).push(t); else m.set(k, [t]); };
   for (const t of allTasks()) {
     if (t.parentId && !t.deletedAt && !t.archivedAt) add(kids, t.parentId, t);
     for (const d of t.dependsOn || []) add(waiting, d, t);
   }
   for (const list of kids.values()) list.sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt));
-  return { kids, waiting };
+  for (const l of liveLogs()) if (!isSolved(l)) for (const id of [l.taskId, ...(l.moreTaskIds || [])]) if (id) add(problems, id, l);
+  return { kids, waiting, problems };
 }
 function childrenOf(parentId, section) {
   if (index && parentId) return index.kids.get(parentId) || [];
@@ -1497,6 +1545,7 @@ function closeParents(t) {
 function changeStatus(t, status) {
   setStatus(t, status);
   if (status === 'done' && t.status !== 'done') announceDone(t);
+  if (status === 'stuck' && t.status !== 'stuck') announceStuck(getTask(t.id));
 }
 function announceDone(was, always = true) { // was: the task as it was before it was done
   const { closed, offer } = closeParents(getTask(was.id));
@@ -1643,10 +1692,10 @@ document.getElementById('themeBtn').addEventListener('click', () => {
 
 /* ---------- Tabs ---------- */
 const TABS = Object.entries({ today: 'Today', inbox: 'Inbox', upcoming: 'Upcoming', calendar: 'Calendar', personal: 'Personal', work: 'Work', routines: 'Routines', templates: 'Templates',
-  notes: 'Notes', problems: 'Problems', solutions: 'Solutions', progress: 'Progress', archive: 'Archive', bin: 'Recycle bin', settings: 'Settings', backup: 'Backup & sync' });
+  notes: 'Notes', problems: 'Problems', experiments: 'Experiments', solutions: 'Solutions', decisions: 'Decisions', progress: 'Progress', archive: 'Archive', bin: 'Recycle bin', settings: 'Settings', backup: 'Backup & sync' });
 const TAB_NAMES = Object.fromEntries(TABS);
 const NAV_GROUPS = { Daily: ['today', 'inbox', 'upcoming', 'calendar'], Workspace: ['personal', 'work', 'routines', 'templates'],
-  Knowledge: ['notes', 'problems', 'solutions'], Insights: ['progress'], System: ['archive', 'bin', 'settings', 'backup'] };
+  Knowledge: ['notes', 'problems', 'experiments', 'solutions', 'decisions'], Insights: ['progress'], System: ['archive', 'bin', 'settings', 'backup'] };
 const NOT_IN_MORE = ['today', 'calendar', ...Object.keys(SECTIONS)]; // these have their own place in the bar on phones
 // The pages of a group in the order chosen under Settings. A page that is new since then goes last.
 function navItems(group) {
@@ -1850,6 +1899,7 @@ function taskTags(t, inFlow = false) {
       !t.followUpDate ? 'Waiting' : t.followUpDate === k ? 'Follow up today' : needsFollowUp(t) ? `Follow-up overdue · ${fmtDate(t.followUpDate)}`
         : `Waiting · follow up ${fmtDate(t.followUpDate)}`) : null,
     t.focusDate === todayKey() && t.status !== 'done' ? el('span', { class: 'tag focus', title: "One of today's top 3" }, '★ Today') : null,
+    ((p = index && open ? index.problems.get(t.id) : null) => (p ? el('span', { class: 'tag warn', title: `Open problem: ${p.map(l => l.problem || 'Untitled').join(', ')}` }, icon('problems'), p.length > 1 ? `${p.length} problems` : 'Problem') : null))(),
     isStale(t) ? el('span', { class: 'tag', title: `Not touched for ${STALE_DAYS}+ days` }, 'Stale') : null,
     isExtraList(t.googleListId) ? el('span', { class: 'tag', title: 'Google Tasks list' }, gs.extraLists[t.googleListId]) : null,
     t.meetingId && state.eventsById[t.meetingId] ? el('span', { class: 'tag', title: `From meeting: ${state.eventsById[t.meetingId].title}` }, 'Meeting') : null,
@@ -2888,6 +2938,13 @@ function blockerPicker(t, parentId, textInput, leave) {
   draw();
   return { box, ids: () => ids };
 }
+// A group of fields that opens on a click. While it is closed, its heading says what is in it.
+function foldBox(name, label, open, summary, ...fields) {
+  const line = el('span', { class: 'sec-sum' }), box = el('details', { class: 'sec', 'data-sec': name, open }, el('summary', {}, icon('chev'), el('b', {}, label), line), el('div', { class: 'sec-body' }, fields));
+  const draw = () => { line.textContent = summary().filter(Boolean).join(' · '); };
+  box.addEventListener('input', draw); box.addEventListener('change', draw); draw();
+  return box;
+}
 function openTaskEditor(id, openGroup) {
   const t = getTask(id);
   if (!t) return;
@@ -2910,7 +2967,7 @@ function openTaskEditor(id, openGroup) {
   const estimate = durationField('Estimated time', t.estimateMinutes), spent = durationField('Time spent', t.actualMinutes, []);
   noteRecent(t);
   f.notes.value = t.notes;
-  const meeting = t.meetingId ? state.eventsById[t.meetingId] : null;
+  const meeting = t.meetingId ? state.eventsById[t.meetingId] : null, logs = logsOfTask(t), decisions = decisionsOfTask(t);
   const excluded = new Set([t.id, ...descendantsOf(t.id).map(d => d.id)]);
   const fillParents = () => f.parent.replaceChildren(...parentOptions(f.section.value, excluded, t.parentId));
   fillParents();
@@ -2949,13 +3006,6 @@ function openTaskEditor(id, openGroup) {
     return updated;
   };
   const ctime = new Date(t.createdAt).toLocaleString(), utime = new Date(t.updatedAt).toLocaleString();
-  // A group of fields that opens on a click. While it is closed, its heading says what is in it.
-  const group = (name, label, open, summary, ...fields) => {
-    const line = el('span', { class: 'sec-sum' }), box = el('details', { class: 'sec', 'data-sec': name, open }, el('summary', {}, icon('chev'), el('b', {}, label), line), el('div', { class: 'sec-body' }, fields));
-    const draw = () => { line.textContent = summary().filter(Boolean).join(' · '); };
-    box.addEventListener('input', draw); box.addEventListener('change', draw); draw();
-    return box;
-  };
   const say = (label, v) => (v.trim() ? `${label} ${short(v.trim())}` : null), linkCount = () => f.links.value.split(/\s+/).filter(Boolean).length;
   const parentName = () => { const p = f.parent.value && getTask(f.parent.value); return p ? short(p.title) : null; };
   openDialog('Edit task', [
@@ -2964,28 +3014,35 @@ function openTaskEditor(id, openGroup) {
     el('div', { class: 'two keep' }, field('Due date', f.dueDate), field('Time', f.dueTime)),
     el('div', { class: 'row spread', style: 'margin:-4px 0 14px' }, el('label', { class: 'row' }, f.focus, `One of today's top ${TOP_N}`),
       t.status === 'done' ? null : el('button', { class: 'btn small', type: 'button', onclick: () => { save(); closeDialog(); startFocus(t.id); } }, icon('focus'), 'Focus on this')),
-    group('time', 'Time and planning', openGroup === 'time' || !!(t.estimateMinutes || t.actualMinutes || t.startDate || t.blocks),
+    foldBox('time', 'Time and planning', openGroup === 'time' || !!(t.estimateMinutes || t.actualMinutes || t.startDate || t.blocks),
       () => [nextBlock(t) ? `Planned ${blockLabel(nextBlock(t))}` : null, f.startDate.value ? `Starts ${fmtDate(f.startDate.value)}` : null, ((m = estimate.read()) => (m ? `Estimated ${durText(m)}` : null))(), ((m = spent.read()) => (m ? `${durText(m)} spent` : null))()],
       estimate.box, el('div', { class: 'field' }, el('span', {}, 'Planned times'),
         (t.blocks || []).slice(-6).map(b => el('button', { type: 'button', class: 'note-line', onclick: () => { save(); render(); openBlockEditor(t.id, b.id); } }, `${blockLabel(b)}–${b.end}`, blockLater(b) ? null : el('span', { class: 'muted' }, ' · over'))),
         el('div', {}, el('button', { type: 'button', class: 'btn small', onclick: () => { save(); render(); openBlockEditor(t.id, null, { minutes: estimate.read() ? undefined : BLOCK_USUAL }); } }, icon('calendar'), 'Plan a time'))),
       el('div', { class: 'two' }, field('Start date (for the timeline)', f.startDate), spent.box)),
-    group('place', 'Section and project', t.section === 'inbox', () => [SECTIONS[f.section.value], parentName(), f.favorite.checked ? 'Favourite' : null],
+    foldBox('place', 'Section and project', t.section === 'inbox', () => [SECTIONS[f.section.value], parentName(), f.favorite.checked ? 'Favourite' : null],
       el('div', { class: 'two' }, field('Section', f.section), field('Parent task', f.parent)),
       isProject(t) ? el('label', { class: 'row', style: 'margin:-4px 0 14px' }, f.favorite, 'Favourite project, shown in the menu') : null,
       isProject(t) ? el('div', { class: 'field' }, el('span', {}, 'Colour in the flowchart'), swatches) : null),
-    group('wait', 'Blocked or waiting', openGroup === 'wait' || !!(t.blockedBy || t.waitingOn || t.followUpDate || linkedTasks(t).length || unlockedBy(t).length),
+    foldBox('wait', 'Blocked or waiting', openGroup === 'wait' || !!(t.blockedBy || t.waitingOn || t.followUpDate || linkedTasks(t).length || unlockedBy(t).length),
       () => [((n = blockers.ids().filter(x => isOpen(getTask(x))).length) => (n ? `Blocked by ${n} task${n === 1 ? '' : 's'}` : null))(), say('Blocked by', f.blockedBy.value), say('Waiting on', f.waitingOn.value), f.followUpDate.value ? `Follow up ${fmtDate(f.followUpDate.value)}` : null],
       blockers.box, field('Blocked by something else', f.blockedBy),
       unlockedBy(t).length ? el('div', { class: 'field' }, el('span', {}, 'Waiting for this task'), unlockedBy(t).map(x => el('button', { type: 'button', class: 'note-line', onclick: () => { save(); openTaskEditor(x.id); } }, x.title || 'Untitled'))) : null,
       el('div', { class: 'two' }, field('Waiting on', f.waitingOn), field('Follow-up date', f.followUpDate))),
-    group('info', 'Notes and links', !!(t.notes || t.links.length || meeting),
+    foldBox('info', 'Notes and links', !!(t.notes || t.links.length || meeting),
       () => [f.notes.value.trim() ? short(f.notes.value.trim().split('\n')[0]) : null, linkCount() ? `${linkCount()} link${linkCount() === 1 ? '' : 's'}` : null],
       field('Notes', f.notes), field('Links', f.links), linkList(t.links),
       meeting ? el('p', { class: 'small' }, 'From meeting: ',
         el('button', { class: 'btn small', type: 'button', onclick: () => { save(); openEventEditor(meeting.id); } },
           `${meeting.title || 'Untitled'} · ${fmtDate(meeting.date)}`)) : null),
-    group('more', 'Order and history', false, () => [`Updated ${fmtDate(dateKey(new Date(t.updatedAt)))}`],
+    foldBox('know', 'Problems and decisions', logs.length + decisions.length > 0,
+      () => [logs.length ? plural(logs.length, 'problem') : null, decisions.length ? plural(decisions.length, 'decision') : null],
+      logs.map(l => el('button', { type: 'button', class: 'note-line', onclick: () => { save(); render(); openLog(l.id); } }, solvedChip(l), ' ', l.problem || 'Untitled')),
+      decisions.map(d => el('button', { type: 'button', class: 'note-line', onclick: () => { save(); render(); openDecisionEditor(d.id); } }, icon('decisions'), ' ', d.title || 'Untitled')),
+      el('div', { class: 'row', style: 'margin:6px 0 10px' },
+        el('button', { type: 'button', class: 'btn small', onclick: () => { const u = save(); render(); openLogEditor(problemDraft(getTask(u.id))); } }, icon('problems'), logs.length ? 'Log another problem' : 'Log as a problem'),
+        el('button', { type: 'button', class: 'btn small', onclick: () => { const u = save(); render(); openDecisionEditor(newDecision({ taskId: u.id, section: u.section === 'personal' ? 'personal' : 'work', date: todayKey() })); } }, icon('decisions'), 'Log a decision'))),
+    foldBox('more', 'Order and history', false, () => [`Updated ${fmtDate(dateKey(new Date(t.updatedAt)))}`],
       el('div', { class: 'row small muted' }, 'Order among siblings:',
         el('button', { class: 'btn small', type: 'button', onclick: () => { save(); moveSibling(getTask(t.id), -1); render(); } }, '↑ Up'),
         el('button', { class: 'btn small', type: 'button', onclick: () => { save(); moveSibling(getTask(t.id), 1); render(); } }, '↓ Down')),
@@ -4216,8 +4273,7 @@ function renderBoard(section) {
     const t = getTask(id);
     if (!t || t.status === status) return;
     changeStatus(t, status); flashId = id; render();
-    if (status === 'stuck' && !isBlocked(t) && !t.waitingOn) toastUndo(`"${short(t.title)}" is stuck`, { label: 'Say why', fn: () => openTaskEditor(id, 'wait') });
-    else if (status !== 'done') toastUndo(`"${short(t.title)}" moved to ${STATUSES[status]}`);
+    if (status !== 'done' && status !== 'stuck') toastUndo(`"${short(t.title)}" moved to ${STATUSES[status]}`);
   };
   const clear = () => { for (const c of document.querySelectorAll('.board-col.drop')) c.classList.remove('drop'); };
   const card = t => {
@@ -4388,104 +4444,479 @@ function openNoteEditor(id) {
   setTimeout(() => (n.title ? body : title).focus(), 0);
 }
 
-/* ---------- Problem log and solutions library ---------- */
+/* ---------- Knowledge base: problems, experiments, solutions, procedures and decisions ----------
+   A problem is one item in logsById; it counts as solved once "What worked" or "Try first next time" is filled in. Experiments are
+   items of their own that point to a problem, so two devices can add some at the same time. A procedure is a template with `procedure` set. */
 const liveLogs = () => Object.values(state.logsById).filter(l => !l.deletedAt);
+const liveExperiments = () => Object.values(state.experimentsById).filter(x => !x.deletedAt);
+const liveDecisions = () => Object.values(state.decisionsById).filter(x => !x.deletedAt);
 const isSolved = l => !!(l.whatWorked.trim() || l.tryFirst.trim());
-function renderProblems(library) {
-  const head = el('div', { class: 'row spread', style: 'margin-bottom:4px' }, el('h2', {}, library ? 'Solutions' : 'Problems'),
-    el('div', { class: 'seg only-phone', role: 'group', 'aria-label': 'View' }, [['problems', 'Log'], ['solutions', 'Solutions']].map(([id, l]) =>
-      el('button', { 'aria-pressed': String(library === (id === 'solutions')), onclick: () => goTab(id) }, l))));
-  return library ? [head, ...renderLibrary()] : [head, ...renderLog()];
+const byNewest = (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt);
+const experimentsOf = id => liveExperiments().filter(x => x.logId === id).sort((a, b) => -byNewest(a, b));
+const proceduresOf = id => myTemplates().filter(t => t.procedure && t.logId === id);
+const liveLog = id => (id && state.logsById[id] && !state.logsById[id].deletedAt ? state.logsById[id] : null);
+const tasksOf = x => [x.taskId, ...(x.moreTaskIds || [])].map(id => id && getTask(id)).filter(t => t && !t.deletedAt);
+const logsOfTask = t => liveLogs().filter(l => l.taskId === t.id || (l.moreTaskIds || []).includes(t.id)).sort(byNewest);
+const decisionsOfTask = t => liveDecisions().filter(d => d.taskId === t.id || (d.moreTaskIds || []).includes(t.id)).sort(byNewest);
+const projectsOf = x => [...new Set((x.logId !== undefined ? [liveLog(x.logId)].filter(Boolean) : [x]).flatMap(tasksOf).map(t => ancestorsOf(t)[0] || t))]; // an experiment belongs to the project of its problem
+const relatedTo = l => liveLogs().filter(x => x.id !== l.id && ((l.relatedIds || []).includes(x.id) || (x.relatedIds || []).includes(l.id)));
+const chipOf = (label, color) => el('span', { class: 'chip', style: `color:color-mix(in srgb, var(--${color}) 80%, var(--text));background:var(--${color}-soft)` }, label);
+const solvedChip = l => (isSolved(l) ? chipOf('Solved', 'done') : chipOf('Open', 'stuck'));
+const OUTCOME_COLORS = { open: 'doing', worked: 'done', failed: 'danger', unclear: 'stuck' };
+const outcomeChip = x => chipOf(OUTCOMES[x.outcome], OUTCOME_COLORS[x.outcome]);
+const severityTag = l => (l.severity ? el('span', { class: `tag${l.severity === 'critical' || l.severity === 'high' ? ' overdue' : ''}`, title: 'Severity' }, SEVERITIES[l.severity]) : null);
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const area = (v, ph, height = 70) => { const x = el('textarea', { placeholder: ph, style: `min-height:${height}px` }); x.value = v || ''; return x; };
+function moveToBin(collection, id, name) {
+  upsertItem(collection, { ...state[collection][id], deletedAt: nowIso() });
+  closeDialog(); render();
+  toast(`Deleted "${short(name)}"`, { label: 'Undo', fn: () => { if (state[collection][id]) upsertItem(collection, { ...state[collection][id], deletedAt: null }); render(); } });
 }
-function renderLog() {
-  const logs = liveLogs().sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
-  const out = [quickAddForm('What went wrong? Describe the problem…', text => {
+// Dialogs here can lead to one another. `back` opens the one you came from; without it the dialog closes.
+function kbDialog(title, body, foot) { openDialog(title, [body].flat(Infinity), foot); document.getElementById('dlgBody').scrollTop = 0; }
+const leaveTo = back => { if (back) back(); else closeDialog(); };
+
+/* Similar problems, by the words they share. Nothing leaves the browser. */
+const PLAIN_WORDS = new Set(('the and for with not but are was were has have had does did can cannot could will would should this that these those from into when what why how who which where than then there '
+  + 'too very all any some more most again after before while about just only also its our your they them you get gets got goes one two new use used using make makes made don doesn didn isn won wasn aren couldn problem problems issue issues error errors wrong work works working fix fixed').split(' '));
+function keywords(text) {
+  const out = new Set();
+  for (const w of text.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []) {
+    if (w.length < 3 || PLAIN_WORDS.has(w)) continue;
+    const cut = w.length > 4 && !w.endsWith('ss') ? w.replace(/(ing|ed|es|s|e)$/, '') : w; // "processing", "processed" and "process" are one word
+    out.add(cut.length > 2 ? cut : w);
+  }
+  return out;
+}
+const wordsCache = new WeakMap(); // a changed problem is a new object, so nothing here gets out of date
+function wordsOf(l) {
+  if (!wordsCache.has(l)) wordsCache.set(l, { main: keywords([l.problem, l.tags.join(' '), l.category, l.errorText].join(' ')),
+    rest: keywords([l.details, l.expected, l.actual, l.possibleCauses, l.cause, l.whatWorked, l.tryFirst, l.lessons].join(' ')) });
+  return wordsCache.get(l);
+}
+function similarLogs(text, not = [], max = 3) {
+  const wanted = [...keywords(text)], all = liveLogs();
+  if (!wanted.length) return [];
+  const weight = new Map(wanted.map(w => { const n = all.filter(l => wordsOf(l).main.has(w) || wordsOf(l).rest.has(w)).length; return [w, all.length > 7 && n > all.length / 2 ? 0 : Math.log(1 + all.length / (n || 1))]; })); // a word that most problems have says nothing
+  return all.filter(l => !not.includes(l.id)).map(l => {
+    const { main, rest } = wordsOf(l), hits = wanted.filter(w => weight.get(w) && (main.has(w) || rest.has(w)));
+    const fits = hits.length > 1 || hits.some(w => main.has(w));
+    return { l, score: fits ? hits.reduce((n, w) => n + weight.get(w) * (main.has(w) ? 2 : 1), 0) * (isSolved(l) ? 1.3 : 1) : 0 };
+  }).filter(x => x.score).sort((a, b) => b.score - a.score || byNewest(a.l, b.l)).slice(0, max).map(x => x.l);
+}
+// Each one opens in place, so what you are typing is not lost.
+function similarBox(onLink) {
+  const box = el('div', { class: 'similar', hidden: true, 'aria-live': 'polite' });
+  let shown = '';
+  const draw = (text, not) => {
+    const list = similarLogs(text, not), key = list.map(l => l.id).join();
+    if (key === shown) return;
+    shown = key; box.hidden = !list.length;
+    box.replaceChildren(el('div', { class: 'small muted' }, 'Similar problems you logged'), ...list.map(l => el('details', {},
+      el('summary', {}, icon('chev'), el('span', { class: 'grow' }, l.problem || 'Untitled'), solvedChip(l)),
+      el('div', { class: 'small' }, solutionFacts(l), !isSolved(l) && !l.cause.trim() ? el('p', { class: 'muted', style: 'margin:4px 0' }, 'Not solved yet.') : null,
+        el('div', { class: 'row', style: 'margin-top:8px' }, onLink ? el('button', { type: 'button', class: 'btn small', onclick: () => onLink(l.id) }, icon('link'), 'Mark as related')
+          : el('button', { type: 'button', class: 'btn small', onclick: () => openLog(l.id) }, 'Open'))))));
+  };
+  return { box, draw };
+}
+
+/* Pages */
+const kbFilters = {}; // what is typed or chosen above each list, until the page is reloaded
+const kbOf = page => ({ find: '', state: 'all', project: '', category: '', ...kbFilters[page] });
+function kbHead(id) {
+  return el('div', { class: 'row spread', style: 'margin-bottom:4px' }, el('h2', {}, TAB_NAMES[id]),
+    id === 'decisions' ? null : el('div', { class: 'seg only-phone', role: 'group', 'aria-label': 'View' }, ['problems', 'experiments', 'solutions'].map(x =>
+      el('button', { 'aria-pressed': String(x === id), onclick: () => goTab(x) }, TAB_NAMES[x]))));
+}
+// `items` are all items of the page: the project and category lists offer only what occurs in them.
+function kbBar(page, items, states, count, word, ...more) {
+  const f = kbOf(page), set = changes => { kbFilters[page] = { ...f, ...changes }; render(); };
+  const pick = (key, label, choices, none) => el('select', { 'aria-label': label, class: f[key] !== none ? 'on' : null, onchange: e => set({ [key]: e.target.value }) }, options(choices, f[key]));
+  const projects = [...new Set(items.flatMap(projectsOf))].sort((a, b) => a.title.localeCompare(b.title)), categories = [...new Set(items.map(x => x.category).filter(Boolean))].sort();
+  return el('div', { class: 'filters' },
+    el('input', { type: 'text', class: 'kb-find', placeholder: 'Find in this list', 'aria-label': 'Find in this list', value: f.find, 'data-keep': `find-${page}`, oninput: e => set({ find: e.target.value }) }),
+    states ? pick('state', 'Status', states, 'all') : null,
+    projects.length || f.project ? pick('project', 'Project', { '': 'All projects', ...Object.fromEntries(projects.map(t => [t.id, short(t.title)])) }, '') : null,
+    categories.length || f.category ? pick('category', 'Category', { '': 'All categories', ...Object.fromEntries(categories.map(c => [c, c])) }, '') : null,
+    el('span', { class: 'muted small' }, plural(count, word)),
+    f.find || f.state !== 'all' || f.project || f.category ? el('button', { type: 'button', class: 'btn small', onclick: () => { delete kbFilters[page]; render(); } }, 'Clear filters') : null, more);
+}
+function kbFits(page, x, ...texts) {
+  const f = kbOf(page), all = texts.filter(Boolean).join('\n').toLowerCase();
+  return f.find.toLowerCase().split(/\s+/).filter(Boolean).every(w => all.includes(w)) && (!f.project || projectsOf(x).some(t => t.id === f.project)) && (!f.category || x.category === f.category);
+}
+const LOG_TEXTS = ['problem', 'details', 'errorText', 'expected', 'actual', 'possibleCauses', 'cause', 'methodsTried', 'whatWorked', 'tryFirst', 'verification', 'lessons', 'refs', 'category'];
+const logTexts = l => [...LOG_TEXTS.map(k => l[k]), l.tags.join(' ')];
+const experimentTexts = x => [x.title, x.setup, x.expected, x.result];
+const decisionTexts = d => [d.title, d.why, d.options, d.effects, d.tags.join(' ')];
+const emptyCard = (ic, text) => el('div', { class: 'card empty' }, el('span', { class: 'big' }, icon(ic)), text);
+
+function renderProblems() {
+  const all = liveLogs(), f = kbOf('problems'), counts = new Map();
+  for (const x of liveExperiments()) if (x.logId) counts.set(x.logId, (counts.get(x.logId) || 0) + 1);
+  const logs = all.filter(l => (f.state === 'all' || isSolved(l) === (f.state === 'solved')) && kbFits('problems', l, ...logTexts(l))).sort(byNewest);
+  const similar = similarBox();
+  const form = quickAddForm('What went wrong? Describe the problem…', text => {
     if (!text.trim()) return null;
     const l = upsertItem('logsById', newLog({ problem: text.trim(), date: todayKey() }));
     setTimeout(() => openLogEditor(l.id), 0);
     return l;
-  })];
-  const card = el('div', { class: 'card list-card' });
-  if (!logs.length) card.append(el('div', { class: 'empty' }, el('span', { class: 'big' }, icon('problems')),
-    'Log a problem, its cause, what you tried and what worked. Solved problems build your solutions library.'));
-  for (const l of logs) {
-    const task = l.taskId ? getTask(l.taskId) : null;
-    card.append(el('div', { class: 'list-row' },
-      el('span', { class: 'chip', style: isSolved(l) ? 'color:var(--done);background:var(--done-soft)' : 'color:var(--stuck);background:var(--stuck-soft)' }, isSolved(l) ? 'Solved' : 'Open'),
-      el('div', { class: 'grow' },
-        el('button', { class: 'title-btn', style: 'padding:0', onclick: () => openLogEditor(l.id) }, l.problem || 'Untitled'),
-        el('span', { class: 'path' }, [fmtDate(l.date), OWNER_SECTIONS[l.section], task && !task.deletedAt ? `Task: ${task.title}` : null].filter(Boolean).join(' · '))),
-      l.tags.length ? el('span', { class: 'meta' }, l.tags.map(t => el('span', { class: 'tag' }, `#${t}`))) : null));
-  }
-  out.push(card);
+  });
+  form.querySelector('input').addEventListener('input', e => similar.draw(e.target.value, []));
+  const out = [kbHead('problems'), form, similar.box];
+  if (!all.length) return [...out, emptyCard('problems', 'Log a problem in one line. Add what worked once you know it, and it joins your solutions library.')];
+  out.push(kbBar('problems', all, { all: 'Open and solved', open: 'Open', solved: 'Solved' }, logs.length, 'problem'),
+    el('div', { class: 'card list-card' }, logs.length ? logs.map(l => logRow(l, counts.get(l.id))) : el('div', { class: 'empty' }, 'Nothing matches these filters.')));
   return out;
 }
+function logRow(l, experiments = 0) {
+  const tasks = tasksOf(l);
+  return el('div', { class: 'list-row' }, solvedChip(l),
+    el('div', { class: 'grow' },
+      el('button', { class: 'title-btn', style: 'padding:0', onclick: () => openLog(l.id) }, l.problem || 'Untitled'),
+      el('span', { class: 'path' }, [fmtDate(l.date), OWNER_SECTIONS[l.section], tasks.length > 1 ? `${tasks.length} tasks` : tasks.length ? `Task: ${tasks[0].title || 'Untitled'}` : null].filter(Boolean).join(' · '))),
+    el('span', { class: 'meta' }, severityTag(l), l.category ? el('span', { class: 'tag' }, l.category) : null, experiments ? el('span', { class: 'tag' }, icon('experiments'), String(experiments)) : null, l.tags.map(t => el('span', { class: 'tag' }, `#${t}`))));
+}
+
+function renderExperiments() {
+  const all = liveExperiments(), f = kbOf('experiments');
+  const list = all.filter(x => (f.state === 'all' || x.outcome === f.state) && kbFits('experiments', x, ...experimentTexts(x), (liveLog(x.logId) || {}).problem)).sort(byNewest);
+  // What was written under "Methods tried" of a problem counts as a failed attempt too.
+  const noted = !['all', 'failed'].includes(f.state) ? [] : liveLogs().filter(l => l.methodsTried.trim() && kbFits('experiments', l, l.problem, l.methodsTried)).sort(byNewest);
+  const out = [kbHead('experiments'), quickAddForm('What are you trying?', text => {
+    if (!text.trim()) return null;
+    const x = upsertItem('experimentsById', newExperiment({ title: text.trim(), date: todayKey() }));
+    setTimeout(() => openExperimentEditor(x.id), 0);
+    return x;
+  })];
+  if (!all.length && !noted.length && !kbFilters.experiments) return [...out, emptyCard('experiments', 'Write down what you try and what came out, also when it fails. An experiment can belong to a problem or stand alone.')];
+  out.push(kbBar('experiments', [...all, ...liveLogs().filter(l => l.methodsTried.trim())].map(x => ({ ...x, category: '' })), { all: 'All results', ...OUTCOMES }, list.length, 'experiment'),
+    el('div', { class: 'card list-card' }, list.map(x => experimentRow(x, true)), list.length ? null : el('div', { class: 'empty' }, all.length ? 'No experiment matches these filters.' : 'No experiments yet.')));
+  if (noted.length) out.push(el('div', { class: 'card list-card' }, el('h3', { style: 'margin:8px 0 0' }, 'Also tried, noted in problems'), noted.map(l => el('div', { class: 'list-row' }, el('div', { class: 'grow' },
+    el('button', { class: 'title-btn', style: 'padding:0', onclick: () => openLog(l.id) }, l.problem || 'Untitled'), el('div', { class: 'prose small' }, l.methodsTried))))));
+  return out;
+}
+function experimentRow(x, withProblem, back) {
+  const l = withProblem ? liveLog(x.logId) : null;
+  return el('div', { class: 'list-row' }, outcomeChip(x), el('div', { class: 'grow' },
+    el('button', { type: 'button', class: 'title-btn', style: 'padding:0', onclick: () => openExperimentEditor(x.id, back) }, x.title || 'Untitled'),
+    x.result.trim() ? el('div', { class: 'small prose' }, linkify(x.result.length > 280 ? x.result.slice(0, 280) + '…' : x.result)) : null,
+    el('span', { class: 'path' }, [fmtDate(x.date), l ? `Problem: ${l.problem}` : null].filter(Boolean).join(' · '))));
+}
+
+let solView = 'solutions', solPicked = null; // solPicked: ids chosen for export, or null while not choosing
 function renderLibrary() {
-  const solved = liveLogs().filter(isSolved);
+  const solved = liveLogs().filter(isSolved), procedures = myTemplates().filter(t => t.procedure);
+  const head = [kbHead('solutions'), el('div', { class: 'today-filter', style: 'margin-top:10px;margin-bottom:12px', role: 'group', 'aria-label': 'Show' }, [['solutions', 'Solved problems', solved.length], ['procedures', 'Procedures', procedures.length]].map(([id, label, n]) =>
+    el('button', { type: 'button', 'aria-pressed': String(solView === id), onclick: () => { solView = id; solPicked = null; render(); } }, label, el('b', {}, String(n)))))];
+  if (solView === 'procedures') return [...head, el('p', { class: 'muted small' }, 'Steps to follow again. Make one from a solved problem, or write a new one. Starting it creates a task with these steps.'),
+    el('div', { class: 'row', style: 'margin-bottom:12px' }, el('button', { class: 'btn', onclick: () => openProcedureEditor(newTemplate({ procedure: true })) }, icon('plus'), 'New procedure')),
+    procedures.length ? el('div', { class: 'note-grid' }, procedures.map(procedureCard)) : emptyCard('tasks', 'No procedures yet.')];
   const tagCounts = {};
   for (const l of solved) for (const t of l.tags) tagCounts[t] = (tagCounts[t] || 0) + 1;
   const tag = ui.problemTag && tagCounts[ui.problemTag] ? ui.problemTag : null;
-  const list = solved.filter(l => !tag || l.tags.includes(tag)).sort((a, b) => b.date.localeCompare(a.date));
+  const list = solved.filter(l => (!tag || l.tags.includes(tag)) && kbFits('solutions', l, ...logTexts(l))).sort(byNewest);
   const setTag = t => { ui.problemTag = t; saveUi(); render(); };
-  const out = [el('p', { class: 'muted small' }, 'Every solved problem from the log, with what to try first next time. Use the search bar to look across all of them.')];
+  const out = head;
+  if (!solved.length) return [...out, emptyCard('solutions', 'No solutions yet. Fill in "What worked" on a logged problem to add it here.')];
+  if (solPicked) for (const id of solPicked) if (!solved.some(l => l.id === id)) solPicked.delete(id);
+  const all = solPicked && list.length && list.every(l => solPicked.has(l.id));
+  out.push(kbBar('solutions', solved, null, list.length, 'solution', solPicked ? null : el('button', { type: 'button', class: 'btn small', style: 'margin-left:auto', onclick: () => { solPicked = new Set(); render(); } }, 'Export…')));
+  if (solPicked) out.push(el('div', { class: 'card row spread pick-solutions' }, el('b', {}, solPicked.size ? `${solPicked.size} chosen` : 'Choose the solutions to export'), el('span', { class: 'row' },
+    el('button', { class: 'btn small', onclick: () => { for (const l of list) if (all) solPicked.delete(l.id); else solPicked.add(l.id); render(); } }, all ? 'Choose none' : `Choose all ${list.length}`),
+    el('button', { class: 'btn small', onclick: () => { solPicked = null; render(); } }, 'Cancel'),
+    el('button', { class: 'btn small primary', disabled: !solPicked.size, onclick: () => openExport(solved.filter(l => solPicked.has(l.id)).sort(byNewest)) }, 'Export'))));
   if (Object.keys(tagCounts).length) out.push(el('div', { class: 'filters tag-filter' },
     el('button', { class: 'tag', 'aria-pressed': !tag ? 'true' : 'false', onclick: () => setTag(null) }, `All (${solved.length})`),
     Object.entries(tagCounts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([t, n]) =>
       el('button', { class: 'tag', 'aria-pressed': tag === t ? 'true' : 'false', onclick: () => setTag(t) }, `#${t} (${n})`))));
-  if (!list.length) { out.push(el('div', { class: 'card empty' }, el('span', { class: 'big' }, icon('solutions')), 'No solutions yet. Fill in "What worked" on a logged problem to add it here.')); return out; }
-  out.push(...list.map(l => solutionCard(l)));
+  out.push(...(list.length ? list.map(solutionCard) : [el('div', { class: 'card empty' }, 'Nothing matches these filters.')]));
   return out;
 }
-function solutionCard(l) {
-  const kv = (label, v) => (v.trim() ? [el('dt', {}, label), el('dd', { class: 'prose' }, linkify(v))] : []);
-  return el('div', { class: 'card sol-card' },
-    el('div', { class: 'row spread' },
-      el('button', { class: 'title-btn main grow', style: 'padding:0', onclick: () => openLogEditor(l.id) }, l.problem || 'Untitled'),
-      el('span', { class: 'muted small' }, fmtDate(l.date))),
-    l.tryFirst.trim() ? el('div', { class: 'try' }, el('b', {}, 'Try first next time: '), linkify(l.tryFirst)) : null,
-    el('dl', { class: 'kv' }, kv('What worked', l.whatWorked), kv('Cause', l.cause), kv('Methods tried', l.methodsTried)),
-    linkList(l.links),
-    l.tags.length ? el('div', { class: 'meta' }, l.tags.map(t => el('span', { class: 'tag' }, `#${t}`))) : null);
+const kvPart = (label, v) => ((v || '').trim() ? [el('dt', {}, label), el('dd', { class: 'prose' }, linkify(v))] : []);
+function solutionFacts(l) {
+  return [l.tryFirst.trim() ? el('div', { class: 'try' }, el('b', {}, 'Try first next time: '), linkify(l.tryFirst)) : null,
+    el('dl', { class: 'kv' }, kvPart('What worked', l.whatWorked), kvPart('Root cause', l.cause))];
 }
-function openLogEditor(id) {
+function solutionCard(l) {
+  return el('div', { class: `card sol-card${solPicked && solPicked.has(l.id) ? ' on' : ''}` },
+    el('div', { class: 'row spread', style: 'flex-wrap:nowrap' },
+      solPicked ? el('input', { type: 'checkbox', class: 'check', checked: solPicked.has(l.id), 'aria-label': `Choose ${l.problem || 'Untitled'}`, onchange: e => { if (e.target.checked) solPicked.add(l.id); else solPicked.delete(l.id); render(); } }) : null,
+      el('button', { class: 'title-btn main grow', style: 'padding:0', onclick: () => openLog(l.id) }, l.problem || 'Untitled'),
+      el('span', { class: 'muted small', style: 'flex:none' }, fmtDate(l.date))),
+    solutionFacts(l), el('dl', { class: 'kv' }, kvPart('Lessons learned', l.lessons)),
+    linkList(l.links),
+    el('div', { class: 'meta' }, l.verification ? el('span', { class: 'tag go' }, 'Checked') : null, l.category ? el('span', { class: 'tag' }, l.category) : null, l.tags.map(t => el('span', { class: 'tag' }, `#${t}`))));
+}
+function procedureCard(t) {
+  const l = liveLog(t.logId);
+  return el('div', { class: 'card note-card' }, el('div', {}, el('h3', { style: 'margin:0' }, t.title || 'Untitled'), t.about ? el('div', { class: 'small prose' }, linkify(t.about)) : null),
+    el('div', { class: 'proc-steps' }, outline(t, 12)), l ? el('button', { class: 'note-line small', onclick: () => openLog(l.id) }, `From: ${l.problem}`) : null,
+    el('div', { class: 'row', style: 'margin-top:auto' }, el('button', { class: 'btn small primary', onclick: () => openUseTemplate(t) }, 'Start'), el('button', { class: 'btn small', onclick: () => openProcedureEditor(t.id) }, 'Edit')));
+}
+
+function renderDecisions() {
+  const all = liveDecisions(), f = kbOf('decisions'), list = all.filter(d => (f.state === 'all' || d.status === f.state) && kbFits('decisions', d, ...decisionTexts(d))).sort(byNewest);
+  const out = [kbHead('decisions'), quickAddForm('What was decided?', text => {
+    if (!text.trim()) return null;
+    const d = upsertItem('decisionsById', newDecision({ title: text.trim(), date: todayKey() }));
+    setTimeout(() => openDecisionEditor(d.id), 0);
+    return d;
+  })];
+  if (!all.length) return [...out, emptyCard('decisions', 'Write down an important decision and why you took it, so you can look it up later.')];
+  out.push(kbBar('decisions', all, { all: 'All decisions', ...DECISION_STATES }, list.length, 'decision'));
+  if (!list.length) out.push(el('div', { class: 'card empty' }, 'Nothing matches these filters.'));
+  return [...out, ...list.map(d => el('div', { class: `card sol-card${d.status === 'dropped' ? ' dropped' : ''}` },
+    el('div', { class: 'row spread', style: 'flex-wrap:nowrap' }, el('button', { class: 'title-btn main grow', style: 'padding:0', onclick: () => openDecisionEditor(d.id) }, d.title || 'Untitled'), el('span', { class: 'muted small', style: 'flex:none' }, fmtDate(d.date))),
+    el('dl', { class: 'kv' }, kvPart('Why', d.why), kvPart('Other options', d.options), kvPart('What follows from it', d.effects)), linkList(d.links),
+    el('div', { class: 'meta' }, d.status !== 'made' ? el('span', { class: `tag${d.status === 'open' ? ' warn' : ''}` }, DECISION_STATES[d.status]) : null,
+      tasksOf(d).map(t => el('span', { class: 'tag clip' }, short(t.title))), d.tags.map(t => el('span', { class: 'tag' }, `#${t}`)))))];
+}
+
+/* Reading a problem */
+const isBare = l => !LOG_TEXTS.some(k => !['problem', 'category'].includes(k) && (l[k] || '').trim()) && !l.links.length && !tasksOf(l).length && !relatedTo(l).length && !experimentsOf(l.id).length;
+function openLog(id) {
   const l = state.logsById[id];
   if (!l) return;
-  const taskOpts = [el('option', { value: '' }, '— None —'),
-    ...visibleTasks().filter(t => t.section !== 'inbox' || t.id === l.taskId)
-      .sort((a, b) => a.section.localeCompare(b.section) || (pathText(a) + a.title).localeCompare(pathText(b) + b.title))
-      .map(t => el('option', { value: t.id, selected: t.id === l.taskId }, `${SECTIONS[t.section]} › ${pathText(t) ? pathText(t) + ' › ' : ''}${t.title || 'Untitled'}`))];
-  const ta = (v, ph) => { const x = el('textarea', { placeholder: ph, style: 'min-height:70px' }); x.value = v; return x; };
+  if (isBare(l)) { openLogEditor(id); return; } // only a title so far, nothing to read
+  const back = () => openLog(id), part = (title, ...kids) => el('div', { class: 'kb-part' }, el('div', { class: 'period-title' }, title), kids);
+  const line = (text, path, onclick, ...tail) => el('button', { type: 'button', class: 'note-line', onclick }, tail, text || 'Untitled', path ? el('span', { class: 'path' }, path) : null);
+  const tasks = tasksOf(l), tried = experimentsOf(id), related = relatedTo(l), procedures = proceduresOf(id), similar = isSolved(l) ? [] : similarLogs([l.problem, l.errorText, l.tags.join(' ')].join(' '), [id, ...related.map(x => x.id)]);
+  kbDialog(l.problem || 'Untitled', [
+    el('div', { class: 'chips', style: 'margin:0 0 8px' }, solvedChip(l), l.verification ? el('span', { class: 'tag go' }, 'Checked') : null, severityTag(l), l.category ? el('span', { class: 'tag' }, l.category) : null, l.tags.map(t => el('span', { class: 'tag' }, `#${t}`)),
+      el('span', { class: 'muted small' }, `${fmtDate(l.date)} · ${OWNER_SECTIONS[l.section]}`)),
+    solutionFacts(l),
+    el('dl', { class: 'kv' }, kvPart('What happened', l.details), l.errorText ? [el('dt', {}, 'Error message'), el('dd', {}, el('pre', { class: 'err-text' }, l.errorText))] : null,
+      kvPart('Expected', l.expected), kvPart('Actual', l.actual), kvPart('Possible causes', l.possibleCauses), kvPart('Methods tried', l.methodsTried), kvPart('How it was checked', l.verification), kvPart('Lessons learned', l.lessons), kvPart('References', l.refs)),
+    linkList(l.links),
+    similar.length ? part('Similar, from before', similar.map(x => line(x.problem, x.tryFirst ? `Try first: ${x.tryFirst}` : x.whatWorked.split('\n')[0], () => openLog(x.id), solvedChip(x), ' '))) : null,
+    part(tried.length ? `Experiments · ${tried.length}` : 'Experiments', tried.map(x => experimentRow(x, false, back)),
+      el('button', { type: 'button', class: 'btn small', style: 'margin-top:8px', onclick: () => openExperimentEditor(newExperiment({ logId: id, section: l.section, date: todayKey() }), back) }, icon('plus'), 'Add experiment')),
+    isSolved(l) ? part('Procedure', procedures.map(t => line(t.title, stepsText(t), () => openProcedureEditor(t.id, back))),
+      procedures.length ? null : el('button', { type: 'button', class: 'btn small', onclick: () => openProcedureEditor(procedureFrom(l), back) }, icon('plus'), 'Make a procedure from this')) : null,
+    tasks.length ? part(tasks.length > 1 ? 'Tasks' : 'Task', tasks.map(t => line(t.title, [SECTIONS[t.section], pathText(t), STATUSES[t.status]].filter(Boolean).join(' › '), () => openTaskEditor(t.id)))) : null,
+    related.length ? part('Related problems', related.map(x => line(x.problem, null, () => openLog(x.id), solvedChip(x), ' '))) : null,
+  ], [
+    el('div', { class: 'left' }, el('button', { class: 'btn danger', onclick: () => moveToBin('logsById', id, l.problem) }, icon('trash'), 'Delete')),
+    el('button', { class: 'btn', onclick: () => openExport([l], back) }, 'Export…'),
+    el('button', { class: 'btn primary', onclick: () => openLogEditor(id, back) }, icon('edit'), 'Edit')]);
+}
+
+/* Editors. Each takes the id of a saved item, or a new item that is only saved with the Save button. */
+// Chosen items with a box to find more. Items that were deleted are not shown but stay linked, in case they are restored.
+function itemPicker(label, placeholder, start, { get, pool, name, path }) {
+  let ids = [...start];
+  const chosen = el('div', { class: 'dep-list' }), results = el('div', { class: 'dep-results' });
+  const input = el('input', { type: 'text', placeholder, 'aria-label': placeholder, autocomplete: 'off' }), box = el('div', { class: 'field' }, el('span', {}, label), chosen, input, results);
+  const set = next => { ids = [...new Set(next)]; input.value = ''; draw(); find(); box.dispatchEvent(new Event('change', { bubbles: true })); };
+  const draw = () => chosen.replaceChildren(...ids.map(get).filter(x => x && !x.deletedAt).map(x => el('div', { class: 'dep-row' }, el('span', { class: 'grow' }, name(x) || 'Untitled', path(x) ? el('span', { class: 'path' }, path(x)) : null),
+    el('button', { type: 'button', class: 'act', title: 'Remove the link', 'aria-label': `Remove the link to ${name(x) || 'Untitled'}`, onclick: () => set(ids.filter(id => id !== x.id)) }, icon('close')))));
+  const inName = (x, words) => words.every(w => name(x).toLowerCase().includes(w));
+  const find = () => {
+    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean), list = !words.length ? [] : pool().filter(x => !ids.includes(x.id) && words.every(w => `${name(x)} ${path(x)}`.toLowerCase().includes(w)))
+      .sort((a, b) => inName(b, words) - inName(a, words)).slice(0, 6);
+    results.replaceChildren(...list.map(x => el('button', { type: 'button', class: 'note-line', onclick: () => { set([...ids, x.id]); input.focus(); } }, name(x) || 'Untitled', el('span', { class: 'path' }, path(x)))),
+      ...(words.length && !list.length ? [el('div', { class: 'muted small' }, 'Nothing found.')] : []));
+  };
+  input.addEventListener('input', find);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const first = results.querySelector('button'); if (first) first.click(); } });
+  draw();
+  return { box, ids: () => ids, add: id => set([...ids, id]), count: () => ids.map(get).filter(x => x && !x.deletedAt).length };
+}
+const taskPicker = (label, ids) => itemPicker(label, 'Find a task or project', ids, { get: getTask, name: t => t.title, path: t => [SECTIONS[t.section], pathText(t)].filter(Boolean).join(' › '),
+  pool: () => visibleTasks().sort((a, b) => (a.status === 'done') - (b.status === 'done') || a.title.localeCompare(b.title)) });
+const firstLine = v => (v.trim() ? short(v.trim().split('\n')[0]) : null);
+const editorFoot = (collection, item, name, save, back, saved) => [
+  el('div', { class: 'left' }, state[collection][item.id] ? el('button', { class: 'btn danger', onclick: () => moveToBin(collection, item.id, name) }, icon('trash'), 'Delete') : null),
+  el('button', { class: 'btn', onclick: () => leaveTo(back) }, 'Cancel'),
+  el('button', { class: 'btn primary', onclick: () => { const now = save(); if (!now) return; render(); leaveTo(back); if (saved) saved(now); } }, 'Save')];
+
+function openLogEditor(idOrNew, back) {
+  const l = typeof idOrNew === 'string' ? state.logsById[idOrNew] : idOrNew;
+  if (!l) return;
+  const categories = [...new Set([...liveLogs().map(x => x.category).filter(Boolean), 'Software', 'Performance', 'Data', 'Hardware', 'Measurement', 'Method', 'Documentation'])];
   const f = {
     problem: el('input', { type: 'text', value: l.problem, maxlength: 500 }),
-    date: el('input', { type: 'date', value: l.date }),
-    section: el('select', {}, options(OWNER_SECTIONS, l.section)),
-    tags: el('input', { type: 'text', value: tagsText(l.tags), placeholder: 'e.g. printer, excel, wifi' }),
-    cause: ta(l.cause, 'What caused it?'),
-    methodsTried: ta(l.methodsTried, 'What did you try? One per line works well.'),
-    whatWorked: ta(l.whatWorked, 'What finally fixed it?'),
-    tryFirst: el('input', { type: 'text', value: l.tryFirst, maxlength: 500, placeholder: 'The shortcut for next time' }),
-    task: el('select', {}, taskOpts),
-    links: linksInput(l.links),
+    whatWorked: area(l.whatWorked, 'Leave empty until it is solved'), tags: el('input', { type: 'text', value: tagsText(l.tags), placeholder: 'e.g. python, fft, printer' }),
+    details: area(l.details, 'What were you doing, and what did you see?'), errorText: area(l.errorText, 'Paste it here'), expected: area(l.expected, 'What should have happened?', 48), actual: area(l.actual, 'What happened instead?', 48),
+    severity: el('select', {}, el('option', { value: '' }, 'Not set'), options(SEVERITIES, l.severity)), category: el('input', { type: 'text', value: l.category || '', maxlength: 60, list: 'kbCategories', placeholder: 'e.g. Performance', autocomplete: 'off' }),
+    date: el('input', { type: 'date', value: l.date }), section: el('select', {}, options(OWNER_SECTIONS, l.section)),
+    possibleCauses: area(l.possibleCauses, 'One per line works well'), cause: area(l.cause, 'What really caused it?', 48), methodsTried: area(l.methodsTried, 'Quick notes. One per line works well.'),
+    tryFirst: el('input', { type: 'text', value: l.tryFirst, maxlength: 500, placeholder: 'The shortcut for next time' }), verification: area(l.verification, 'How do you know it is fixed?', 48), lessons: area(l.lessons, 'What would you do differently?', 48),
+    links: linksInput(l.links), refs: area(l.refs, 'Papers, manuals, page numbers', 48),
   };
-  const save = () => upsertItem('logsById', { ...state.logsById[id], problem: f.problem.value.trim() || 'Untitled', date: f.date.value || l.date,
-    section: f.section.value, tags: readTags(f.tags.value), cause: f.cause.value, methodsTried: f.methodsTried.value,
-    whatWorked: f.whatWorked.value, tryFirst: f.tryFirst.value.trim(), taskId: f.task.value || null, links: readLinks(f.links) });
-  openDialog('Problem', [
-    field('Problem', f.problem),
-    el('div', { class: 'two' }, field('Date', f.date), field('Section', f.section)),
-    field('Tags (comma separated)', f.tags),
-    field('Cause', f.cause), field('Methods tried', f.methodsTried), field('What worked', f.whatWorked),
-    field("What I'd try first next time", f.tryFirst),
-    field('Related task (optional)', f.task),
-    field('Links', f.links), linkList(l.links),
-  ], [
-    el('div', { class: 'left' }, el('button', { class: 'btn danger', onclick: () => {
-      closeDialog(); upsertItem('logsById', { ...state.logsById[id], deletedAt: nowIso() }); render();
-      toast(`Deleted "${short(l.problem)}"`, { label: 'Undo', fn: () => { upsertItem('logsById', { ...state.logsById[id], deletedAt: null }); render(); } });
-    } }, icon('trash'), 'Delete')),
-    el('button', { class: 'btn', onclick: closeDialog }, 'Cancel'),
-    el('button', { class: 'btn primary', onclick: () => { const s = save(); closeDialog(); render(); if (isSolved(s) && !isSolved(l)) toast('Added to your solutions library'); } }, 'Save'),
-  ]);
+  const tasks = taskPicker('Tasks or projects', [l.taskId, ...(l.moreTaskIds || [])].filter(Boolean));
+  const related = itemPicker('Related problems', 'Find a problem', l.relatedIds || [], { get: id => state.logsById[id], name: x => x.problem, path: x => (isSolved(x) ? 'Solved' : 'Open'), pool: () => liveLogs().filter(x => x.id !== l.id).sort(byNewest) });
+  const similar = similarBox(id => { related.add(id); look(); });
+  const look = () => isSolved(l) || similar.draw([f.problem.value, f.errorText.value, f.tags.value].join(' '), [l.id, ...related.ids(), ...relatedTo(l).map(x => x.id)]);
+  for (const x of [f.problem, f.errorText, f.tags]) x.addEventListener('input', look);
+  if (!isSolved(l)) look();
+  const save = () => {
+    const { links, tags, date, ...rest } = f, now = state.logsById[l.id] || l, ids = tasks.ids(), next = { ...now };
+    for (const [k, x] of Object.entries(rest)) next[k] = x.value;
+    return upsertItem('logsById', { ...next, problem: f.problem.value.trim() || 'Untitled', tryFirst: f.tryFirst.value.trim(), category: f.category.value.trim(), date: date.value || l.date, tags: readTags(tags.value), links: readLinks(links),
+      taskId: ids[0] || null, moreTaskIds: ids.slice(1), relatedIds: related.ids() });
+  };
+  const tried = experimentsOf(l.id).length;
+  kbDialog(state.logsById[l.id] ? 'Problem' : 'New problem', [
+    field('Problem', f.problem), similar.box, field('What worked', f.whatWorked), field('Tags (comma separated)', f.tags),
+    foldBox('what', 'What happened', false, () => [f.severity.value ? SEVERITIES[f.severity.value] : null, f.category.value.trim(), firstLine(f.details.value) || firstLine(f.errorText.value)],
+      field('Description', f.details), field('Error message', f.errorText), el('div', { class: 'two' }, field('Expected', f.expected), field('Actual', f.actual)),
+      el('div', { class: 'two keep' }, field('Severity', f.severity), field('Category', f.category)), el('datalist', { id: 'kbCategories' }, categories.map(c => el('option', { value: c }))),
+      el('div', { class: 'two keep' }, field('Date', f.date), field('Section', f.section))),
+    foldBox('cause', 'Causes and attempts', false, () => [firstLine(f.cause.value) || firstLine(f.possibleCauses.value), tried ? plural(tried, 'experiment') : f.methodsTried.value.trim() ? 'Methods noted' : null],
+      field('Possible causes', f.possibleCauses), field('Methods tried', f.methodsTried), el('p', { class: 'small muted', style: 'margin:-6px 0 12px' }, 'To keep a dated record with results, use "Add experiment" after saving.'), field('Root cause', f.cause)),
+    foldBox('learn', 'For next time', false, () => [f.tryFirst.value.trim() ? short(f.tryFirst.value.trim()) : null, f.verification.value.trim() ? 'Checked' : null],
+      field("What I'd try first next time", f.tryFirst), field('How it was checked', f.verification), field('Lessons learned', f.lessons)),
+    foldBox('links', 'Tasks, related problems and references', false, () => [tasks.count() ? plural(tasks.count(), 'task') : null, related.count() ? `${related.count()} related` : null, f.links.value.trim() ? plural(f.links.value.trim().split(/\s+/).length, 'link') : null],
+      tasks.box, related.box, field('Links', f.links), field('Other references', f.refs)),
+  ], editorFoot('logsById', l, l.problem, save, back, now => {
+    if (!isSolved(now) || isSolved(l)) { if (!state.logsById[l.id] || idOrNew === l) toast('Problem saved', { label: 'Open', fn: () => openLog(now.id) }); return; }
+    const stuck = tasksOf(now).filter(t => t.status === 'stuck');
+    toast('Added to your solutions library', ...(stuck.length ? [{ label: stuck.length > 1 ? `Set ${stuck.length} stuck tasks to Doing` : 'Set the task to Doing', fn: () => { for (const t of stuck) if (getTask(t.id)) setStatus(getTask(t.id), 'doing'); render(); } }] : []));
+  }));
+  setTimeout(() => { if (typeof idOrNew === 'string') f.problem.focus(); else f.problem.select(); }, 0);
+}
+const problemDraft = t => newLog({ problem: t.blockedBy.trim() || t.title, details: t.notes, section: t.section === 'personal' ? 'personal' : 'work', taskId: t.id, links: t.links, date: todayKey() });
+function problemFromTask(t) {
+  const open = logsOfTask(t).find(l => !isSolved(l));
+  if (open) openLog(open.id);
+  else openLogEditor(problemDraft(t));
+}
+// After a task was set to Stuck.
+function announceStuck(t) {
+  toastUndo(`"${short(t.title)}" is stuck`, ...(!isBlocked(t) && !t.waitingOn ? [{ label: 'Say why', fn: () => openTaskEditor(t.id, 'wait') }] : []),
+    { label: logsOfTask(t).some(l => !isSolved(l)) ? 'Open its problem' : 'Log a problem', fn: () => { if (getTask(t.id)) problemFromTask(getTask(t.id)); } });
+}
+
+function openExperimentEditor(idOrNew, back) {
+  const x = typeof idOrNew === 'string' ? state.experimentsById[idOrNew] : idOrNew;
+  if (!x) return;
+  const logs = liveLogs().sort((a, b) => isSolved(a) - isSolved(b) || byNewest(a, b));
+  const f = { title: el('input', { type: 'text', value: x.title, maxlength: 500, placeholder: 'e.g. FFT-based correlation on 1,000 traces' }), outcome: el('select', {}, options(OUTCOMES, x.outcome)), result: area(x.result, 'What came out? Numbers help later.'),
+    log: el('select', {}, el('option', { value: liveLog(x.logId) ? '' : x.logId || '' }, '— None —'), logs.map(l => el('option', { value: l.id, selected: l.id === x.logId }, `${isSolved(l) ? '✓ ' : ''}${short(l.problem)}`))),
+    setup: area(x.setup, 'Data, settings, version, equipment'), expected: area(x.expected, 'What did you expect?', 48), date: el('input', { type: 'date', value: x.date }), section: el('select', {}, options(OWNER_SECTIONS, x.section)), links: linksInput(x.links) };
+  const save = () => {
+    if (!f.title.value.trim()) { f.title.focus(); return null; }
+    return upsertItem('experimentsById', { ...(state.experimentsById[x.id] || x), title: f.title.value.trim(), outcome: f.outcome.value, result: f.result.value, logId: f.log.value || null, setup: f.setup.value, expected: f.expected.value,
+      date: f.date.value || x.date, section: f.section.value, links: readLinks(f.links) });
+  };
+  kbDialog(state.experimentsById[x.id] ? 'Experiment' : 'New experiment', [
+    field('What I tried', f.title), field('Outcome', f.outcome), field('Result', f.result), field('For the problem', f.log),
+    foldBox('setup', 'Setup and expectation', false, () => [firstLine(f.setup.value) || firstLine(f.expected.value), f.date.value ? fmtDate(f.date.value) : null],
+      field('Setup and settings', f.setup), field('Expected', f.expected), el('div', { class: 'two keep' }, field('Date', f.date), field('Section', f.section)), field('Links', f.links)),
+  ], editorFoot('experimentsById', x, x.title, save, back, now => {
+    const l = liveLog(now.logId);
+    if (now.outcome === 'worked' && l && !isSolved(l)) toast('It worked. Is the problem solved?', { label: 'Use it as the solution', fn: () => {
+      upsertItem('logsById', { ...state.logsById[l.id], whatWorked: [now.title, now.result.trim()].filter(Boolean).join('\n') }); render(); openLog(l.id);
+    } });
+  }));
+  setTimeout(() => (x.title ? f.result : f.title).focus(), 0);
+}
+
+function openDecisionEditor(idOrNew) {
+  const d = typeof idOrNew === 'string' ? state.decisionsById[idOrNew] : idOrNew;
+  if (!d) return;
+  const f = { title: el('input', { type: 'text', value: d.title, maxlength: 500, placeholder: 'e.g. Use the 400 MHz antenna for the survey' }), why: area(d.why, 'The reasons, and who was involved'), options: area(d.options, 'What else was possible, and why not?'), effects: area(d.effects, 'What has to happen now?', 48),
+    status: el('select', {}, options(DECISION_STATES, d.status)), date: el('input', { type: 'date', value: d.date }), section: el('select', {}, options(OWNER_SECTIONS, d.section)), tags: el('input', { type: 'text', value: tagsText(d.tags) }), links: linksInput(d.links) };
+  const tasks = taskPicker('Tasks or projects', [d.taskId, ...(d.moreTaskIds || [])].filter(Boolean));
+  const save = () => {
+    if (!f.title.value.trim()) { f.title.focus(); return null; }
+    const ids = tasks.ids();
+    return upsertItem('decisionsById', { ...(state.decisionsById[d.id] || d), title: f.title.value.trim(), why: f.why.value, options: f.options.value, effects: f.effects.value, status: f.status.value, date: f.date.value || d.date, section: f.section.value,
+      tags: readTags(f.tags.value), links: readLinks(f.links), taskId: ids[0] || null, moreTaskIds: ids.slice(1) });
+  };
+  kbDialog(state.decisionsById[d.id] ? 'Decision' : 'New decision', [
+    field('Decision', f.title), field('Why', f.why), field('Other options', f.options),
+    foldBox('more', 'Status, tasks and details', false, () => [f.status.value !== 'made' ? DECISION_STATES[f.status.value] : null, tasks.count() ? plural(tasks.count(), 'task') : null, f.date.value ? fmtDate(f.date.value) : null],
+      field('What follows from it', f.effects), field('Status', f.status), tasks.box, el('div', { class: 'two keep' }, field('Date', f.date), field('Section', f.section)), field('Tags (comma separated)', f.tags), field('Links', f.links)),
+  ], editorFoot('decisionsById', d, d.title, save));
+  setTimeout(() => (d.title ? f.why : f.title).focus(), 0);
+}
+
+/* Procedures: steps are typed one per line, and two spaces in front make a smaller step under the one above. */
+function procedureFrom(l) {
+  const lines = v => v.split('\n').map(x => x.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean);
+  const steps = [...lines(l.whatWorked.trim() ? l.whatWorked : l.tryFirst), ...lines(l.verification || '').map(x => `Check: ${x}`)];
+  return newTemplate({ procedure: true, logId: l.id, title: `Fix: ${l.problem}`, about: `When this happens: ${l.problem}`, section: l.section, steps: stepsFrom(l.problem, steps.join('\n')) });
+}
+function stepsFrom(title, text, old = []) {
+  const left = old.slice(1), root = { ...(old[0] || {}), key: old[0] ? old[0].key : 'root', parent: null, title }, out = [root], stack = [{ depth: -1, key: root.key }];
+  for (const raw of text.split('\n')) {
+    if (!raw.trim()) continue;
+    const depth = raw.replace(/\t/g, '  ').match(/^ */)[0].length, name = raw.trim(), at = left.findIndex(x => x.title === name);
+    while (stack[stack.length - 1].depth >= depth) stack.pop();
+    const was = at < 0 ? { key: uuid() } : left.splice(at, 1)[0]; // an unchanged step keeps its notes and links
+    out.push({ ...was, parent: stack[stack.length - 1].key, title: name });
+    stack.push({ depth, key: was.key });
+  }
+  return out;
+}
+function stepsAsText(t) {
+  const out = [], walk = (key, depth) => { for (const x of t.steps) if (x.parent === key) { out.push('  '.repeat(depth) + x.title); walk(x.key, depth + 1); } };
+  if (t.steps.length) walk(t.steps[0].key, 0);
+  return out.join('\n');
+}
+function openProcedureEditor(idOrNew, back) {
+  const t = typeof idOrNew === 'string' ? state.templatesById[idOrNew] : idOrNew;
+  if (!t) return;
+  const title = el('input', { type: 'text', value: t.title, maxlength: 200 }), about = area(t.about, 'When do you need this?', 48), steps = area(stepsAsText(t), 'One step per line', 180);
+  const save = () => {
+    const now = state.templatesById[t.id] || t, name = title.value.trim();
+    if (!name) { title.focus(); return null; }
+    if (!steps.value.trim()) { toast('Write at least one step'); steps.focus(); return null; }
+    return upsertItem('templatesById', { ...now, title: name, about: about.value.trim(), steps: stepsFrom(name, steps.value, now.steps) });
+  };
+  kbDialog(state.templatesById[t.id] ? 'Procedure' : 'New procedure', [field('Name', title), field('When to use it', about), field('Steps, one per line', steps), el('p', { class: 'small muted' }, 'Start a line with two spaces to put it under the step above.')],
+    editorFoot('templatesById', t, t.title, save, back, () => toast('Procedure saved', { label: 'Show', fn: () => { solView = 'procedures'; goTab('solutions'); } })));
+  setTimeout(() => (t.title ? steps : title).focus(), 0);
+}
+
+/* Export as a document. Both forms are built here and downloaded, nothing is sent anywhere. */
+function docParts(l, withTries) {
+  const text = [['Try first next time', l.tryFirst], ['What worked', l.whatWorked], ['How it was checked', l.verification], ['Root cause', l.cause], ['What happened', l.details], ['Error message', l.errorText, true], ['Expected', l.expected], ['Actual', l.actual],
+    ['Lessons learned', l.lessons], ...(withTries ? [['Possible causes', l.possibleCauses], ['Methods tried', l.methodsTried]] : []), ['References', [l.refs, ...l.links].filter(Boolean).join('\n')]].filter(([, v]) => (v || '').trim());
+  const facts = [new Date(parseKey(l.date)).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }), l.category, l.severity ? `Severity: ${SEVERITIES[l.severity]}` : null, l.tags.map(t => `#${t}`).join(' ')].filter(Boolean).join(' · ');
+  return { facts, text, tries: withTries ? experimentsOf(l.id) : [], procedures: proceduresOf(l.id) };
+}
+const triesFacts = x => [['Setup', x.setup], ['Expected', x.expected], ['Result', x.result]].filter(([, v]) => v.trim());
+function docMarkdown(title, logs, withTries) {
+  const line = s => s.replace(/</g, '\\<').replace(/^(\s*)(#{1,6}\s|>|={3,}|-{3,}|\|)/, '$1\\$2'), prose = s => s.trim().split('\n').map(line).join('  \n');
+  const code = s => { const fence = '`'.repeat(Math.max(3, ...(s.match(/`+/g) || []).map(x => x.length + 1))); return `${fence}\n${s.trimEnd()}\n${fence}`; };
+  const out = [`# ${line(title)}`];
+  for (const l of logs) {
+    const d = docParts(l, withTries);
+    if (logs.length > 1 || title !== l.problem) out.push(`## ${line(l.problem || 'Untitled')}`);
+    out.push(prose(d.facts.replace(/#/g, '\\#')));
+    for (const [label, v, pre] of d.text) out.push(`### ${label}`, pre ? code(v) : prose(v));
+    for (const p of d.procedures) out.push(`### Procedure: ${line(p.title)}`, stepsAsText(p).split('\n').map(s => s.replace(/^( *)(.*)$/, (_, gap, x) => `${gap.replace(/  /g, '   ')}1. ${line(x)}`)).join('\n'));
+    if (d.tries.length) out.push('### Experiments', d.tries.map(x => [`- **${line(x.title)}** (${fmtDate(x.date)}): ${OUTCOMES[x.outcome]}`, ...triesFacts(x).map(([k, v]) => `  - ${k}: ${v.trim().split('\n').map(line).join('  \n    ')}`)].join('\n')).join('\n'));
+  }
+  return out.join('\n\n') + '\n';
+}
+function docHtml(title, logs, withTries) {
+  const steps = (t, key) => { const own = t.steps.filter(x => x.parent === key); return own.length ? el('ol', {}, own.map(x => el('li', {}, x.title, steps(t, x.key)))) : null; };
+  const page = el('html', { lang: 'en' }, el('head', {}, el('meta', { charset: 'utf-8' }), el('meta', { name: 'viewport', content: 'width=device-width, initial-scale=1' }), el('title', {}, title),
+    el('style', {}, 'body{font:15px/1.55 system-ui,sans-serif;color:#172033;max-width:46rem;margin:2rem auto;padding:0 1rem}h2{margin-top:2.4rem;padding-top:1.2rem;border-top:1px solid #cfd5e1}h3{font-size:1rem;margin:1.2rem 0 .2rem}p{margin:.2rem 0;white-space:pre-wrap;overflow-wrap:anywhere}pre{background:#eff1f6;padding:.7rem;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}.facts{color:#5f6e85}h2,h3{break-after:avoid}')),
+  el('body', {}, el('h1', {}, title), logs.map(l => {
+    const d = docParts(l, withTries);
+    return el('section', {}, logs.length > 1 || title !== l.problem ? el('h2', {}, l.problem || 'Untitled') : null, el('p', { class: 'facts' }, d.facts), d.text.map(([label, v, pre]) => [el('h3', {}, label), pre ? el('pre', {}, v) : el('p', {}, linkify(v.trim()))]),
+      d.procedures.map(p => [el('h3', {}, `Procedure: ${p.title}`), steps(p, p.steps[0].key)]),
+      d.tries.length ? [el('h3', {}, 'Experiments'), el('ul', {}, d.tries.map(x => el('li', {}, el('b', {}, x.title), ` (${fmtDate(x.date)}): ${OUTCOMES[x.outcome]}`, triesFacts(x).map(([k, v]) => el('p', {}, `${k}: ${v.trim()}`)))))] : null);
+  })));
+  return `<!DOCTYPE html>\n${page.outerHTML}`;
+}
+function openExport(logs, back) {
+  const title = el('input', { type: 'text', value: logs.length === 1 ? logs[0].problem || 'Untitled' : 'Solutions', maxlength: 200 }), tries = el('input', { type: 'checkbox', checked: true });
+  const name = () => (title.value.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'solutions'), head = () => title.value.trim() || 'Solutions';
+  const done = text => { solPicked = null; render(); leaveTo(back); toast(text); };
+  const big = (label, hint, onclick) => el('button', { type: 'button', class: 'btn export-btn', onclick }, el('span', {}, el('b', {}, label), el('span', { class: 'path' }, hint)));
+  kbDialog(logs.length === 1 ? 'Export this problem' : `Export ${logs.length} solutions`, [field('Title of the document', title), el('label', { class: 'row', style: 'margin:-4px 0 14px;flex-wrap:nowrap' }, tries, 'Include experiments, possible causes and methods tried'),
+    big('Web page', 'Opens in any browser or in Word. Print it to get a PDF.', () => { download(new Blob([docHtml(head(), logs, tries.checked)], { type: 'text/html' }), `${name()}.html`); done('Document downloaded'); }),
+    big('Markdown file', 'Plain text with headings, for a repository or a notes app.', () => { download(new Blob([docMarkdown(head(), logs, tries.checked)], { type: 'text/markdown' }), `${name()}.md`); done('Document downloaded'); }),
+    big('Copy as text', 'The same Markdown, ready to paste.', async () => { try { await navigator.clipboard.writeText(docMarkdown(head(), logs, tries.checked)); done('Copied'); } catch { toast('This browser did not allow copying. Download the file instead.'); } }),
+    el('p', { class: 'small muted' }, 'Names of your tasks and projects are left out.')], el('button', { class: 'btn', onclick: () => leaveTo(back) }, 'Cancel'));
 }
 
 /* ---------- Progress view ---------- */
@@ -4522,7 +4953,7 @@ function renderBin() {
   const deletedTasks = allTasks().filter(t => t.deletedAt && !(t.parentId && getTask(t.parentId) && getTask(t.parentId).deletedAt === t.deletedAt))
     .sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
   const deletedRoutines = allRoutines().filter(r => r.deletedAt).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
-  const OTHER = [['eventsById', 'Event', x => x.title], ['notesById', 'Note', x => x.title], ['logsById', 'Problem', x => x.problem], ['templatesById', 'Template', x => x.title]];
+  const OTHER = [['eventsById', 'Event', x => x.title], ['notesById', 'Note', x => x.title], ['logsById', 'Problem', x => x.problem], ['templatesById', 'Template', x => x.title], ['experimentsById', 'Experiment', x => x.title], ['decisionsById', 'Decision', x => x.title]];
   const deletedOther = OTHER.flatMap(([c, label, name]) => Object.values(state[c]).filter(x => x.deletedAt).map(x => ({ c, label, name: name(x), item: x })))
     .sort((a, b) => b.item.deletedAt.localeCompare(a.item.deletedAt));
   const anyDeleted = deletedTasks.length || deletedRoutines.length || deletedOther.length;
@@ -4659,8 +5090,8 @@ function renderTemplates() {
         } }, 'Save')]);
       } }, 'Rename'),
       el('button', { class: 'btn small danger', onclick: () => { upsertItem('templatesById', { ...t, deletedAt: nowIso() }); render(); toast('Moved to the recycle bin', { label: 'Undo', fn: () => { upsertItem('templatesById', { ...state.templatesById[t.id], deletedAt: null }); render(); } }); } }, 'Delete')] : null));
-  return [el('h2', { style: 'margin-bottom:4px' }, 'Templates'), el('p', { class: 'muted small', style: 'margin:0 0 12px' }, 'Start a project with all its steps at once. To save one of your own, open a task and choose "Save as template" under "Order and history". To change a template, use it, change the project, and save it again under the same name.'),
-    el('div', { class: 'note-grid' }, myTemplates().map(t => card(t, true)), BUILTIN_TEMPLATES.map(t => card(t, false)))];
+  return [el('h2', { style: 'margin-bottom:4px' }, 'Templates'), el('p', { class: 'muted small', style: 'margin:0 0 12px' }, 'Start a project with all its steps at once. To save one of your own, open a task and choose "Save as template" under "Order and history". To change a template, use it, change the project, and save it again under the same name. Procedures from solved problems are under Solutions.'),
+    el('div', { class: 'note-grid' }, myTemplates().filter(t => !t.procedure).map(t => card(t, true)), BUILTIN_TEMPLATES.map(t => card(t, false)))];
 }
 
 /* ---------- Backup: export and import ---------- */
@@ -4720,7 +5151,7 @@ function importBackup(text, mode) {
 function renderBackup() {
   const last = state.settings.lastBackupAt;
   const counts = { tasks: allTasks().filter(t => !t.deletedAt).length, routines: liveRoutines().length,
-    events: liveEvents().length, notes: liveNotes().length, logs: liveLogs().length };
+    events: liveEvents().length, notes: liveNotes().length, logs: liveLogs().length, experiments: liveExperiments().length, decisions: liveDecisions().length };
   const mode = el('select', { 'aria-label': 'Import mode' },
     el('option', { value: 'merge' }, 'Merge (keep the newer version of each item)'),
     el('option', { value: 'replace' }, 'Replace (wipe current data first)'));
@@ -4733,7 +5164,7 @@ function renderBackup() {
     el('div', { class: 'card' },
       el('h3', {}, 'Save a backup'),
       el('p', { class: 'muted small', style: 'margin-top:0' },
-        `${cloudOn() ? 'Your data is in this browser and in your cloud database' : 'Your data is stored only in this browser on this device'} (${counts.tasks} tasks, ${counts.routines} routines, ${counts.events} events, ${counts.notes} notes, ${counts.logs} problems). `,
+        `${cloudOn() ? 'Your data is in this browser and in your cloud database' : 'Your data is stored only in this browser on this device'} (${counts.tasks} tasks, ${counts.routines} routines, ${counts.events} events, ${counts.notes} notes, ${counts.logs} problems, ${counts.experiments} experiments, ${counts.decisions} decisions). `,
         cloudOn() ? 'The free cloud plan keeps no backups of its own, so download one about once a month. ' : 'Clearing browser data will erase it, so download a backup regularly. ',
         'The file can be read by anyone who has it and includes notes, calendar events and deleted items still in the recycle bin, so keep it private. ',
         last ? `Last backup: ${new Date(last).toLocaleString()}.` : 'No backup made yet.'),
@@ -4882,7 +5313,7 @@ function dropGoogleDuplicates() {
   if (!Object.keys(remap).length) return;
   const fix = (o, f) => { if (o[f] && remap[o[f]]) o[f] = remap[o[f]]; };
   for (const t of allTasks()) { fix(t, 'parentId'); fix(t, 'meetingId'); if (t.dependsOn) t.dependsOn = [...new Set(t.dependsOn.map(id => remap[id] || id))].filter(id => id !== t.id); }
-  for (const l of Object.values(state.logsById)) fix(l, 'taskId');
+  for (const c of ['logsById', 'decisionsById']) for (const x of Object.values(state[c])) { fix(x, 'taskId'); if (x.moreTaskIds) { x.moreTaskIds = x.moreTaskIds.map(id => remap[id] || id); cleanTaskIds(x); } }
   repairTree(state.tasksById); repairLinks(state.tasksById);
 }
 
@@ -5755,7 +6186,10 @@ function renderSearch() {
   const routines = liveRoutines().filter(r => other(r) && has(r.title));
   const events = liveEvents().filter(e => other(e) && has(e.title, e.location, e.notes)).sort((a, b) => b.date.localeCompare(a.date));
   const notes = inSection ? [] : liveNotes().filter(n => other(n) && has(n.title, n.body));
-  const logs = liveLogs().filter(l => other(l) && has(l.problem, l.cause, l.methodsTried, l.whatWorked, l.tryFirst, l.tags.join(' ')));
+  const logs = liveLogs().filter(l => other(l) && has(...logTexts(l))).sort(byNewest);
+  const experiments = liveExperiments().filter(x => other(x) && has(...experimentTexts(x))).sort(byNewest);
+  const decisions = liveDecisions().filter(d => other(d) && has(...decisionTexts(d))).sort(byNewest);
+  const procedures = myTemplates().filter(t => t.procedure && other(t) && has(t.title, t.about, stepsAsText(t)));
 
   const row = (title, open, path, extra) => el('div', { class: 'list-row' }, el('div', { class: 'grow' },
     el('button', { class: 'title-btn', style: 'padding:0', onclick: open }, marked(title || 'Untitled', words)), path ? el('span', { class: 'path' }, path) : null, extra));
@@ -5774,9 +6208,15 @@ function renderSearch() {
       [EVENT_KINDS[e.kind], fmtDate(e.date), timeText(e), e.repeat !== 'none' ? EVENT_REPEATS[e.repeat] : null].filter(Boolean).join(' · '), foundIn(words, e.title, [['Location', e.location], ['Notes', e.notes]])))],
     notes: ['Notes', notes.length, notes.length, () => notes.map(n => row(n.title, () => openNoteEditor(n.id), null, foundIn(words, n.title, [['', n.body]])
       || (n.body ? el('span', { class: 'path' }, n.body.length > 120 ? n.body.slice(0, 119) + '…' : n.body) : null)))],
-    logs: ['Problems and solutions', logs.length, logs.length, () => logs.map(l => row(l.problem, () => openLogEditor(l.id),
+    logs: ['Problems and solutions', logs.length, logs.length, () => logs.map(l => row(l.problem, () => openLog(l.id),
       [isSolved(l) ? 'Solved' : 'Open', fmtDate(l.date), l.tryFirst ? `Try first: ${l.tryFirst}` : null].filter(Boolean).join(' · '),
-      foundIn(words, `${l.problem}\n${l.tryFirst}`, [['What worked', l.whatWorked], ['Cause', l.cause], ['Tried', l.methodsTried], ['Tags', l.tags.join(', ')]])))],
+      foundIn(words, `${l.problem}\n${l.tryFirst}`, [['What worked', l.whatWorked], ['Root cause', l.cause], ['Error', l.errorText], ['Tried', l.methodsTried], ['What happened', l.details], ['Expected', l.expected], ['Actual', l.actual], ['Possible causes', l.possibleCauses],
+        ['Checked', l.verification], ['Lessons', l.lessons], ['References', l.refs], ['Category', l.category], ['Tags', l.tags.join(', ')]])))],
+    experiments: ['Experiments', experiments.length, experiments.length, () => experiments.map(x => row(x.title, () => openExperimentEditor(x.id), [OUTCOMES[x.outcome], fmtDate(x.date), liveLog(x.logId) ? `Problem: ${liveLog(x.logId).problem}` : null].filter(Boolean).join(' · '),
+      foundIn(words, x.title, [['Result', x.result], ['Setup', x.setup], ['Expected', x.expected]])))],
+    procedures: ['Procedures', procedures.length, procedures.length, () => procedures.map(t => row(t.title, () => openProcedureEditor(t.id), stepsText(t), foundIn(words, t.title, [['When', t.about], ['Step', stepsAsText(t)]])))],
+    decisions: ['Decisions', decisions.length, decisions.length, () => decisions.map(d => row(d.title, () => openDecisionEditor(d.id), [DECISION_STATES[d.status], fmtDate(d.date)].join(' · '),
+      foundIn(words, d.title, [['Why', d.why], ['Other options', d.options], ['What follows', d.effects], ['Tags', d.tags.join(', ')]])))],
   };
   const present = Object.keys(kinds).filter(k => kinds[k][1]);
   const kind = present.includes(searchKind) ? searchKind : 'all';
@@ -5825,7 +6265,10 @@ function render() {
     case 'today': content = renderToday(); break;
     case 'calendar': content = renderCalendar(); break;
     case 'notes': content = renderNotes(); break;
-    case 'problems': case 'solutions': content = renderProblems(ui.tab === 'solutions'); break;
+    case 'problems': content = renderProblems(); break;
+    case 'experiments': content = renderExperiments(); break;
+    case 'solutions': content = renderLibrary(); break;
+    case 'decisions': content = renderDecisions(); break;
     case 'upcoming': content = renderUpcoming(); break;
     case 'archive': content = renderArchive(); break;
     case 'settings': content = renderSettings(); break;

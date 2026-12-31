@@ -14,6 +14,10 @@ Data is saved in the browser. After signing in with Google under **Backup & sync
 
 A time block is a planned time for a task. Blocks are saved on the task and stay in the planner. Only if you switch on **Show time blocks in Google Calendar** under **Backup & sync** does each upcoming block also become an event in your main Google Calendar, with the task's title. Switching it off removes the upcoming ones again.
 
+## Knowledge base
+
+Problems, experiments, solutions and decisions are saved like everything else. An experiment is an item of its own that can point to a problem. A procedure is a template made from a solution. Exporting solutions builds the document in the browser and leaves out task and project names.
+
 ## Claude connector
 
 [`connector/`](connector/) is an optional service that lets Claude read, add, change and move tasks. Its [README](connector/README.md) covers setup, how it is protected and how to switch it off.
