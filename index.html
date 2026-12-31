@@ -123,6 +123,60 @@
   .list-row.armed::before { background: var(--done); color: #fff; } .list-row.armed::after { background: var(--accent); color: #fff; }
   [data-theme="dark"] .list-row.armed::before { color: #0f111a; }
 
+  /* Links between tasks */
+  .tag.go { color: var(--done); background: var(--done-soft); font-weight: 650; } .tag.key { color: var(--accent-text); background: var(--accent-soft); font-weight: 650; }
+  .tag.clip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .dep-row { display: flex; align-items: center; gap: 8px; } .dep-row .tag { flex: none; min-width: 52px; text-align: center; }
+  .dep-list:not(:empty) { margin-bottom: 8px; } .dep-results { max-height: 260px; overflow-y: auto; }
+  .note-line .path { display: block; } .note-line:disabled { opacity: .55; cursor: default; color: inherit; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 2px; } .swatches label { position: relative; display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+  .swatches input { position: absolute; opacity: 0; } .swatches i { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line2); }
+  .swatches input:checked + i { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); } .swatches input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 5px; }
+  .tpl-steps ul { margin: 0; padding-left: 18px; } .tpl-steps li { padding: 1px 0; overflow-wrap: anywhere; }
+
+  /* Flowchart: arrows between tasks, selection, dragging, finding, small map */
+  .flow-links { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+  .flow-links .dep { fill: none; stroke-width: 1.8; stroke-dasharray: 6 4; opacity: .75; } .flow-links .wait { stroke: var(--stuck); } .flow-links .ok { stroke: var(--done); }
+  .flow-links marker .wait { fill: var(--stuck); stroke: none; } .flow-links marker .ok { fill: var(--done); stroke: none; }
+  .flow-links .dep.on { stroke-width: 3; opacity: 1; }
+  .flow-canvas:has(.flow-box:hover) .flow-links .dep:not(.on) { opacity: .35; }
+  .legend i.dash { width: 18px !important; height: 0 !important; border-radius: 0 !important; border-top: 2px dashed var(--stuck); }
+  .colored .flow-box::after { content: ""; position: absolute; left: 3px; top: 10px; bottom: 10px; width: 4px; border-radius: 2px; background: var(--pc); }
+  .colored .flow-box { padding-left: 14px; }
+  .flow-box.late { border-color: color-mix(in srgb, var(--danger) 65%, var(--line)); }
+  .flow-box.active { box-shadow: 0 0 0 3px color-mix(in srgb, var(--doing) 22%, transparent); }
+  .flow-kids > .flow-item.is-active::before { border-color: var(--doing); z-index: 1; } .flow-item.is-active > .flow-arrow { background: var(--doing); z-index: 1; }
+  .dim .is-closed > .flow-box:not(:hover, :focus-within, .picked, .found) { opacity: .5; }
+  .flow-box.picked { outline: 3px solid var(--accent); outline-offset: 2px; } .flow-box.cannot { opacity: .35; }
+  .picking .flow-box { cursor: pointer; } .picking .flow-box :is(select, input, .title-btn, .actions, .tag) { pointer-events: none; } .picking .flow-box .actions { visibility: hidden; }
+  .finding .flow-box:not(.found) { opacity: .3; } .flow-box.found { outline: 3px solid var(--medium); outline-offset: 1px; } .flow-box.found.now { outline-color: var(--accent); }
+  .flow-box { -webkit-touch-callout: none; } @media (hover: hover) { .flow-canvas:not(.picking) .flow-box { cursor: grab; } }
+  .flow-dragging, .flow-dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; } .flow-box.dragging { opacity: .35; }
+  .flow-ghost { position: fixed; z-index: 40; pointer-events: none; transform: translate(14px, 14px); max-width: 260px; padding: 8px 12px; border-radius: 11px; background: var(--panel); border: 1.5px solid var(--accent); box-shadow: var(--shadow-lg); font-weight: 650; font-size: 14px; }
+  .flow-ghost .where { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+  .flow-box.drop-in { outline: 3px solid var(--accent); outline-offset: 2px; background: var(--accent-soft); }
+  .flow-box:is(.drop-before, .drop-after)::before { content: ""; position: absolute; left: 0; right: 0; height: 5px; border-radius: 3px; background: var(--accent); z-index: 3; } .flow-box.drop-before::before { top: -10px; } .flow-box.drop-after::before { bottom: -10px; }
+  :is(.flow-row, .flow-solo) > .flow-item > .flow-box:is(.drop-before, .drop-after)::before { top: 0; bottom: 0; height: auto; width: 5px; left: -10px; right: auto; } :is(.flow-row, .flow-solo) > .flow-item > .flow-box.drop-after::before { left: auto; right: -10px; }
+  .flow-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 14px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+  .flow-crumbs button { border: 0; background: none; color: var(--accent-text); padding: 3px 0; } .flow-crumbs button:hover { text-decoration: underline; } .flow-crumbs b { color: var(--text); }
+  .flow-tools, .flow-finder { gap: 4px; flex-wrap: nowrap; } .flow-bar .tool { padding: 4px 7px; } .flow-bar .tool svg { width: 16px; height: 16px; }
+  .flow-bar .flow-find { padding: 4px 10px; font-size: 13px; width: 150px; } .flow-finder:not(.on) > :not(input) { display: none; } .flow-count { white-space: nowrap; }
+  .flow-bar .btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; }
+  .flow-float { position: sticky; bottom: 12px; height: 0; z-index: 4; }
+  .flow-mini { position: absolute; right: 12px; bottom: 0; padding: 6px; background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line2); border-radius: 10px; box-shadow: var(--shadow-lg); line-height: 0; }
+  .flow-mini svg { cursor: pointer; touch-action: none; } .flow-mini .s-todo { fill: var(--todo); opacity: .55; } .flow-mini .s-doing { fill: var(--doing); } .flow-mini .s-stuck { fill: var(--stuck); } .flow-mini .s-done { fill: var(--done); opacity: .6; }
+  .flow-mini .mini-view { fill: color-mix(in srgb, var(--accent) 14%, transparent); stroke: var(--accent); stroke-width: 1.5; }
+  .flow-pick { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; background: var(--panel); border-top: 1px solid var(--line2); box-shadow: 0 -4px 16px rgba(23,32,51,.08); }
+  .flow-pick select { padding: 4px 8px; font-size: 13px; } .flow-float:has(+ .flow-pick) { bottom: 66px; }
+  @media (max-width: 640px) {
+    .flow-pick { bottom: calc(66px + env(safe-area-inset-bottom)); } .flow.full .flow-pick { bottom: 0; } .flow-pick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .flow-pick > * { flex: none; } .flow-pick b.grow { min-width: max-content; } .flow-pick span.grow { flex: 1 1 auto; font-size: 13px; }
+    .flow-pick:has(span.grow) > .btn:not(:last-child) { display: none; }
+    .flow-bar .flow-finder { flex: 1 1 100%; } .flow-bar .flow-find { flex: 1; width: auto; font-size: 16px; } .flow-bar .tool { min-width: 44px; justify-content: center; }
+    .flow-crumbs button { min-height: 44px; }
+  }
+  @media (pointer: coarse) { .flow-box { user-select: none; -webkit-user-select: none; } }
+
   /* Flowchart on the whole screen */
   .flow.full { position: fixed; inset: 0; z-index: 20; width: auto; margin: 0; background: var(--panel); }
   .flow.full .flow-panel { height: 100%; border: 0; border-radius: 0; display: flex; flex-direction: column; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
@@ -197,11 +251,11 @@
   .flow { --ay: 25px; --gx: 52px; --fw: 236px; --hang: 48px; --ln: color-mix(in srgb, var(--muted) 55%, var(--line2));
     --w: min(100vw - var(--side) - 48px, 1360px); width: var(--w); margin-left: calc(50% - var(--w) / 2); } /* renderMap() repeats --w */
   .flow-bar { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--line); }
-  .flow-bar .legend { margin: 0; justify-content: flex-start; flex: 1; min-width: 200px; }
-  .flow-panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+  .flow-bar .legend { margin: 0; justify-content: flex-start; flex: 1 0 100%; }
+  .flow-panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: clip; }
   .flow-scroll { overflow-x: auto; touch-action: pan-x pan-y; background: var(--panel2) radial-gradient(var(--line) 1.2px, transparent 1.3px) 0 0 / 20px 20px; }
   .flow-scroll.pan { cursor: grab; } .flow-scroll.panning { cursor: grabbing; user-select: none; }
-  .flow-canvas { width: max-content; min-width: 100%; padding: 22px 28px 14px; }
+  .flow-canvas { position: relative; width: max-content; min-width: 100%; padding: 22px 28px 14px; }
   .flow-canvas ul { list-style: none; margin: 0; padding: 0; }
   .flow-item { position: relative; display: flex; align-items: flex-start; padding-bottom: 18px; }
   .flow-canvas > ul:not(.flow-solo) > .flow-item + .flow-item { border-top: 1px dashed var(--line2); padding-top: 20px; }
@@ -516,7 +570,7 @@
     .flow { --fw: 196px; --gx: 40px; --w: calc(100vw - 20px); }
     .flow-canvas { padding: 16px 16px 10px; }
     .flow-add { width: 270px; }
-    .flow-bar { justify-content: space-between; } .flow-bar .legend { flex-basis: 100%; }
+    .flow-bar { justify-content: space-between; }
     .card { padding: 14px; }
     h2 { font-size: 21px; }
     .hero { padding: 14px; gap: 14px; }
@@ -572,10 +626,10 @@
    Links are built with document.createElement('a') and only https:// is allowed.
    ===================================================================== */
 
-const SCHEMA_VERSION = 2; // 2 adds eventsById (calendar). Version 1 backups import as-is.
+const SCHEMA_VERSION = 3; // 2 adds eventsById (calendar), 3 adds templatesById. Older backups import as-is.
 const STORAGE_KEY = 'planner.data.v1';
 const UI_KEY = 'planner.ui.v1';
-const COLLECTIONS = ['tasksById', 'routinesById', 'logsById', 'notesById', 'eventsById'];
+const COLLECTIONS = ['tasksById', 'routinesById', 'logsById', 'notesById', 'eventsById', 'templatesById'];
 const SECTIONS = { inbox: 'Inbox', personal: 'Personal', work: 'Work' };
 const STATUSES = { todo: 'To do', doing: 'Doing', stuck: 'Stuck', done: 'Done' };
 const PRIORITIES = { high: 'High', medium: 'Medium', low: 'Low' };
@@ -590,6 +644,7 @@ const TOP_N = 3;
 const OWNER_SECTIONS = { personal: 'Personal', work: 'Work' };
 const EVENT_KINDS = { meeting: 'Meeting', event: 'Appointment', work: 'Work hours', holiday: 'Holiday / day off' };
 const EVENT_REPEATS = { none: 'Does not repeat', daily: 'Every day', weekdays: 'Every weekday', weekly: 'Every week', monthly: 'Every month' };
+const PROJECT_COLORS = { red: '#e5484d', orange: '#e8833a', yellow: '#d9a514', green: '#30a46c', teal: '#12a5a5', blue: '#3b82f6', purple: '#8e4ec6', pink: '#d6409f' };
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 /* ---------- Date helpers (local dates as YYYY-MM-DD) ---------- */
@@ -637,11 +692,14 @@ const NOTE_DEFAULTS = { title: '', body: '', links: [], pinned: false };
 const EVENT_DEFAULTS = { title: '', kind: 'meeting', section: 'work', date: null, startTime: null, endTime: null,
   repeat: 'none', repeatUntil: null, location: '', notes: '', links: [] };
 
+const TEMPLATE_DEFAULTS = { title: '', section: 'work', steps: [] }; // steps[0] is the main task
+
 function newTask(fields) { return normalizeTask({ ...baseItem(), ...fields }); }
 function newRoutine(fields) { return normalizeRoutine({ ...baseItem(), ...fields }); }
 function newLog(fields) { return normalizeLog({ ...baseItem(), ...fields }); }
 function newNote(fields) { return normalizeNote({ ...baseItem(), ...fields }); }
 function newEvent(fields) { return normalizeEvent({ ...baseItem(), ...fields }); }
+function newTemplate(fields) { return normalizeTemplate({ ...baseItem(), ...fields }); }
 
 const str = (v, d = '') => (typeof v === 'string' ? v : d);
 const oneOf = (v, obj, d) => (Object.prototype.hasOwnProperty.call(obj, v) ? v : d);
@@ -675,6 +733,10 @@ function normalizeTask(raw) {
   t.dueDate = keyOrNull(t.dueDate); t.followUpDate = keyOrNull(t.followUpDate);
   if (!t.dueDate || !timeOrNull(t.dueTime)) delete t.dueTime; // like `favorite`, exists only on tasks that have one, so other tasks are not uploaded again
   t.blockedBy = str(t.blockedBy); t.waitingOn = str(t.waitingOn);
+  // Ids of the tasks that have to be done first. It exists only on tasks that have some, and so does the colour.
+  t.dependsOn = [...new Set(strList(t.dependsOn))].filter(id => id !== t.id);
+  if (!t.dependsOn.length) delete t.dependsOn;
+  if (!oneOf(t.color, PROJECT_COLORS, null)) delete t.color;
   t.completedAt = isoOrNull(t.completedAt); t.archivedAt = isoOrNull(t.archivedAt);
   t.tags = Array.isArray(t.tags) ? t.tags.filter(x => typeof x === 'string') : [];
   t.attachments = Array.isArray(t.attachments) ? t.attachments : [];
@@ -733,9 +795,24 @@ function normalizeEvent(raw) {
   e.googleId = str(e.googleId) || null; e.googleSyncedAt = isoOrNull(e.googleSyncedAt);
   return e;
 }
+function normalizeTemplate(raw) {
+  const t = { ...TEMPLATE_DEFAULTS, ...raw, ...normalizeCommon(raw) }, keys = new Set();
+  t.title = str(t.title); t.section = oneOf(t.section, OWNER_SECTIONS, 'work');
+  if (!oneOf(t.color, PROJECT_COLORS, null)) delete t.color;
+  t.steps = (Array.isArray(t.steps) ? t.steps : []).filter(x => x && typeof x === 'object').map((x, i) => {
+    const key = str(x.key) || `s${i}`, root = keys.values().next().value;
+    // Every step hangs under one that comes before it, so the steps always form one tree.
+    const step = { key, parent: i ? (keys.has(x.parent) ? x.parent : root) : null, title: str(x.title), notes: str(x.notes),
+      priority: oneOf(x.priority, PRIORITIES, 'medium'), links: cleanLinks(x.links), dependsOn: strList(x.dependsOn) };
+    if (Number.isInteger(x.dueIn) && Math.abs(x.dueIn) < 20000) { step.dueIn = x.dueIn; if (timeOrNull(x.dueTime)) step.dueTime = x.dueTime; } // days after the first due date
+    keys.add(key);
+    return step;
+  });
+  return t;
+}
 const NORMALIZERS = {
   tasksById: normalizeTask, routinesById: normalizeRoutine,
-  logsById: normalizeLog, notesById: normalizeNote, eventsById: normalizeEvent,
+  logsById: normalizeLog, notesById: normalizeNote, eventsById: normalizeEvent, templatesById: normalizeTemplate,
 };
 
 /* ---------- Storage layer (the cloud section below syncs it) ---------- */
@@ -747,7 +824,7 @@ function emptyState() {
 function migrate(raw) {
   const s = emptyState();
   if (!raw || typeof raw !== 'object') return s;
-  // Version 1 -> 2 only added eventsById, so older data needs no conversion.
+  // Versions 2 and 3 only added a collection each, so older data needs no conversion.
   for (const c of COLLECTIONS) {
     const src = raw[c];
     if (!src || typeof src !== 'object') continue;
@@ -760,7 +837,7 @@ function migrate(raw) {
   if (raw.settings && typeof raw.settings === 'object') s.settings.lastBackupAt = isoOrNull(raw.settings.lastBackupAt);
   // Items deleted forever that the cloud has not been told about yet.
   if (raw.purges && typeof raw.purges === 'object') for (const k of Object.keys(raw.purges)) if (COLLECTIONS.includes(k.split('/')[0])) s.purges[k] = 1;
-  repairTree(s.tasksById);
+  repairTree(s.tasksById); repairLinks(s.tasksById);
   return s;
 }
 // Remove broken parents, cycles and cross-section links so the tree is always valid.
@@ -775,6 +852,34 @@ function repairTree(tasks) {
       if (seen.has(p)) { t.parentId = null; break; }
       seen.add(p); p = tasks[p] ? tasks[p].parentId : null;
     }
+  }
+}
+// Do tasks wait for each other in a circle? Starting a task needs its main task to be startable and the tasks it waits for to be
+// finished; finishing it needs it to be started and its subtasks finished. So a task cannot wait for its own subtask or main task either.
+function hasLoop(tasks) {
+  const list = Object.values(tasks);
+  if (!list.some(t => t.dependsOn)) return false;
+  const next = new Map(), into = new Map(); // S + id: start it, F + id: finish it
+  for (const t of list) for (const k of ['S', 'F']) { next.set(k + t.id, []); into.set(k + t.id, 0); }
+  const edge = (a, b) => { next.get(a).push(b); into.set(b, into.get(b) + 1); };
+  for (const t of list) {
+    edge(`F${t.id}`, `S${t.id}`);
+    if (tasks[t.parentId]) { edge(`F${t.parentId}`, `F${t.id}`); edge(`S${t.id}`, `S${t.parentId}`); }
+    for (const d of t.dependsOn || []) if (tasks[d]) edge(`S${t.id}`, `F${d}`);
+  }
+  const free = [...into.keys()].filter(k => !into.get(k));
+  for (let i = 0; i < free.length; i++) for (const k of next.get(free[i])) { into.set(k, into.get(k) - 1); if (!into.get(k)) free.push(k); }
+  return free.length < into.size;
+}
+// Two devices can each add a link that is fine alone but makes a circle together. Leave out the ones that close it.
+function repairLinks(tasks) {
+  if (!hasLoop(tasks)) return;
+  const links = Object.values(tasks).filter(t => t.dependsOn).sort((a, b) => (a.id < b.id ? -1 : 1)).map(t => [t, t.dependsOn]);
+  for (const [t] of links) delete t.dependsOn;
+  for (const [t, ids] of links) for (const id of ids) {
+    const before = t.dependsOn;
+    t.dependsOn = [...(before || []), id];
+    if (hasLoop(tasks)) { if (before) t.dependsOn = before; else delete t.dependsOn; }
   }
 }
 let savedRaw = null; // what this tab last read or wrote
@@ -802,6 +907,7 @@ function saveState() {
 function upsertItem(collection, item) {
   if (!gSyncing) refreshFromStorage(); // do not overwrite what another tab just saved
   const n = NORMALIZERS[collection]({ ...item, updatedAt: nowIso() });
+  if (collection === 'tasksById') remember(state[collection][n.id], n);
   state[collection][n.id] = n;
   saveState();
   return n;
@@ -809,9 +915,66 @@ function upsertItem(collection, item) {
 function upsertMany(collection, items) {
   if (!gSyncing) refreshFromStorage(); // do not overwrite what another tab just saved
   const t = nowIso();
-  for (const item of items) state[collection][item.id] = NORMALIZERS[collection]({ ...item, updatedAt: t });
+  for (const item of items) {
+    const n = NORMALIZERS[collection]({ ...item, updatedAt: t });
+    if (collection === 'tasksById') remember(state[collection][n.id], n);
+    state[collection][n.id] = n;
+  }
   saveState();
 }
+
+/* ---------- Undo and redo for tasks ----------
+   Everything that one click changes is one step. Undoing puts back only the fields that the step changed, so it never
+   takes away what came later or from another device. The steps last until the page is closed. */
+const UNDO_MAX = 100, NOT_UNDONE = new Set(['id', 'createdAt', 'updatedAt', 'googleId', 'googleListId', 'googleSyncedAt']);
+let undoSteps = [], redoSteps = [], openStep = null, replaying = false;
+function remember(before, after) {
+  if (replaying) return;
+  if (!openStep) {
+    openStep = new Map(); undoSteps = [...undoSteps, openStep].slice(-UNDO_MAX); redoSteps = [];
+    setTimeout(() => { openStep = null; }, 0);
+  }
+  openStep.set(after.id, [openStep.has(after.id) ? openStep.get(after.id)[0] : before, after]);
+}
+const changedFields = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => !NOT_UNDONE.has(k) && stable(a[k]) !== stable(b[k]));
+const isRealStep = step => [...step.values()].some(([a, b]) => !a || changedFields(a, b).length);
+function replay(step, back) {
+  if (!gSyncing) refreshFromStorage();
+  const ts = nowIso(), items = new Map();
+  for (const [id, pair] of step) {
+    const [from, to] = back ? [pair[1], pair[0]] : pair, now = getTask(id);
+    if (!now) continue; // deleted forever since then
+    if (!to) { for (const x of [now, ...descendantsOf(id)]) if (!x.deletedAt) items.set(x.id, { ...x, deletedAt: ts }); continue; } // it was new: into the recycle bin
+    if (!from) { items.set(id, { ...now, deletedAt: null }); continue; }
+    const next = { ...now };
+    for (const k of changedFields(from, to)) { if (to[k] === undefined) delete next[k]; else next[k] = to[k]; }
+    items.set(id, next);
+  }
+  replaying = true;
+  try { upsertMany('tasksById', [...items.values()]); } finally { replaying = false; }
+  repairTree(state.tasksById); repairLinks(state.tasksById); saveState();
+  const [first] = items.values();
+  return first ? `${back ? 'Undone' : 'Done again'}: "${short(first.title)}"${items.size > 1 ? ` and ${items.size - 1} more` : ''}` : 'Nothing left to change there';
+}
+function undoStep(step) {
+  if (!undoSteps.includes(step)) return;
+  undoSteps = undoSteps.filter(x => x !== step); redoSteps = [...redoSteps, step];
+  const said = replay(step, true);
+  render(); toast(said);
+}
+function undo() {
+  undoSteps = undoSteps.filter(isRealStep);
+  if (undoSteps.length) undoStep(undoSteps[undoSteps.length - 1]); else toast('Nothing to undo');
+}
+function redo() {
+  const step = redoSteps.pop();
+  if (!step) { toast('Nothing to redo'); return; }
+  undoSteps = [...undoSteps, step];
+  const said = replay(step, false);
+  render(); toast(said);
+}
+// A message about the change just made, with a button that takes back exactly that change.
+function toastUndo(msg, ...actions) { const step = openStep; toast(msg, ...actions, ...(step ? [{ label: 'Undo', fn: () => undoStep(step) }] : [])); }
 // Every permanent delete goes through forget(), so the cloud copy is deleted too.
 function forget(collection, id) { delete state[collection][id]; state.purges[`${collection}/${id}`] = 1; }
 function purgeItem(collection, id) { forget(collection, id); saveState(); }
@@ -821,6 +984,7 @@ function loadUi() {
   const d = { tab: 'today', viewMode: {}, collapsed: {}, flowZoom: 1, flowDir: 'auto', flowDirs: {}, theme: 'auto', listFilters: {}, tasksFrom: 'today',
               routineFilter: 'all', bannerSnoozedUntil: null, calDay: null, calMonth: null,
               problemTag: null, autoComplete: false,
+              flowFocus: {}, flowView: {}, flowShow: { links: true, dim: true, done: true, mini: true },
               side: null, density: 'comfortable', navOrder: {}, recent: [], lastTasks: 'personal', statsOpen: true, swiped: false };
   try { return { ...d, ...(JSON.parse(localStorage.getItem(UI_KEY)) || {}) }; } catch { return d; }
 }
@@ -910,6 +1074,11 @@ const ICONS = {
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   pin: 'M12 17v5M9 3h6l-1 7 4 3v2H6v-2l4-3z',
   cloud: 'M17.5 19a4.5 4.5 0 1 0-1.4-8.8 6.5 6.5 0 1 0-9.8 7.6 5 5 0 0 0 2.2 1.2z',
+  undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+  redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
+  templates: 'M3 4h18v5H3zM3 13h8v7H3zM15 13h6v7h-6z',
+  fit: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M9 9h6v6H9z',
+  view: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   sync: 'M21 12a9 9 0 0 1-15.5 6.3L3 16M3 12a9 9 0 0 1 15.5-6.3L21 8M21 3v5h-5M3 21v-5h5',
 };
 function icon(name) {
@@ -988,7 +1157,19 @@ function celebrate(target) {
 /* ---------- Task queries ---------- */
 const allTasks = () => Object.values(state.tasksById);
 const getTask = id => state.tasksById[id];
+// Who is under whom and who waits for whom. Kept only while a page is being drawn, when nothing changes.
+let index = null;
+function buildIndex() {
+  const kids = new Map(), waiting = new Map(), add = (m, k, t) => { if (m.has(k)) m.get(k).push(t); else m.set(k, [t]); };
+  for (const t of allTasks()) {
+    if (t.parentId && !t.deletedAt && !t.archivedAt) add(kids, t.parentId, t);
+    for (const d of t.dependsOn || []) add(waiting, d, t);
+  }
+  for (const list of kids.values()) list.sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt));
+  return { kids, waiting };
+}
 function childrenOf(parentId, section) {
+  if (index && parentId) return index.kids.get(parentId) || [];
   return allTasks()
     .filter(t => !t.deletedAt && !t.archivedAt && t.parentId === parentId && (parentId || t.section === section))
     .sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt));
@@ -1029,6 +1210,45 @@ function readyToClose(t) {
   const p = progressOf(t.id);
   return p.done === p.total;
 }
+// Links between tasks. t.dependsOn holds the tasks that have to be done first; t.blockedBy is free text for anything else.
+const isOpen = t => !!t && t.status !== 'done' && isVisible(t);
+const linkedTasks = t => (t.dependsOn || []).map(getTask).filter(d => d && isVisible(d));
+const ownBlockers = t => linkedTasks(t).filter(isOpen);
+// Subtasks also wait for what their main task waits for.
+const openBlockers = t => [...new Set([t, ...ancestorsOf(t)].flatMap(ownBlockers))];
+const isBlocked = t => !!t.blockedBy || openBlockers(t).length > 0;
+const blockText = t => [...openBlockers(t).map(d => d.title || 'Untitled'), t.blockedBy].filter(Boolean).join(', ');
+const waitingFor = id => (index ? index.waiting.get(id) || [] : allTasks().filter(t => (t.dependsOn || []).includes(id)));
+const unlockedBy = t => waitingFor(t.id).filter(isOpen); // the open tasks that wait for t
+// It had to wait for other tasks, and the last of them is done.
+const canStartNow = t => t.status === 'todo' && linkedTasks(t).length > 0 && !isBlocked(t) && !t.waitingOn;
+const lastBlocker = t => linkedTasks(t).sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''))[0];
+const freedLately = t => canStartNow(t) && (lastBlocker(t).completedAt || '') !== '' && daysBetween(dateKey(new Date(lastBlocker(t).completedAt)), todayKey()) <= 1;
+// The ids that t cannot wait for, because they already have to wait for t. parentId: where t is about to go.
+function cannotWaitFor(t, parentId = t.parentId) {
+  const seen = new Set(), queue = [`S${t.id}`], children = {}, waiting = {};
+  for (const x of allTasks()) {
+    const p = x.id === t.id ? parentId : x.parentId;
+    if (p) (children[p] = children[p] || []).push(x.id);
+    for (const d of x.dependsOn || []) (waiting[d] = waiting[d] || []).push(x.id);
+  }
+  while (queue.length) {
+    const k = queue.pop(), id = k.slice(1);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const x = getTask(id), p = id === t.id ? parentId : x && x.parentId;
+    if (k[0] === 'S') queue.push(`F${id}`, ...(children[id] || []).map(c => `S${c}`));
+    else queue.push(...(p ? [`F${p}`] : []), ...(waiting[id] || []).map(w => `S${w}`));
+  }
+  return new Set([...seen].filter(k => k[0] === 'F').map(k => k.slice(1)));
+}
+const LOOP_TEXT = 'That would make tasks wait for each other in a circle';
+function linkTasks(t, blockerId) {
+  if (cannotWaitFor(t).has(blockerId)) { toast(LOOP_TEXT); return false; }
+  upsertItem('tasksById', { ...t, dependsOn: [...(t.dependsOn || []), blockerId] });
+  return true;
+}
+function unlinkTasks(t, blockerId) { upsertItem('tasksById', { ...t, dependsOn: (t.dependsOn || []).filter(id => id !== blockerId) }); }
 function countsOf(tasks) {
   const c = { todo: 0, doing: 0, stuck: 0, done: 0, overdue: 0, total: tasks.length };
   for (const t of tasks) { c[t.status]++; if (isOverdue(t)) c.overdue++; }
@@ -1043,7 +1263,7 @@ const pctOf = p => (p.total ? Math.round(100 * p.done / p.total) : 0);
 const needsFollowUp = t => t.status !== 'done' && !!t.waitingOn && !!t.followUpDate && t.followUpDate <= todayKey();
 const isStale = t => t.status !== 'done' && !(t.dueDate && t.dueDate >= todayKey()) && daysBetween(dateKey(new Date(t.updatedAt)), todayKey()) >= STALE_DAYS;
 // Next action: unfinished, not blocked, not waiting on anyone, and with no subtask left to do first.
-const isNextAction = t => t.status !== 'done' && !t.blockedBy && !t.waitingOn && (!childrenOf(t.id).length || readyToClose(t));
+const isNextAction = t => t.status !== 'done' && !isBlocked(t) && !t.waitingOn && (!childrenOf(t.id).length || readyToClose(t));
 const nextActions = section => visibleTasks(section).filter(isNextAction);
 function rankTasks(tasks) {
   const k = todayKey();
@@ -1091,12 +1311,16 @@ function changeStatus(t, status) {
 }
 function announceDone(was, always = true) { // was: the task as it was before it was done
   const { closed, offer } = closeParents(getTask(was.id));
-  if (!always && !closed.length && !offer) return;
+  const freed = [...new Set([was, ...closed].flatMap(unlockedBy))].filter(x => !isBlocked(x));
+  if (!always && !closed.length && !offer && !freed.length) return;
+  const free = !freed.length ? '' : freed.length === 1 ? `"${short(freed[0].title)}" can start now` : `${freed.length} tasks can start now`;
+  const show = { label: 'Show', fn: () => (freed.length === 1 ? openTaskEditor(freed[0].id) : openTaskPicks('Can start now', freed)) };
   const undo = { label: 'Undo', fn: () => {
     upsertMany('tasksById', [was, ...closed].filter(x => getTask(x.id)).map(x => ({ ...getTask(x.id), status: x.status, completedAt: x.completedAt })));
     render();
   } };
-  if (offer) toast(`All subtasks of "${short(offer.title)}" are done`, { label: 'Complete it', fn: () => { changeStatus(getTask(offer.id), 'done'); render(); } }, undo);
+  if (offer) toast(`All subtasks of "${short(offer.title)}" are done${free ? `, and ${free}` : ''}`, { label: 'Complete it', fn: () => { changeStatus(getTask(offer.id), 'done'); render(); } }, undo);
+  else if (free) toast(`"${short(closed.length ? closed[closed.length - 1].title : was.title)}" is done. ${free}`, show, undo);
   else if (closed.length) toast(`"${short(closed[closed.length - 1].title)}" is complete`, undo);
   else toast(`Nice! "${short(was.title)}" done`, undo);
 }
@@ -1125,6 +1349,43 @@ function moveSibling(t, dir) {
   if (i < 0 || j < 0 || j >= sibs.length) return;
   [sibs[i], sibs[j]] = [sibs[j], sibs[i]];
   upsertMany('tasksById', sibs.map((s, idx) => ({ ...s, sortOrder: idx })));
+}
+
+// Moves tasks with their subtasks: to the end of a list, or next to another task in it. Returns false if that makes a circle.
+function moveTasks(tasks, section, parentId = null, nextTo = null, after = false) {
+  const ids = new Set(tasks.map(t => t.id)), row = childrenOf(parentId, section).filter(t => !ids.has(t.id));
+  const at = nextTo ? row.findIndex(t => t.id === nextTo) + (after ? 1 : 0) : row.length;
+  const low = at > 0 ? row[at - 1].sortOrder : null, high = at < row.length ? row[at].sortOrder : null, n = tasks.length;
+  // Numbers between the neighbours, so that they do not change. Only if there is no room is the whole list numbered again.
+  const spot = i => (low === null ? (high === null ? i : high - n + i) : high === null ? low + 1 + i : low + (high - low) * (i + 1) / (n + 1));
+  const moved = tasks.map((t, i) => ({ ...t, section, parentId, sortOrder: spot(i) }));
+  const items = new Map(moved.map(t => [t.id, t]));
+  if ((low !== null && spot(0) <= low) || (high !== null && spot(n - 1) >= high)) {
+    row.splice(at, 0, ...moved);
+    row.forEach((t, i) => { if (t.sortOrder !== i) items.set(t.id, { ...t, sortOrder: i }); });
+  }
+  if (hasLoop({ ...state.tasksById, ...Object.fromEntries(items) })) { toast(LOOP_TEXT); return false; }
+  for (const t of tasks) if (t.section !== section) for (const d of descendantsOf(t.id)) if (!items.has(d.id)) items.set(d.id, { ...d, section });
+  upsertMany('tasksById', [...items.values()]);
+  return true;
+}
+// Without those that are under another task of the list anyway.
+const topOnly = tasks => { const ids = new Set(tasks.map(t => t.id)); return tasks.filter(t => !ancestorsOf(t).some(a => ids.has(a.id))); };
+const branchOf = t => [t, ...childrenOf(t.id).flatMap(branchOf)]; // what you see of it, in order
+// A copy of a branch as new, open tasks, right after the original. Links inside it point to the copies.
+function duplicateBranch(t) {
+  const list = branchOf(t), ids = new Map(list.map(x => [x.id, uuid()]));
+  const copies = list.map(x => {
+    const c = { ...x, ...baseItem(), id: ids.get(x.id), parentId: ids.get(x.parentId) || x.parentId, status: 'todo', completedAt: null, focusDate: null,
+      meetingId: null, googleId: null, googleListId: null, googleSyncedAt: null, dependsOn: (x.dependsOn || []).map(d => ids.get(d) || d) };
+    delete c.favorite;
+    return c;
+  });
+  copies[0].title = `${t.title || 'Untitled'} (copy)`.slice(0, 500);
+  upsertMany('tasksById', copies);
+  moveTasks([getTask(copies[0].id)], t.section, t.parentId, t.id, true);
+  flashId = copies[0].id;
+  return getTask(flashId);
 }
 
 /* ---------- Routine logic ---------- */
@@ -1192,10 +1453,10 @@ document.getElementById('themeBtn').addEventListener('click', () => {
 });
 
 /* ---------- Tabs ---------- */
-const TABS = Object.entries({ today: 'Today', inbox: 'Inbox', upcoming: 'Upcoming', calendar: 'Calendar', personal: 'Personal', work: 'Work', routines: 'Routines',
+const TABS = Object.entries({ today: 'Today', inbox: 'Inbox', upcoming: 'Upcoming', calendar: 'Calendar', personal: 'Personal', work: 'Work', routines: 'Routines', templates: 'Templates',
   notes: 'Notes', problems: 'Problems', solutions: 'Solutions', progress: 'Progress', archive: 'Archive', bin: 'Recycle bin', settings: 'Settings', backup: 'Backup & sync' });
 const TAB_NAMES = Object.fromEntries(TABS);
-const NAV_GROUPS = { Daily: ['today', 'inbox', 'upcoming', 'calendar'], Workspace: ['personal', 'work', 'routines'],
+const NAV_GROUPS = { Daily: ['today', 'inbox', 'upcoming', 'calendar'], Workspace: ['personal', 'work', 'routines', 'templates'],
   Knowledge: ['notes', 'problems', 'solutions'], Insights: ['progress'], System: ['archive', 'bin', 'settings', 'backup'] };
 const NOT_IN_MORE = ['today', 'calendar', ...Object.keys(SECTIONS)]; // these have their own place in the bar on phones
 // The pages of a group in the order chosen under Settings. A page that is new since then goes last.
@@ -1205,7 +1466,7 @@ function navItems(group) {
 }
 const isPhone = () => window.innerWidth <= 640;
 function goTab(id) {
-  clearSearch(); flowFull = false; ui.tab = id;
+  clearSearch(); flowFull = false; resetFlow(); ui.tab = id;
   if (SECTIONS[id]) ui.lastTasks = id;
   saveUi(); closeDialog(); render(); window.scrollTo(0, 0);
 }
@@ -1250,7 +1511,7 @@ function renderTabs() {
       icon(id), el('span', { class: 'lbl' }, TAB_NAMES[id]), badge(n), open ? el('span', { class: 'count', title: `${open} not done` }, String(open)) : null);
   };
   const project = t => el('div', { class: 'side-row' },
-    el('button', { class: 'nav', 'data-nav': `p:${t.id}`, title: t.title, onclick: () => openProject(t.id) }, el('span', { class: 'lbl' }, t.title || 'Untitled')), favoriteButton(t));
+    el('button', { class: 'nav', 'data-nav': `p:${t.id}`, title: t.title, onclick: () => openProject(t.id) }, colorDot(t), el('span', { class: 'lbl' }, t.title || 'Untitled')), favoriteButton(t));
   const favorites = favoriteProjects(), recent = recentProjects();
   document.getElementById('sideNav').replaceChildren(...Object.keys(NAV_GROUPS).flatMap(g => [
     el('div', { class: 'side-group' }, g), ...navItems(g).map(page),
@@ -1292,6 +1553,8 @@ window.addEventListener('resize', applySide);
 
 /* ---------- Projects: main tasks you marked as favourite or opened lately ---------- */
 const isProject = t => !t.parentId && t.section !== 'inbox';
+const colorOf = t => PROJECT_COLORS[(ancestorsOf(t)[0] || t).color] || null;
+const colorDot = t => (colorOf(t) ? el('i', { class: 'dot', style: `background:${colorOf(t)}` }) : null);
 // `favorite` exists only on tasks that were marked once, so other tasks are not changed (and uploaded again) by it.
 const favoriteProjects = () => visibleTasks().filter(t => isProject(t) && t.favorite === true).sort((a, b) => a.title.localeCompare(b.title));
 const recentProjects = () => ui.recent.map(getTask).filter(t => t && isVisible(t) && isProject(t) && t.favorite !== true && childrenOf(t.id).length).slice(0, 3);
@@ -1301,15 +1564,14 @@ function favoriteButton(t) {
   return el('button', { class: 'act star', 'aria-pressed': String(on), title: label, 'aria-label': `${label}: ${t.title || 'Untitled'}`,
     onclick: () => { upsertItem('tasksById', { ...getTask(t.id), favorite: !on }); render(); } }, icon('star'));
 }
-// Shows the project's branch in the flowchart of its section.
+// Shows the project alone in the flowchart, where you left it.
 function openProject(id) {
   const t = getTask(id);
   if (!t) return;
   noteRecent(t);
-  ui.viewMode[t.section] = 'map'; delete ui.collapsed[id]; flashId = id;
+  ui.viewMode[t.section] = 'map'; ui.flowFocus[t.section] = id; delete ui.collapsed[id];
   goTab(t.section);
-  const node = [...document.querySelectorAll('#view .flow-item')].find(n => n.dataset.task === id);
-  if (node) node.querySelector(':scope > .flow-box').scrollIntoView({ block: 'center', inline: 'center' });
+  restoreFlowPlace();
 }
 
 /* ---------- Backup reminder banner ---------- */
@@ -1368,14 +1630,24 @@ function taskActions(t, { addSub = true } = {}) {
     el('button', { class: 'act', title: 'Edit', 'aria-label': 'Edit task', onclick: () => openTaskEditor(t.id) }, icon('edit')),
     el('button', { class: 'act del', title: 'Delete (can be undone)', 'aria-label': 'Delete task', onclick: () => deleteTaskWithUndo(t) }, icon('trash')));
 }
-function taskTags(t) {
+// The flowchart leaves out what its drawing shows: that a main task is blocked, and that a task unlocks one other.
+function linkTags(t, inFlow) {
+  const open = t.status !== 'done', blockers = !open ? [] : inFlow ? ownBlockers(t) : openBlockers(t), unlocks = open ? unlockedBy(t).length : 0;
+  return [
+    blockers.length || t.blockedBy ? el('span', { class: 'tag warn clip', title: `Blocked by: ${[...blockers.map(d => d.title || 'Untitled'), t.blockedBy].filter(Boolean).join(', ')}` },
+      blockers.length + !!t.blockedBy > 1 ? `Blocked by ${blockers.length + !!t.blockedBy} things` : blockers.length ? `Blocked by ${short(blockers[0].title)}` : 'Blocked') : null,
+    canStartNow(t) ? el('span', { class: 'tag go', title: `Done: ${linkedTasks(t).map(d => d.title || 'Untitled').join(', ')}` }, 'Can start now') : null,
+    unlocks > (inFlow ? 1 : 0) ? el('span', { class: `tag${unlocks > 1 ? ' key' : ''}`, title: `Waiting for this: ${unlockedBy(t).map(x => x.title || 'Untitled').join(', ')}` }, `Unlocks ${unlocks}`) : null,
+  ];
+}
+function taskTags(t, inFlow = false) {
   const k = todayKey(), open = t.status !== 'done';
   return [
     readyToClose(t) ? el('button', { type: 'button', class: 'tag ready', title: 'All subtasks are done. Complete this task too if nothing is left to check.',
       onclick: e => { celebrate(e.currentTarget); changeStatus(t, 'done'); setTimeout(render, 180); } }, '✓ Ready to complete') : null,
     t.dueDate ? el('span', { class: `tag${isOverdue(t) || (open && t.dueDate === k) ? ' overdue' : ''}`, title: `Due date: ${[fmtDate(t.dueDate), t.dueTime].filter(Boolean).join(' ')}` },
       [isOverdue(t) ? `Overdue · ${fmtDate(t.dueDate)}` : t.dueDate === k ? 'Due today' : `Due ${fmtDate(t.dueDate)}`, t.dueTime].filter(Boolean).join(' ')) : null,
-    t.blockedBy ? el('span', { class: 'tag warn', title: `Blocked by: ${t.blockedBy}` }, 'Blocked') : null,
+    ...linkTags(t, inFlow),
     t.waitingOn ? el('span', { class: 'tag warn', title: `Waiting on: ${t.waitingOn}` },
       !t.followUpDate ? 'Waiting' : t.followUpDate === k ? 'Follow up today' : needsFollowUp(t) ? `Follow-up overdue · ${fmtDate(t.followUpDate)}`
         : `Waiting · follow up ${fmtDate(t.followUpDate)}`) : null,
@@ -1532,7 +1804,8 @@ function renderSection(section) {
 
   const parts = [el('div', { class: 'seg tasks-seg only-phone', role: 'group', 'aria-label': 'Section' }, Object.entries(SECTIONS).map(([id, label]) =>
     el('button', { 'aria-pressed': String(section === id), onclick: () => goTab(id) }, label))), hero];
-  parts.push(quickTaskForm(isInbox ? 'Capture a task…' : 'Add a main task…', section));
+  const focus = mode === 'map' ? flowFocusOf(section) : null; // while one branch is shown, new tasks go into it
+  parts.push(quickTaskForm(isInbox ? 'Capture a task…' : focus ? `Add a subtask to "${short(focus.title)}"…` : 'Add a main task…', section, focus));
   parts.push(mode === 'map' ? renderMap(section) : renderList(section));
   return parts;
 }
@@ -1544,67 +1817,552 @@ function quickAddForm(placeholder, onAdd) {
     } }, icon('plus'), input, el('button', { class: 'btn primary', type: 'submit' }, 'Add'));
 }
 // The same box for tasks: it also understands "tomorrow at 10 am #work !high" and shows what it understood below.
-function quickTaskForm(placeholder, section) {
+function quickTaskForm(placeholder, section, parent = null) {
   let smart;
   const form = quickAddForm(placeholder, () => {
-    const p = smart.read(), t = addTask(p.title, p.section || section, null, p.fields);
+    const p = smart.read(), t = addTask(p.title, p.section || section, parent && parent.id, p.fields);
     if (t && t.section !== section) toast(`Added to ${SECTIONS[t.section]}`);
     return t;
   });
-  smart = smartInput(form.querySelector('input'));
+  smart = smartInput(form.querySelector('input'), { sections: !parent });
+  if (section !== 'inbox' && !parent) form.querySelector('.btn').before(el('button', { type: 'button', class: 'act', title: 'Start from a template', 'aria-label': 'Start from a template', onclick: () => openTemplatePicker(section) }, icon('templates')));
   return el('div', { class: 'quick-task' }, form, smart.box);
 }
 function focusQuickAdd() { const i = document.querySelector('#view .quick input'); if (i) i.focus(); }
 
 const FLOW_MAX = 8; // a longer branch starts at its first unfinished task and offers the rest behind a button
-const FLOW_ZOOMS = [0.5, 0.65, 0.8, 1, 1.2]; // the buttons; two fingers can stop anywhere from the first to FLOW_ZOOM_MAX
+const FLOW_ZOOMS = [0.25, 0.35, 0.5, 0.65, 0.8, 1, 1.2]; // the buttons; two fingers can stop anywhere from the first to FLOW_ZOOM_MAX
 const FLOW_ZOOM_MAX = 1.5;
+const FLOW_FITS = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.42, 0.35, 0.3, 0.25];
 const flowZoomOf = z => (z >= FLOW_ZOOMS[0] && z <= FLOW_ZOOM_MAX ? z : 1);
 const FLOW_DIRS = { auto: 'Automatic', right: 'To the right', left: 'To the left', both: 'Left and right', down: 'Downward' };
 const flowLast = {};           // the layout each main task had, so it holds still while subtasks are being typed
 let flowFull = false;          // the flowchart covers the whole screen
 let flowRoom = 1000;           // width available for one main task, in unzoomed pixels
+let flowPicking = false;       // a tap on a task selects it
+const flowPicked = new Set();  // the selected tasks
+let flowLink = null;           // the task for which you are choosing what it waits for
+let flowFind = '';             // highlighted in the flowchart
+let flowNo = new Set();        // the tasks that flowLink cannot wait for
+let flowDrag = null;           // the tasks being dragged
+let flowFacts = new Map();     // about each branch, for the drawing being made
+function resetFlow() { flowPicking = false; flowPicked.clear(); flowLink = null; flowFind = ''; }
+
+/* What is shown: the whole section or one branch, each with its own zoom and place */
+function flowFocusOf(section) {
+  const t = ui.flowFocus[section] && getTask(ui.flowFocus[section]);
+  if (t && t.section === section && isVisible(t)) return t;
+  delete ui.flowFocus[section];
+  return null;
+}
+const flowKey = section => (flowFocusOf(section) || { id: section }).id;
+const flowViewOf = key => ui.flowView[key] || {};
+const flowZoom = section => flowZoomOf(flowViewOf(flowKey(section)).zoom || ui.flowZoom);
+function setFlowView(key, changes) {
+  const { [key]: old, ...others } = ui.flowView;
+  ui.flowView = Object.fromEntries([...Object.entries(others).slice(-39), [key, { ...old, ...changes }]]); // the 40 used last
+  saveUi();
+}
+const flowBox = () => document.querySelector('#view .flow-scroll');
+const flowNodeOf = id => [...document.querySelectorAll('#view .flow-item')].find(n => n.dataset.task === id);
+const headRoom = () => document.querySelector('header.top').offsetHeight + 12;
+let flowPlaceTimer;
+function rememberFlowPlace() {
+  clearTimeout(flowPlaceTimer);
+  flowPlaceTimer = setTimeout(() => {
+    const box = flowBox();
+    if (!box) return;
+    const zoom = flowZoom(ui.tab), y = flowFull ? box.scrollTop : headRoom() - box.getBoundingClientRect().top;
+    setFlowView(flowKey(ui.tab), { x: Math.round(box.scrollLeft / zoom), y: Math.max(0, Math.round(y / zoom)) });
+  }, 300);
+}
+function restoreFlowPlace() {
+  const box = flowBox();
+  if (!box) return;
+  const { x, y } = flowViewOf(flowKey(ui.tab)), zoom = flowZoom(ui.tab);
+  box.scrollLeft = (x || 0) * zoom;
+  if (flowFull) box.scrollTop = (y || 0) * zoom;
+  else window.scrollTo(0, window.scrollY + (y ? box.getBoundingClientRect().top + y * zoom : document.querySelector('.flow').getBoundingClientRect().top) - headRoom());
+}
+function focusFlow(section, id) {
+  clearTimeout(flowPlaceTimer);
+  if (id) { ui.flowFocus[section] = id; delete ui.collapsed[id]; noteRecent(getTask(id)); } else delete ui.flowFocus[section];
+  flowPicked.clear(); flowLink = null; saveUi(); render(); restoreFlowPlace();
+}
+// Opens whatever hides a task in the flowchart, scrolls to it and marks it for a moment.
+function showInFlow(id, close) {
+  const t = getTask(id);
+  if (!t) return;
+  const path = ancestorsOf(t), focus = flowFocusOf(t.section);
+  if (focus && focus.id !== id && !path.some(a => a.id === focus.id)) delete ui.flowFocus[t.section];
+  for (const a of path) { delete ui.collapsed[a.id]; flowKeep.add(a.id); }
+  if (isClosed(t)) ui.flowShow = { ...ui.flowShow, done: true };
+  flowKeep.add(id); flashId = id;
+  if (close && flowZoom(t.section) < 1) setFlowView(flowKey(t.section), { zoom: 1 });
+  saveUi(); render();
+  const node = flowNodeOf(id);
+  if (node) node.querySelector(':scope > .flow-box').scrollIntoView({ block: 'center', inline: 'center' });
+}
+function setFlowZoom(section, zoom) { setFlowView(flowKey(section), { zoom }); render(); }
+// The largest zoom at which everything is in view. Each try draws the chart again, since its layout depends on the zoom.
+function fitFlow(section) {
+  const key = flowKey(section);
+  let fits = false;
+  for (const zoom of FLOW_FITS) {
+    setFlowView(key, { zoom, x: 0, y: 0 }); render();
+    const box = flowBox(), tall = box.firstChild.getBoundingClientRect().height;
+    const room = flowFull ? box.clientHeight : window.innerHeight - headRoom() - document.querySelector('.flow-bar').offsetHeight - (isPhone() ? 80 : 20);
+    if (box.scrollWidth <= box.clientWidth + 1 && tall <= room + 1) { fits = true; break; }
+  }
+  if (!flowFull) window.scrollTo(0, window.scrollY + document.querySelector('.flow').getBoundingClientRect().top - headRoom());
+  if (!fits) toast('This is as small as it goes. Show only one branch, or close some, to see more at once.');
+}
+
+/* Facts about branches */
+const isClosed = t => t.status === 'done' && childrenOf(t.id).every(isClosed);
+function factsOf(t) {
+  if (!flowFacts.has(t.id)) {
+    const f = { overdue: 0, active: t.status === 'doing', closed: t.status === 'done' };
+    for (const c of childrenOf(t.id)) { const k = factsOf(c); f.overdue += k.overdue + (isOverdue(c) ? 1 : 0); f.active = f.active || k.active; f.closed = f.closed && k.closed; }
+    flowFacts.set(t.id, f);
+  }
+  return flowFacts.get(t.id);
+}
+const flowKids = t => (ui.flowShow.done === false ? childrenOf(t.id).filter(c => !factsOf(c).closed) : childrenOf(t.id));
+
 function renderMap(section) {
-  const roots = childrenOf(null, section);
+  const focus = flowFocusOf(section), key = flowKey(section);
+  flowFacts = new Map();
+  const roots = focus ? [focus] : childrenOf(null, section);
   if (!roots.length) return el('div', { class: 'card empty' }, el('span', { class: 'big' }, icon('map')), 'No tasks yet. Add your first main task above, then branch it into subtasks.');
   if (flashId) flowKeep.add(flashId);
+  const shown = focus || ui.flowShow.done !== false ? roots : roots.filter(t => !factsOf(t).closed);
   const isBranch = t => addingUnder === t.id || childrenOf(t.id).length > 0;
-  const branches = roots.filter(isBranch), solo = roots.filter(t => !isBranch(t));
-  const zoom = flowZoomOf(ui.flowZoom);
+  const branches = shown.filter(isBranch), solo = shown.filter(t => !isBranch(t));
+  const zoom = flowZoom(section);
   const room = window.innerWidth - sideWidth();
   flowRoom = (flowFull ? window.innerWidth - 58 : isPhone() ? window.innerWidth - 20 - 34 : Math.min(room - 48, 1360) - 58) / zoom;
-  const canvas = el('div', { class: 'flow-canvas', style: `zoom:${zoom}` },
+  const scope = focus ? branchOf(focus) : visibleTasks(section);
+  for (const id of flowPicked) if (!scope.some(t => t.id === id)) flowPicked.delete(id);
+  if (flowLink && !scope.some(t => t.id === flowLink)) flowLink = null;
+  flowNo = flowLink ? cannotWaitFor(getTask(flowLink)) : new Set();
+  flowScope = scope;
+  const canvas = el('div', { class: `flow-canvas${flowPicking || flowLink ? ' picking' : ''}${ui.flowShow.dim === false ? '' : ' dim'}`, style: `zoom:${zoom}` },
     branches.length ? el('ul', {}, branches.map(t => flowNode(t, 0))) : null,
     solo.length && branches.length ? el('div', { class: 'period-title' }, 'No subtasks yet') : null,
-    solo.length ? el('ul', { class: 'flow-solo' }, flowItems(solo, `solo:${section}`, 0)) : null);
-  const scroller = el('div', { class: 'flow-scroll', tabindex: 0, role: 'region', 'aria-label': `${SECTIONS[section]} flowchart` }, canvas);
-  dragToPan(scroller); pinchToZoom(scroller, canvas);
+    solo.length ? el('ul', { class: 'flow-solo' }, flowItems(solo, `solo:${section}`, 0)) : null,
+    shown.length ? null : el('div', { class: 'muted' }, 'Everything here is done. Finished branches are hidden, which you can change under View.'));
+  const scroller = el('div', { class: 'flow-scroll', tabindex: 0, role: 'region', 'aria-label': `${focus ? focus.title || 'Untitled' : SECTIONS[section]} flowchart`, onscroll: () => { rememberFlowPlace(); moveMiniView(); } }, canvas);
+  dragToPan(scroller); pinchToZoom(scroller, canvas, section); flowPointer(canvas, section);
 
-  const parents = visibleTasks(section).filter(t => childrenOf(t.id).length);
-  const allClosed = parents.length > 0 && parents.every(t => ui.collapsed[t.id]);
+  const tool = (name, label, onclick, disabled) => el('button', { class: 'btn small tool', title: label, 'aria-label': label, disabled, onclick }, icon(name));
   const zoomBtn = (dir, sign, label) => {
     const next = dir > 0 ? FLOW_ZOOMS.find(z => z > zoom + .01) : FLOW_ZOOMS.findLast(z => z < zoom - .01);
-    return el('button', { class: 'btn small', 'aria-label': label, title: label, disabled: !next, onclick: () => { ui.flowZoom = next; saveUi(); render(); } }, sign);
+    return el('button', { class: 'btn small', 'aria-label': label, title: label, disabled: !next, onclick: () => setFlowZoom(section, next) }, sign);
   };
   const bar = el('div', { class: 'flow-bar' },
-    el('div', { class: 'legend' }, Object.entries(STATUSES).map(([k, l]) => el('span', {}, el('i', { style: `background:var(--${k})` }), l))),
-    parents.length ? el('button', { class: 'btn small', onclick: () => {
-      for (const t of parents) { if (allClosed) delete ui.collapsed[t.id]; else ui.collapsed[t.id] = true; }
-      saveUi(); render();
-    } }, allClosed ? 'Open all' : 'Close all') : null,
-    branches.length ? el('select', { 'aria-label': 'Direction of every branch', title: 'Where subtasks go',
-      onchange: e => { ui.flowDir = e.target.value; for (const t of visibleTasks(section)) delete ui.flowDirs[t.id]; saveUi(); render(); } }, options(FLOW_DIRS, ui.flowDir)) : null,
-    el('span', { class: 'row', style: 'gap:4px' }, zoomBtn(-1, '−', 'Zoom out'),
-      el('span', { class: 'pct', style: 'text-align:center;min-width:42px' }, `${Math.round(zoom * 100)}%`), zoomBtn(1, '+', 'Zoom in')),
-    el('button', { class: 'btn small', 'aria-pressed': String(flowFull), onclick: () => { flowFull = !flowFull; render(); } }, icon(flowFull ? 'close' : 'full'), flowFull ? 'Exit' : 'Full screen'));
-  return el('div', { class: `flow${flowFull ? ' full' : ''}` }, el('div', { class: 'flow-panel' }, bar, scroller));
+    el('div', { class: 'legend' }, Object.entries(STATUSES).map(([k, l]) => el('span', {}, el('i', { style: `background:var(--${k})` }), l)),
+      ui.flowShow.links !== false && scope.some(t => linkedTasks(t).length) ? el('span', {}, el('i', { class: 'dash' }), 'has to be done first') : null),
+    findBox(),
+    el('span', { class: 'row flow-tools' }, tool('undo', 'Undo (Ctrl+Z)', undo, !undoSteps.some(isRealStep)), tool('redo', 'Redo (Ctrl+Shift+Z)', redo, !redoSteps.length),
+      el('button', { class: 'btn small', 'aria-pressed': String(flowPicking), title: 'Select several tasks. Ctrl or Shift and a click does the same.', onclick: () => { flowPicking = !flowPicking; flowLink = null; if (!flowPicking) flowPicked.clear(); render(); } }, 'Select')),
+    isPhone() ? null : flowShape(section), // phones have these two under View
+    el('span', { class: 'row flow-tools' }, zoomBtn(-1, '−', 'Zoom out'),
+      el('span', { class: 'pct', style: 'text-align:center;min-width:42px' }, `${Math.round(zoom * 100)}%`), zoomBtn(1, '+', 'Zoom in'),
+      el('button', { class: 'btn small', title: 'Show everything at once', onclick: () => fitFlow(section) }, 'Fit')),
+    el('button', { class: 'btn small', onclick: () => openFlowView(section) }, icon('view'), 'View'),
+    el('button', { class: 'btn small', 'aria-pressed': String(flowFull), onclick: () => { flowFull = !flowFull; render(); } }, icon(flowFull ? 'close' : 'full'), flowFull ? 'Exit' : isPhone() ? 'Full' : 'Full screen'));
+  const crumb = (label, id) => el('button', { onclick: () => focusFlow(section, id) }, label);
+  const crumbs = focus ? el('nav', { class: 'flow-crumbs', 'aria-label': 'Where you are' }, crumb(`All of ${SECTIONS[section]}`, null),
+    ancestorsOf(focus).map(a => ['›', crumb(a.title || 'Untitled', a.id)]), '›', el('b', { 'aria-current': 'true' }, focus.title || 'Untitled')) : null;
+  return el('div', { class: `flow${flowFull ? ' full' : ''}`, 'data-key': key }, el('div', { class: 'flow-panel' }, bar, crumbs, scroller, el('div', { class: 'flow-float' }), linkBar() || pickBar(section)));
+}
+function flowShape(section, after = () => {}) {
+  const parents = flowScope.filter(t => childrenOf(t.id).length), allClosed = parents.every(t => ui.collapsed[t.id]);
+  return !parents.length ? null : [el('button', { class: 'btn small', onclick: () => {
+    for (const t of parents) { if (allClosed) delete ui.collapsed[t.id]; else ui.collapsed[t.id] = true; }
+    saveUi(); render(); after();
+  } }, allClosed ? 'Open all' : 'Close all'),
+  el('select', { 'aria-label': 'Direction of every branch', title: 'Where subtasks go',
+    onchange: e => { ui.flowDir = e.target.value; for (const t of visibleTasks(section)) delete ui.flowDirs[t.id]; saveUi(); render(); after(); } }, options(FLOW_DIRS, ui.flowDir))];
+}
+// Runs once the flowchart is on the page: what can only be drawn when the places of the boxes are known.
+function afterFlow(newKey) {
+  const box = flowBox();
+  if (newKey) box.scrollLeft = (flowViewOf(flowKey(ui.tab)).x || 0) * flowZoom(ui.tab);
+  markFound(); drawLinks(); drawMini();
+}
+
+/* Finding tasks in the flowchart */
+let flowScope = [];
+const foundInFlow = () => { const words = flowFind.toLowerCase().split(/\s+/).filter(Boolean); return words.length ? flowScope.filter(t => words.every(w => t.title.toLowerCase().includes(w))) : []; };
+let flowFoundAt = -1;
+function findBox() {
+  const input = el('input', { type: 'search', class: 'flow-find', 'data-keep': 'find', placeholder: 'Find a task here', 'aria-label': 'Find a task in this flowchart', value: flowFind,
+    oninput: e => { flowFind = e.target.value; flowFoundAt = -1; markFound(); },
+    onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); nextFound(e.shiftKey ? -1 : 1); } else if (e.key === 'Escape' && flowFind) { e.stopPropagation(); e.preventDefault(); flowFind = ''; input.value = ''; markFound(); } } });
+  return el('span', { class: 'row flow-finder' }, input, el('span', { class: 'pct flow-count', 'aria-live': 'polite' }),
+    el('button', { class: 'btn small', 'aria-label': 'Next one found', title: 'Next (Enter)', onclick: () => nextFound(1) }, '↓'));
+}
+function nextFound(by) {
+  const found = foundInFlow();
+  if (!found.length) return;
+  flowFoundAt = flowFoundAt < 0 ? (by > 0 ? 0 : found.length - 1) : (flowFoundAt + by + found.length) % found.length;
+  showInFlow(found[flowFoundAt].id, true);
+}
+function markFound() {
+  const canvas = document.querySelector('.flow-canvas');
+  if (!canvas) return;
+  const found = foundInFlow(), ids = new Set(found.map(t => t.id)), now = found[flowFoundAt];
+  canvas.classList.toggle('finding', found.length > 0);
+  for (const n of canvas.querySelectorAll('.flow-item[data-task]')) {
+    const b = n.querySelector(':scope > .flow-box');
+    b.classList.toggle('found', ids.has(n.dataset.task)); b.classList.toggle('now', !!now && now.id === n.dataset.task);
+  }
+  const finder = document.querySelector('.flow-finder');
+  finder.classList.toggle('on', !!flowFind.trim());
+  finder.querySelector('.flow-count').textContent = !flowFind.trim() ? '' : !found.length ? 'None' : now ? `${flowFoundAt + 1} of ${found.length}` : `${found.length} found`;
+}
+
+/* Where the boxes are, in unzoomed pixels. Used by the arrows, the small map and the export. */
+function flowGeometry() {
+  const canvas = document.querySelector('.flow-canvas');
+  let probe = canvas.querySelector('.flow-links');
+  if (!probe) { probe = svgEl('svg', { class: 'flow-links', 'aria-hidden': 'true' }); canvas.prepend(probe); }
+  probe.style.width = probe.style.height = '100px';
+  const at = probe.getBoundingClientRect(), k = at.width / 100, all = canvas.getBoundingClientRect(), boxes = new Map();
+  for (const b of canvas.querySelectorAll('.flow-item > .flow-box, .flow-item > .flow-more')) {
+    const li = b.parentElement, r = b.getBoundingClientRect(), up = li.parentElement.closest('.flow-item');
+    boxes.set(li.dataset.task || `more:${boxes.size}`, { x: (r.left - at.left) / k, y: (r.top - at.top) / k, w: r.width / k, h: r.height / k, more: li.dataset.task ? null : b.textContent,
+      up: up ? up.dataset.task : null, row: li.parentElement.classList.contains('flow-row'), hang: li.parentElement.classList.contains('flow-hang'), left: b.classList.contains('t-left') || !!b.closest('.flow-side.left') });
+  }
+  const g = { svg: probe, W: all.width / k, H: all.height / k, boxes };
+  probe.style.width = `${g.W}px`; probe.style.height = `${g.H}px`;
+  return g;
+}
+function svgEl(tag, attrs, ...kids) {
+  const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  n.append(...kids);
+  return n;
+}
+// From each task that has to be done first to the one that waits for it. A task that is out of sight is stood in for by the closest one above it.
+function linkLines({ boxes }) {
+  const inSight = t => { for (const x of [t, ...ancestorsOf(t).reverse()]) if (boxes.has(x.id)) return x.id; return null; };
+  const out = new Map();
+  for (const t of flowScope) for (const d of linkedTasks(t)) {
+    const from = inSight(d), to = inSight(t);
+    if (!from || !to || from === to || (from !== d.id && ancestorsOf(t).some(a => a.id === from)) || (to !== t.id && ancestorsOf(d).some(a => a.id === to))) continue;
+    const k = `${from} ${to}`, done = d.status === 'done';
+    out.set(k, { from, to, done: done && (!out.has(k) || out.get(k).done), path: linkPath(boxes.get(from), boxes.get(to)) });
+  }
+  return [...out.values()];
+}
+function linkPath(a, b) {
+  const n = v => Math.round(v * 10) / 10, path = (...v) => `M${n(v[0])} ${n(v[1])}C${v.slice(2).map(n).join(' ')}`;
+  const ay = a.y + a.h * .6, by = b.y + b.h * .4;
+  if (a.x + a.w + 10 < b.x) { const x = a.x + a.w, m = Math.max(12, (b.x - x) / 2); return path(x, ay, x + m, ay, b.x - m, by, b.x - 3, by); }
+  if (b.x + b.w + 10 < a.x) { const x = b.x + b.w, m = Math.max(12, (a.x - x) / 2); return path(a.x, ay, a.x - m, ay, x + m, by, x + 3, by); }
+  // One above the other: around the side that has no lines of the tree.
+  const bulge = Math.min(70, 22 + Math.abs(by - ay) * .12);
+  if (a.left && b.left) { const x = Math.min(a.x, b.x) - bulge; return path(a.x, ay, x, ay, x, by, b.x - 3, by); }
+  const x = Math.max(a.x + a.w, b.x + b.w) + bulge;
+  return path(a.x + a.w, ay, x, ay, x, by, b.x + b.w + 3, by);
+}
+function drawLinks() {
+  const g = flowGeometry(), head = name => svgEl('marker', { id: `dep-${name}`, viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: 'userSpaceOnUse', orient: 'auto' }, svgEl('path', { d: 'M0 0L10 5L0 10z', class: name }));
+  g.svg.replaceChildren();
+  if (ui.flowShow.links === false) return;
+  g.svg.append(svgEl('defs', {}, head('wait'), head('ok')), ...linkLines(g).map(l => {
+    const p = svgEl('path', { d: l.path, class: `dep ${l.done ? 'ok' : 'wait'}`, 'marker-end': `url(#dep-${l.done ? 'ok' : 'wait'})` });
+    p.dataset.from = l.from; p.dataset.to = l.to;
+    return p;
+  }));
+}
+// Pointing at a task brings out its arrows.
+function markLinks(id) { for (const p of document.querySelectorAll('.flow-links .dep')) p.classList.toggle('on', p.dataset.from === id || p.dataset.to === id); }
+
+/* A small map of a chart that is larger than the screen */
+let mini = null;
+function drawMini() {
+  mini = null;
+  const place = document.querySelector('.flow-float'), box = flowBox();
+  if (ui.flowShow.mini === false || (isPhone() && !flowFull)) return;
+  const g = flowGeometry(), zoom = box.firstChild.getBoundingClientRect().width / g.W, high = flowFull ? box.clientHeight : window.innerHeight - headRoom();
+  if (g.W * zoom < box.clientWidth * 1.25 && g.H * zoom < high * 1.25) return;
+  const k = Math.min(180 / g.W, 130 / g.H), view = svgEl('rect', { class: 'mini-view', rx: 2 });
+  const svg = svgEl('svg', { width: Math.max(30, g.W * k), height: Math.max(24, g.H * k), role: 'img', 'aria-label': 'Small map of the flowchart. Click to go there.' },
+    ...[...g.boxes].map(([id, b]) => svgEl('rect', { x: b.x * k, y: b.y * k, width: Math.max(2, b.w * k), height: Math.max(1.5, b.h * k), rx: 1, class: `s-${(getTask(id) || {}).status || 'todo'}` })), view);
+  const go = e => {
+    const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / k * zoom, y = (e.clientY - r.top) / k * zoom;
+    box.scrollLeft = x - box.clientWidth / 2;
+    if (flowFull) box.scrollTop = y - box.clientHeight / 2; else window.scrollTo(0, window.scrollY + box.getBoundingClientRect().top + y - window.innerHeight / 2);
+  };
+  svg.addEventListener('pointerdown', e => { e.preventDefault(); svg.setPointerCapture(e.pointerId); go(e); });
+  svg.addEventListener('pointermove', e => { if (e.buttons) go(e); });
+  place.append(el('div', { class: 'flow-mini' }, svg));
+  mini = { view, k, zoom };
+  moveMiniView();
+}
+function moveMiniView() {
+  const box = flowBox();
+  if (!mini || !box) return;
+  const r = box.getBoundingClientRect(), f = mini.k / mini.zoom, top = flowFull ? box.scrollTop : Math.max(0, headRoom() - 12 - r.top);
+  const bottom = flowFull ? box.scrollTop + box.clientHeight : Math.min(r.height, window.innerHeight - r.top);
+  for (const [a, v] of Object.entries({ x: box.scrollLeft * f, y: top * f, width: box.clientWidth * f, height: Math.max(0, bottom - top) * f })) mini.view.setAttribute(a, v);
+}
+window.addEventListener('scroll', () => { if (flowBox()) { rememberFlowPlace(); moveMiniView(); } }, { passive: true });
+
+/* Selecting, linking and dragging */
+function flowClick(id) {
+  if (flowLink) {
+    const t = getTask(flowLink);
+    if (id === flowLink) return;
+    if ((t.dependsOn || []).includes(id)) { unlinkTasks(t, id); flowLink = null; render(); toastUndo(`"${short(t.title)}" no longer waits for "${short(getTask(id).title)}"`); return; }
+    if (linkTasks(t, id)) { flowLink = null; render(); toastUndo(`"${short(t.title)}" now waits for "${short(getTask(id).title)}"`); }
+    return;
+  }
+  flowPicking = true;
+  if (flowPicked.has(id)) flowPicked.delete(id); else flowPicked.add(id);
+  render();
+}
+
+const idOfBox = box => box && box.parentElement.dataset.task;
+function flowPointer(canvas, section) {
+  let skipClick = false;
+  canvas.addEventListener('click', e => {
+    if (skipClick) { e.preventDefault(); e.stopPropagation(); return; }
+    const box = e.target.closest('.flow-box');
+    if (!box || e.target.closest('.flow-toggle') || !(flowPicking || flowLink || e.ctrlKey || e.metaKey || e.shiftKey)) return;
+    e.preventDefault(); e.stopPropagation();
+    flowClick(idOfBox(box));
+  }, true);
+  canvas.addEventListener('pointerover', e => { const box = e.target.closest('.flow-box'); if (box) markLinks(idOfBox(box)); });
+  canvas.addEventListener('pointerleave', () => markLinks(null));
+  // A mouse drags at once. A finger has to rest on the task first, because moving it scrolls.
+  canvas.addEventListener('pointerdown', e => {
+    const box = e.target.closest('.flow-box');
+    if (!box || e.button || flowDrag || flowLink || e.ctrlKey || e.metaKey || e.shiftKey || e.target.closest('select, input, .act, .flow-toggle, .tag.ready')) return;
+    const id = idOfBox(box), from = { x: e.clientX, y: e.clientY }, touch = e.pointerType !== 'mouse';
+    let on = false, at = from, target = null, timer = null, ghost = null, frame = 0;
+    const begin = () => {
+      on = true; skipClick = true;
+      const picked = flowPicked.has(id) ? [...document.querySelectorAll('.flow-item[data-task]')].map(n => n.dataset.task).filter(x => flowPicked.has(x)) : [id];
+      const tasks = topOnly(picked.map(getTask).filter(Boolean));
+      flowDrag = { tasks, not: new Set(tasks.flatMap(t => [t.id, ...descendantsOf(t.id).map(d => d.id)])) };
+      for (const x of flowDrag.not) { const n = flowNodeOf(x); if (n) n.querySelector(':scope > .flow-box').classList.add('dragging'); }
+      ghost = el('div', { class: 'flow-ghost' }, tasks.length > 1 ? `${tasks.length} tasks` : short(tasks[0].title), el('span', { class: 'where' }));
+      document.body.append(ghost); document.documentElement.classList.add('flow-dragging');
+      if (touch && navigator.vibrate) navigator.vibrate(15);
+      const slide = () => { // near an edge the chart moves along
+        if (!on) return;
+        const s = flowBox(), r = s && s.getBoundingClientRect();
+        if (r) {
+          const by = (v, lo, hi) => (v < lo + 50 ? -10 : v > hi - 50 ? 10 : 0), dx = by(at.x, Math.max(0, r.left), Math.min(window.innerWidth, r.right)), dy = by(at.y, flowFull ? r.top : headRoom(), flowFull ? r.bottom : window.innerHeight);
+          s.scrollLeft += dx; if (flowFull) s.scrollTop += dy; else if (dy) window.scrollBy(0, dy);
+          if (dx || dy) aim();
+        }
+        frame = requestAnimationFrame(slide);
+      };
+      slide(); aim();
+    };
+    const clear = () => { for (const b of document.querySelectorAll('.drop-in, .drop-before, .drop-after')) b.classList.remove('drop-in', 'drop-before', 'drop-after'); };
+    const aim = () => {
+      ghost.style.left = `${at.x}px`; ghost.style.top = `${at.y}px`;
+      clear(); target = null;
+      const under = document.elementFromPoint(at.x, at.y), b = under && under.closest('.flow-canvas .flow-box'), to = b && idOfBox(b);
+      if (to && !flowDrag.not.has(to)) {
+        const r = b.getBoundingClientRect(), list = b.closest('ul'), across = list.classList.contains('flow-row') || list.classList.contains('flow-solo');
+        const part = across ? (at.x - r.left) / r.width : (at.y - r.top) / r.height;
+        const where = to === ui.flowFocus[section] ? 'in' : part < .27 ? 'before' : part > .73 ? 'after' : 'in';
+        target = { to, where }; b.classList.add(`drop-${where}`);
+      }
+      ghost.lastChild.textContent = target ? `${{ in: 'under', before: 'before', after: 'after' }[target.where]} "${short(getTask(target.to).title)}"` : 'Drop on a task';
+    };
+    const move = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      at = { x: ev.clientX, y: ev.clientY };
+      const far = Math.hypot(at.x - from.x, at.y - from.y);
+      if (on) aim(); else if (touch ? far > 10 : far > 6) { if (touch) end(); else begin(); }
+    };
+    const stop = ev => { if (on && ev.cancelable) ev.preventDefault(); }; // no scrolling, menu or text selection while dragging
+    const esc = ev => { if (ev.key === 'Escape' && on) { ev.preventDefault(); ev.stopPropagation(); target = null; end(); } };
+    const up = ev => { if (ev.pointerId === e.pointerId) end(ev.type === 'pointerup'); };
+    const end = drop => {
+      clearTimeout(timer); cancelAnimationFrame(frame);
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+      window.removeEventListener('keydown', esc, true);
+      for (const n of ['touchmove', 'contextmenu', 'selectstart']) document.removeEventListener(n, stop);
+      if (!on) return;
+      const { tasks } = flowDrag, goal = drop === true ? target : null;
+      on = false; flowDrag = null; clear(); ghost.remove(); document.documentElement.classList.remove('flow-dragging');
+      for (const b of document.querySelectorAll('.flow-box.dragging')) b.classList.remove('dragging');
+      setTimeout(() => { skipClick = false; }, 0);
+      const now = tasks.map(t => getTask(t.id)).filter(Boolean);
+      if (goal && now.length && getTask(goal.to)) dropTasks(now, goal, section); else if (renderWaiting) renderSoon();
+    };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+    window.addEventListener('keydown', esc, true);
+    document.addEventListener('touchmove', stop, { passive: false }); document.addEventListener('contextmenu', stop); document.addEventListener('selectstart', stop);
+    if (touch) timer = setTimeout(begin, 380);
+  });
+}
+function dropTasks(tasks, { to, where }, section) {
+  const t = getTask(to), name = tasks.length > 1 ? `${tasks.length} tasks` : `"${short(tasks[0].title)}"`;
+  const ok = where === 'in' ? moveTasks(tasks, section, to) : moveTasks(tasks, section, t.parentId, to, where === 'after');
+  if (ok) { if (where === 'in') delete ui.collapsed[to]; flowKeep.add(tasks[0].id); flashId = tasks[0].id; saveUi(); toastUndo(`Moved ${name} ${where === 'in' ? 'under' : where} "${short(t.title)}"`); }
+  render();
+}
+function linkBar() {
+  const t = flowLink && getTask(flowLink);
+  if (!t) return null;
+  return el('div', { class: 'flow-pick', role: 'status' }, el('span', { class: 'grow' }, `Tap the task that has to be done before "${short(t.title)}". Tap a linked one to remove the link.`),
+    el('button', { class: 'btn small', onclick: () => { flowLink = null; openTaskEditor(t.id, 'wait'); render(); } }, 'Choose from a list'),
+    el('button', { class: 'btn small', onclick: () => { flowLink = null; render(); } }, 'Cancel'));
+}
+function pickBar(section) {
+  if (!flowPicking) return null;
+  const order = new Map(flowScope.map((t, i) => [t.id, i]));
+  const tasks = [...flowPicked].map(getTask).filter(Boolean).sort((a, b) => order.get(a.id) - order.get(b.id)), one = tasks.length === 1 ? tasks[0] : null;
+  const btn = (label, onclick, cls = '') => el('button', { class: `btn small ${cls}`.trim(), onclick }, label);
+  const name = one ? `"${short(one.title)}"` : `${tasks.length} tasks`;
+  // Next to each other under the same task, they can move one place together.
+  const nudge = by => {
+    const t = tasks[0], row = childrenOf(t.parentId, t.section), places = tasks.map(x => row.findIndex(r => r.id === x.id)).sort((a, b) => a - b);
+    const next = row[by < 0 ? places[0] - 1 : places[places.length - 1] + 1];
+    if (next && moveTasks(places.map(i => row[i]), t.section, t.parentId, next.id, by > 0)) render();
+  };
+  return el('div', { class: 'flow-pick' }, el('b', { class: 'grow' }, tasks.length ? `${tasks.length} selected` : 'Tap the tasks to select'),
+    tasks.length ? [
+      el('select', { 'aria-label': 'Status of the selected tasks', onchange: e => {
+        const status = e.target.value, changed = tasks.filter(t => t.status !== status);
+        for (const t of changed) { setStatus(t, status); if (status === 'done') closeParents(getTask(t.id)); }
+        toastUndo(`${name} set to ${STATUSES[status]}`); render();
+      } }, el('option', { value: '', selected: true, disabled: true, hidden: true }, 'Status'), options(STATUSES)),
+      tasks.every(t => t.parentId === tasks[0].parentId) ? [el('button', { class: 'btn small', title: 'One place earlier', 'aria-label': 'One place earlier', onclick: () => nudge(-1) }, '↑'), el('button', { class: 'btn small', title: 'One place later', 'aria-label': 'One place later', onclick: () => nudge(1) }, '↓')] : null,
+      btn('Move to…', () => openMoveTasks(topOnly(tasks))),
+      btn('Duplicate', () => { flowPicked.clear(); for (const t of topOnly(tasks)) flowPicked.add(duplicateBranch(getTask(t.id)).id); toastUndo(`Duplicated ${name}`); render(); }),
+      one ? [btn('Zoom to it', () => showInFlow(one.id, true)), btn('Only this branch', () => { flowPicking = false; focusFlow(section, one.id); })] : null,
+      btn('Delete', () => { const n = topOnly(tasks); for (const t of n) softDeleteTask(getTask(t.id)); flowPicked.clear(); toastUndo(`Deleted ${name}`); render(); }, 'danger')] : null,
+    btn('Done', () => { flowPicking = false; flowPicked.clear(); render(); }, 'primary'));
+}
+// Everything else you can do with a task in the flowchart, behind its "more" button.
+function flowMenu(t, canTurn) {
+  const section = t.section, act = {
+    only: ['Show only this branch', () => focusFlow(section, t.id)],
+    link: ['Waits for…', () => { flowLink = t.id; flowPicking = false; flowPicked.clear(); render(); }],
+    copy: ['Duplicate', () => { duplicateBranch(getTask(t.id)); toastUndo(`Duplicated "${short(t.title)}"`); render(); }],
+    move: ['Move to…', () => openMoveTasks([getTask(t.id)])],
+    ...(t.parentId ? { free: ['Make it a separate project', () => { if (moveTasks([getTask(t.id)], section)) { toastUndo(`"${short(t.title)}" is now its own project`); showInFlow(t.id); } }] } : {}),
+    save: ['Save as template', () => openSaveTemplate(t.id)],
+    pick: ['Select', () => flowClick(t.id)],
+  };
+  const dir = ui.flowDirs[t.id] || ui.flowDir;
+  return el('span', { class: 'act flow-dir', title: 'More' }, icon('more'), el('select', { 'aria-label': `More for ${t.title || 'Untitled'}`, onchange: e => {
+    const v = e.target.value;
+    if (v.startsWith('dir:')) { ui.flowDirs[t.id] = v.slice(4); saveUi(); render(); } else act[v][1]();
+  } }, el('option', { value: '', selected: true, disabled: true, hidden: true }, 'More'), options(Object.fromEntries(Object.entries(act).map(([k, [label]]) => [k, label]))),
+  canTurn ? el('optgroup', { label: 'Subtasks go' }, Object.entries(FLOW_DIRS).map(([k, l]) => el('option', { value: `dir:${k}` }, `${k === dir ? '✓ ' : ''}${l}`))) : null));
+}
+function openMoveTasks(tasks) {
+  const not = new Set(tasks.flatMap(t => [t.id, ...descendantsOf(t.id).map(d => d.id)]));
+  const section = el('select', {}, options(SECTIONS, tasks[0].section)), parent = el('select', {});
+  const fill = () => parent.replaceChildren(...parentOptions(section.value, not, tasks[0].parentId));
+  section.addEventListener('change', fill); fill();
+  openDialog(tasks.length > 1 ? `Move ${tasks.length} tasks` : `Move "${short(tasks[0].title)}"`, [field('Section', section), field('Under', parent), el('p', { class: 'small muted' }, 'Subtasks move along.')],
+    [el('button', { class: 'btn', onclick: closeDialog }, 'Cancel'), el('button', { class: 'btn primary', onclick: () => {
+      const now = tasks.map(t => getTask(t.id)).filter(Boolean), to = parent.value || null;
+      if (!moveTasks(now, section.value, to)) return;
+      closeDialog(); toastUndo(`Moved to ${to ? `"${short(getTask(to).title)}"` : SECTIONS[section.value]}`);
+      if (section.value === ui.tab) showInFlow(now[0].id); else render();
+    } }, 'Move')]);
+}
+function openFlowView(section) {
+  const box = (key, label) => el('label', { class: 'row', style: 'margin-bottom:10px' }, el('input', { type: 'checkbox', checked: ui.flowShow[key] !== false,
+    onchange: e => { ui.flowShow = { ...ui.flowShow, [key]: e.target.checked }; saveUi(); render(); } }), label);
+  const save = (type, label) => el('button', { class: 'btn', onclick: async e => { const b = e.currentTarget; b.disabled = true; try { await exportFlow(section, type); closeDialog(); } catch (err) { console.error(err); toast('The picture could not be made. Try SVG, or fewer open branches.'); } b.disabled = false; } }, label);
+  openDialog('Flowchart view', [isPhone() ? el('div', { class: 'row', style: 'margin-bottom:14px' }, flowShape(section, closeDialog)) : null, box('links', 'Arrows between tasks that wait for each other'), box('dim', 'Fade branches that are completely done'), box('done', 'Show branches that are completely done'),
+    isPhone() ? null : box('mini', 'Small map when the chart is larger than the screen'),
+    el('h3', { style: 'margin-top:16px' }, 'Save as a picture'), el('p', { class: 'small muted', style: 'margin-top:0' }, 'It contains what the chart shows now, so closed branches stay closed. The file is made on this device and sent nowhere.'),
+    el('div', { class: 'row', style: 'margin-bottom:12px' }, save('png', 'PNG'), save('svg', 'SVG'), save('pdf', 'PDF'))]);
+}
+
+/* The flowchart as a file */
+const EXPORT_COLORS = { todo: ['#64748b', '#ffffff'], doing: ['#2563eb', '#f0f5fe'], stuck: ['#d97706', '#fef7ec'], done: ['#059669', '#edf9f4'] };
+function flowSvg(section) {
+  const g = flowGeometry(), focus = flowFocusOf(section), pad = 24, top = 56, W = Math.ceil(g.W + pad * 2 + 40), H = Math.ceil(g.H + top + pad);
+  const pen = document.createElement('canvas').getContext('2d'), FONT = 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+  const wrap = (text, size, weight, width, max) => {
+    pen.font = `${weight} ${size}px ${FONT}`;
+    const lines = [''], room = l => pen.measureText(l).width <= width;
+    for (let w of text.split(/\s+/)) {
+      const last = lines[lines.length - 1];
+      if (room(last ? `${last} ${w}` : w)) { lines[lines.length - 1] = last ? `${last} ${w}` : w; continue; }
+      if (last) lines.push('');
+      while (!room(w)) { let n = w.length - 1; while (n > 1 && !room(w.slice(0, n))) n--; lines[lines.length - 1] = w.slice(0, n); lines.push(''); w = w.slice(n); }
+      lines[lines.length - 1] = w;
+    }
+    return lines.length > max ? [...lines.slice(0, max - 1), `${lines[max - 1].replace(/.$/, '')}…`] : lines;
+  };
+  const text = (x, y, s, size, weight, fill) => { const n = svgEl('text', { x, y, 'font-size': size, 'font-weight': weight, fill }); n.textContent = s; return n; };
+  const tree = [], cards = [];
+  for (const [id, b] of g.boxes) {
+    const p = b.up && g.boxes.get(b.up), t = getTask(id);
+    if (p) {
+      const cy = b.y + 25, py = p.y + 25;
+      tree.push(b.row ? `M${p.x + p.w / 2} ${p.y + p.h}V${b.y - 24}H${b.x + b.w / 2}V${b.y}` : b.hang ? `M${p.x + 20} ${p.y + p.h}V${cy}H${b.x}`
+        : b.x < p.x ? `M${p.x} ${py}H${(p.x + b.x + b.w) / 2}V${cy}H${b.x + b.w}` : `M${p.x + p.w} ${py}H${(p.x + p.w + b.x) / 2}V${cy}H${b.x}`);
+    }
+    if (!t) { cards.push(svgEl('rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: 13, fill: '#ffffff', stroke: '#cfd5e1', 'stroke-dasharray': '4 3' }), text(b.x + 14, b.y + 30, b.more, 13, 600, '#4f46e5')); continue; }
+    const [line, fill] = EXPORT_COLORS[t.status], main = !b.up, kids = childrenOf(t.id).length ? progressOf(t.id) : null, blocked = t.status !== 'done' && (ownBlockers(t).length || t.blockedBy);
+    const info = [STATUSES[t.status], t.dueDate ? `${isOverdue(t) ? 'Overdue' : 'Due'} ${fmtDate(t.dueDate)}` : null, t.priority === 'high' ? 'High' : null, blocked ? 'Blocked' : null, kids ? `${kids.done}/${kids.total}` : null].filter(Boolean).join(' · ');
+    const title = wrap(t.title || 'Untitled', main ? 15 : 14, main ? 650 : 500, b.w - 28, Math.max(1, Math.min(3, Math.floor((b.h - 30) / 19))));
+    cards.push(svgEl('rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: 13, fill, stroke: line, 'stroke-width': main ? 2 : 1.3 }),
+      ...(colorOf(t) ? [svgEl('rect', { x: b.x + 5, y: b.y + 10, width: 4, height: b.h - 20, rx: 2, fill: colorOf(t) })] : []),
+      ...title.map((l, i) => text(b.x + 16, b.y + 24 + i * 19, l, main ? 15 : 14, main ? 650 : 500, '#172033')),
+      ...wrap(info, 11.5, 600, b.w - 28, 1).map(l => text(b.x + 16, b.y + 24 + title.length * 19, l, 11.5, 600, isOverdue(t) ? '#dc2626' : line)));
+  }
+  const head = (name, fill) => svgEl('marker', { id: `x-${name}`, viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: 'userSpaceOnUse', orient: 'auto' }, svgEl('path', { d: 'M0 0L10 5L0 10z', fill }));
+  const deps = ui.flowShow.links === false ? [] : linkLines(g).map(l => svgEl('path', { d: l.path, fill: 'none', stroke: l.done ? '#059669' : '#d97706', 'stroke-width': 1.8, 'stroke-dasharray': '6 4', 'marker-end': `url(#x-${l.done ? 'ok' : 'wait'})` }));
+  const title = [SECTIONS[section], ...(focus ? [...ancestorsOf(focus), focus].map(a => a.title || 'Untitled') : [])].join(' › ');
+  const svg = svgEl('svg', { xmlns: 'http://www.w3.org/2000/svg', width: W, height: H, viewBox: `0 0 ${W} ${H}`, 'font-family': FONT },
+    svgEl('defs', {}, head('wait', '#d97706'), head('ok', '#059669')), svgEl('rect', { width: W, height: H, fill: '#ffffff' }),
+    text(pad + 4, 34, title, 18, 700, '#172033'), text(pad + 4, 52, fmtLong(todayKey()), 12, 500, '#5f6e85'),
+    svgEl('g', { transform: `translate(${pad} ${top})` }, ...tree.map(d => svgEl('path', { d, fill: 'none', stroke: '#9aa5b8', 'stroke-width': 2, 'stroke-linejoin': 'round' })), ...deps, ...cards));
+  return { text: new XMLSerializer().serializeToString(svg), W, H, title };
+}
+async function exportFlow(section, type) {
+  const { text, W, H, title } = flowSvg(section);
+  const name = `${title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 60) || 'flowchart'}.${type}`, file = new Blob([text], { type: 'image/svg+xml' });
+  if (type === 'svg') { download(file, name); return; }
+  const url = URL.createObjectURL(file), img = new Image();
+  try { await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('The drawing could not be read')); img.src = url; }); } finally { URL.revokeObjectURL(url); }
+  // Twice the size for sharp text, but within what phones can draw.
+  const k = Math.min(2, Math.sqrt(16e6 / (W * H)), 16000 / W, 16000 / H), c = el('canvas', { width: Math.round(W * k), height: Math.round(H * k) });
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const blob = await new Promise(ok => c.toBlob(ok, type === 'pdf' ? 'image/jpeg' : 'image/png', .92));
+  if (!blob) throw new Error('The picture is too large');
+  download(type === 'pdf' ? await pdfOf(blob, c.width, c.height, W, H) : blob, name);
+}
+// A PDF of one page that holds one JPEG.
+async function pdfOf(jpeg, w, h, W, H) {
+  const f = Math.min(.75, 14000 / W, 14000 / H), pw = Math.round(W * f), ph = Math.round(H * f), draw = `q ${pw} 0 0 ${ph} 0 0 cm /I Do Q`;
+  const parts = ['%PDF-1.4\n'], at = [], add = (...p) => { parts.push(...p); }, size = () => new Blob(parts).size;
+  const objects = [['<< /Type /Catalog /Pages 2 0 R >>'], ['<< /Type /Pages /Kids [3 0 R] /Count 1 >>'],
+    [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Contents 4 0 R /Resources << /XObject << /I 5 0 R >> >> >>`],
+    [`<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`],
+    [`<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.size} >>\nstream\n`, jpeg, '\nendstream']];
+  objects.forEach((o, i) => { at.push(size()); add(`${i + 1} 0 obj\n`, ...o, '\nendobj\n'); });
+  const start = size();
+  add(`xref\n0 ${at.length + 1}\n0000000000 65535 f \n${at.map(n => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${at.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF`);
+  return new Blob(parts, { type: 'application/pdf' });
 }
 // How a main task's subtasks are placed: right, left, both, row (side by side below) or hang (stacked below).
 // Automatic takes the lowest drawing that fits the width. Closed branches count as open, so closing one moves nothing.
 function flowLayout(t) {
   const phone = isPhone(), fw = phone ? 196 : 236, gx = phone ? 40 : 52, hang = 48, gap = 20;
   const measure = x => {
-    const kids = childrenOf(x.id).slice(0, FLOW_MAX + 1).map(measure);
+    const kids = flowKids(x).slice(0, FLOW_MAX + 1).map(measure);
     return { kids, deep: kids.length ? 1 + Math.max(...kids.map(k => k.deep)) : 0,
       rows: Math.max(1, kids.reduce((n, k) => n + k.rows, 0)), all: kids.reduce((n, k) => n + k.all, 1) };
   };
@@ -1637,7 +2395,7 @@ function flowCut(rows) {
   }
   return cut;
 }
-const flowRows = t => (ui.collapsed[t.id] ? 1 : Math.max(1, childrenOf(t.id).slice(0, FLOW_MAX + 1).reduce((n, k) => n + flowRows(k), 0)));
+const flowRows = t => (ui.collapsed[t.id] ? 1 : Math.max(1, flowKids(t).slice(0, FLOW_MAX + 1).reduce((n, k) => n + flowRows(k), 0)));
 function flowItems(tasks, key, depth, layout) {
   if (tasks.length <= FLOW_MAX + 1) return tasks.map(t => flowNode(t, depth, layout));
   const open = flowOpen.has(key);
@@ -1652,14 +2410,16 @@ function flowItems(tasks, key, depth, layout) {
   return out;
 }
 function flowNode(t, depth, layout) {
-  const kids = childrenOf(t.id);
+  const kids = flowKids(t), facts = factsOf(t), waiting = flowLink === t.id;
   const collapsed = !!ui.collapsed[t.id];
   if (depth === 0) layout = kids.length || addingUnder === t.id ? flowLast[t.id] = flowLayout(t) : 'right';
-  const box = el('div', { class: `flow-box s-${t.status} t-${layout}${depth === 0 ? ' main' : ''}` },
+  const box = el('div', { class: ['flow-box', `s-${t.status}`, `t-${layout}`, depth === 0 ? 'main' : '', flowPicked.has(t.id) || waiting ? 'picked' : '',
+    facts.overdue || isOverdue(t) ? 'late' : '', t.status === 'doing' ? 'active' : '', flowLink && !waiting && flowNo.has(t.id) ? 'cannot' : ''].filter(Boolean).join(' ') },
     el('div', { class: 'flow-head' }, doneBox(t),
       el('button', { class: `title-btn${depth === 0 ? ' main' : ''}`, title: t.title, onclick: () => openTaskEditor(t.id) }, t.title || 'Untitled'),
       t.priority === 'medium' ? null : el('span', { class: `pri pri-${t.priority}`, title: `${PRIORITIES[t.priority]} priority` })),
-    el('div', { class: 'meta' }, statusSelect(t), taskTags(t), kids.length ? miniProgress(t.id) : null),
+    el('div', { class: 'meta' }, statusSelect(t), taskTags(t, true),
+      facts.overdue ? el('span', { class: 'tag overdue', title: 'Overdue tasks inside this branch' }, `${facts.overdue} overdue inside`) : null, childrenOf(t.id).length ? miniProgress(t.id) : null),
     flowActions(t, depth === 0 && kids.length > 0),
     kids.length ? el('button', { class: 'flow-toggle', 'aria-expanded': String(!collapsed),
       'aria-label': `${collapsed ? 'Show' : 'Hide'} ${kids.length} subtask${kids.length === 1 ? '' : 's'} of ${t.title || 'Untitled'}`,
@@ -1668,9 +2428,10 @@ function flowNode(t, depth, layout) {
       collapsed ? `+${kids.length}` : '−') : null);
   const down = layout === 'row' || layout === 'hang';
   const li = el('li', { class: ['flow-item', down ? 'down' : '', depth === 0 && (layout !== 'right' && layout !== 'hang') ? 'center' : '',
-      t.status === 'done' ? 'is-done' : '', flashId === t.id ? 'flash' : ''].filter(Boolean).join(' ') },
+      t.status === 'done' ? 'is-done' : '', facts.closed ? 'is-closed' : '', facts.active ? 'is-active' : '', flashId === t.id ? 'flash' : ''].filter(Boolean).join(' ') },
     depth ? el('span', { class: 'flow-arrow' }) : null, box);
   li.dataset.task = t.id;
+  if (depth === 0 && colorOf(t)) { li.classList.add('colored'); li.style.setProperty('--pc', colorOf(t)); }
   if ((!kids.length || collapsed) && addingUnder !== t.id) return li;
   // Deeper levels keep going the same way; under a row they stack.
   const items = below => {
@@ -1693,13 +2454,7 @@ function flowNode(t, depth, layout) {
   }
   return li;
 }
-function flowActions(t, canTurn) {
-  const box = taskActions(t);
-  if (canTurn) box.append(el('span', { class: 'act flow-dir', title: 'Where the subtasks go' }, icon('turn'),
-    el('select', { 'aria-label': `Where the subtasks of ${t.title || 'Untitled'} go`,
-      onchange: e => { ui.flowDirs[t.id] = e.target.value; saveUi(); render(); } }, options(FLOW_DIRS, ui.flowDirs[t.id] || ui.flowDir))));
-  return box;
-}
+function flowActions(t, canTurn) { const box = taskActions(t); box.append(flowMenu(t, canTurn)); return box; }
 let flowWidth = window.innerWidth, flowTimer;
 window.addEventListener('resize', () => {
   clearTimeout(flowTimer);
@@ -1728,10 +2483,10 @@ function dragToPan(box) {
   for (const ev of ['pointerup', 'pointercancel']) box.addEventListener(ev, () => { start = null; box.classList.remove('panning'); });
 }
 // Two fingers zoom the flowchart around the point between them. The branches are laid out again when they lift.
-function pinchToZoom(box, canvas) {
+function pinchToZoom(box, canvas, section) {
   let last = 0, zoom = 0;
   const gap = ([a, b]) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-  box.addEventListener('touchstart', e => { if (e.touches.length === 2) { last = gap(e.touches); zoom = flowZoomOf(ui.flowZoom); } }, { passive: true });
+  box.addEventListener('touchstart', e => { if (e.touches.length === 2) { last = gap(e.touches); zoom = flowZoom(section); } }, { passive: true });
   box.addEventListener('touchmove', e => {
     if (!last || e.touches.length !== 2) return;
     if (e.cancelable) e.preventDefault();
@@ -1743,7 +2498,7 @@ function pinchToZoom(box, canvas) {
     if (flowFull) box.scrollTop += down; else window.scrollBy(0, down);
     last = now; zoom = next;
   }, { passive: false });
-  const end = () => { if (last) { last = 0; ui.flowZoom = Math.round(zoom * 100) / 100; saveUi(); render(); } };
+  const end = () => { if (last) { last = 0; setFlowZoom(section, Math.round(zoom * 100) / 100); } };
   box.addEventListener('touchend', end); box.addEventListener('touchcancel', end);
 }
 function inlineAdd(parent) {
@@ -1778,8 +2533,10 @@ const DUE_FILTERS = {
 };
 const WAIT_FILTERS = {
   all: ['Blocked or not', () => true],
-  free: ['Not blocked or waiting', t => !t.blockedBy && !t.waitingOn],
-  blocked: ['Blocked', t => !!t.blockedBy],
+  free: ['Not blocked or waiting', t => !isBlocked(t) && !t.waitingOn],
+  blocked: ['Blocked', isBlocked],
+  start: ['Can start now', canStartNow],
+  unlocks: ['Unlocks other tasks', t => t.status !== 'done' && unlockedBy(t).length > 0],
   waiting: ['Waiting on someone', t => !!t.waitingOn],
   follow: ['Follow-up is due', t => needsFollowUp(t)],
 };
@@ -1866,7 +2623,54 @@ document.getElementById('dlgClose').addEventListener('click', closeDialog);
 
 function field(label, input) { return el('label', { class: 'field' }, el('span', {}, label), input); }
 
-function openTaskEditor(id) {
+// The tasks of a section as choices for "under which task", without those in `not`.
+function parentOptions(section, not, selected) {
+  const out = [el('option', { value: '' }, '— None (main task) —')];
+  const walk = (pid, depth) => childrenOf(pid, section).forEach(c => {
+    if (not.has(c.id)) return;
+    out.push(el('option', { value: c.id, selected: c.id === selected }, `${'  '.repeat(depth)}${depth ? '└ ' : ''}${c.title || 'Untitled'}`));
+    walk(c.id, depth + 1);
+  });
+  walk(null, 0);
+  return out;
+}
+// A list of tasks to choose from, such as those that can start now.
+function openTaskPicks(title, tasks) {
+  openDialog(title, tasks.map(t => el('button', { class: 'note-line', onclick: () => openTaskEditor(t.id) }, t.title || 'Untitled', el('span', { class: 'path' }, [SECTIONS[t.section], pathText(t)].filter(Boolean).join(' › ')))));
+}
+// The tasks that have to be done first: those chosen, and a box to find more. ids() gives the choice.
+function blockerPicker(t, parentId, textInput, leave) {
+  let ids = [...(t.dependsOn || [])];
+  const chosen = el('div', { class: 'dep-list' }), results = el('div', { class: 'dep-results' });
+  const input = el('input', { type: 'text', placeholder: 'Find a task to add', 'aria-label': 'Find a task that has to be done first', autocomplete: 'off' });
+  const box = el('div', { class: 'field' }, el('span', {}, 'Has to be done first'), chosen, input, results);
+  const set = next => { ids = next; input.value = ''; draw(); find(); box.dispatchEvent(new Event('change', { bubbles: true })); };
+  const same = () => { const text = textInput.value.trim().toLowerCase(); return text ? visibleTasks().find(x => x.id !== t.id && !ids.includes(x.id) && x.title.trim().toLowerCase() === text) : null; };
+  const draw = () => {
+    const match = same();
+    chosen.replaceChildren(...ids.map(getTask).filter(d => d && !d.deletedAt).map(d => el('div', { class: 'dep-row' },
+      el('span', { class: `tag${d.status === 'done' ? ' go' : ''}` }, STATUSES[d.status]),
+      el('button', { type: 'button', class: 'title-btn', onclick: () => leave(d.id) }, d.title || 'Untitled'),
+      el('button', { type: 'button', class: 'act', title: 'Remove the link', 'aria-label': `Remove the link to ${d.title || 'Untitled'}`, onclick: () => set(ids.filter(x => x !== d.id)) }, icon('close')))),
+    ...(match ? [el('button', { type: 'button', class: 'btn small', onclick: () => { textInput.value = ''; set([...ids, match.id]); } }, icon('link'), `Link to your task "${short(match.title)}" instead of the text below`)] : []));
+  };
+  const find = () => {
+    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean), no = cannotWaitFor(t, parentId()), root = (ancestorsOf(t)[0] || t).id;
+    const near = x => (ancestorsOf(x)[0] || x).id === root, siblings = childrenOf(t.parentId, t.section), at = siblings.findIndex(x => x.id === t.id);
+    const list = !words.length ? (document.activeElement === input && t.parentId ? siblings.slice(Math.max(0, at - 3), at).reverse().filter(x => !ids.includes(x.id) && !no.has(x.id)) : [])
+      : visibleTasks().filter(x => x.id !== t.id && !ids.includes(x.id) && words.every(w => x.title.toLowerCase().includes(w)))
+        .sort((a, b) => (a.status === 'done') - (b.status === 'done') || near(b) - near(a) || a.title.localeCompare(b.title)).slice(0, 6);
+    results.replaceChildren(...list.map(x => el('button', { type: 'button', class: 'note-line', disabled: no.has(x.id), onclick: () => { set([...ids, x.id]); input.focus(); } }, x.title || 'Untitled',
+      el('span', { class: 'path' }, no.has(x.id) ? 'Not possible: it already has to wait for this task, or contains it' : [SECTIONS[x.section], pathText(x), x.status === 'done' ? 'done' : ''].filter(Boolean).join(' › ')))),
+    ...(words.length && !list.length ? [el('div', { class: 'muted small' }, 'No task found. For anything that is not a task, use the text box below.')] : []));
+  };
+  input.addEventListener('input', find); input.addEventListener('focus', find);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const first = results.querySelector('button:not([disabled])'); if (first && input.value.trim()) first.click(); } });
+  textInput.addEventListener('change', draw);
+  draw();
+  return { box, ids: () => ids };
+}
+function openTaskEditor(id, openGroup) {
   const t = getTask(id);
   if (!t) return;
   const f = {
@@ -1889,19 +2693,17 @@ function openTaskEditor(id) {
   f.notes.value = t.notes;
   const meeting = t.meetingId ? state.eventsById[t.meetingId] : null;
   const excluded = new Set([t.id, ...descendantsOf(t.id).map(d => d.id)]);
-  const fillParents = () => {
-    const sec = f.section.value;
-    const opts = [el('option', { value: '' }, '— None (main task) —')];
-    const walk = (pid, depth) => childrenOf(pid, sec).forEach(c => {
-      if (excluded.has(c.id)) return;
-      opts.push(el('option', { value: c.id, selected: c.id === t.parentId }, `${'  '.repeat(depth)}${depth ? '└ ' : ''}${c.title || 'Untitled'}`));
-      walk(c.id, depth + 1);
-    });
-    walk(null, 0);
-    f.parent.replaceChildren(...opts);
-  };
+  const fillParents = () => f.parent.replaceChildren(...parentOptions(f.section.value, excluded, t.parentId));
   fillParents();
-  f.section.addEventListener('change', fillParents);
+  const blockers = blockerPicker(t, () => f.parent.value || null, f.blockedBy, to => { save(); openTaskEditor(to); });
+  let parentWas = f.parent.value;
+  f.parent.addEventListener('change', () => {
+    if (hasLoop({ ...state.tasksById, [t.id]: { ...t, parentId: f.parent.value || null, dependsOn: blockers.ids() } })) { toast(LOOP_TEXT); f.parent.value = parentWas; } else parentWas = f.parent.value;
+  });
+  let color = t.color || '';
+  const swatches = el('div', { class: 'swatches', role: 'radiogroup', 'aria-label': 'Colour' }, ['', ...Object.keys(PROJECT_COLORS)].map(c => el('label', { title: c || 'No colour' },
+    el('input', { type: 'radio', name: 'color', value: c, checked: c === color, 'aria-label': c || 'No colour', onchange: () => { color = c; } }), el('i', { style: c ? `background:${PROJECT_COLORS[c]}` : null }))));
+  f.section.addEventListener('change', () => { fillParents(); parentWas = f.parent.value; });
 
   const save = () => {
     const section = f.section.value, parentId = f.parent.value || null;
@@ -1909,7 +2711,7 @@ function openTaskEditor(id) {
       title: f.title.value.trim() || 'Untitled', notes: f.notes.value,
       status: f.status.value, priority: f.priority.value,
       dueDate: f.dueDate.value || (f.dueTime.value ? dayForTime(f.dueTime.value) : null), dueTime: f.dueTime.value, blockedBy: f.blockedBy.value.trim(),
-      waitingOn: f.waitingOn.value.trim(), followUpDate: f.followUpDate.value || null,
+      waitingOn: f.waitingOn.value.trim(), followUpDate: f.followUpDate.value || null, dependsOn: blockers.ids(), color,
       links: readLinks(f.links),
     };
     const fresh = getTask(t.id);
@@ -1942,10 +2744,12 @@ function openTaskEditor(id) {
     el('label', { class: 'row', style: 'margin:-4px 0 14px' }, f.focus, `One of today's top ${TOP_N}`),
     group('place', 'Section and project', t.section === 'inbox', () => [SECTIONS[f.section.value], parentName(), f.favorite.checked ? 'Favourite' : null],
       el('div', { class: 'two' }, field('Section', f.section), field('Parent task', f.parent)),
-      isProject(t) ? el('label', { class: 'row', style: 'margin:-4px 0 14px' }, f.favorite, 'Favourite project, shown in the menu') : null),
-    group('wait', 'Blocked or waiting', !!(t.blockedBy || t.waitingOn || t.followUpDate),
-      () => [say('Blocked by', f.blockedBy.value), say('Waiting on', f.waitingOn.value), f.followUpDate.value ? `Follow up ${fmtDate(f.followUpDate.value)}` : null],
-      field('Blocked by', f.blockedBy),
+      isProject(t) ? el('label', { class: 'row', style: 'margin:-4px 0 14px' }, f.favorite, 'Favourite project, shown in the menu') : null,
+      isProject(t) ? el('div', { class: 'field' }, el('span', {}, 'Colour in the flowchart'), swatches) : null),
+    group('wait', 'Blocked or waiting', openGroup === 'wait' || !!(t.blockedBy || t.waitingOn || t.followUpDate || linkedTasks(t).length || unlockedBy(t).length),
+      () => [((n = blockers.ids().filter(x => isOpen(getTask(x))).length) => (n ? `Blocked by ${n} task${n === 1 ? '' : 's'}` : null))(), say('Blocked by', f.blockedBy.value), say('Waiting on', f.waitingOn.value), f.followUpDate.value ? `Follow up ${fmtDate(f.followUpDate.value)}` : null],
+      blockers.box, field('Blocked by something else', f.blockedBy),
+      unlockedBy(t).length ? el('div', { class: 'field' }, el('span', {}, 'Waiting for this task'), unlockedBy(t).map(x => el('button', { type: 'button', class: 'note-line', onclick: () => { save(); openTaskEditor(x.id); } }, x.title || 'Untitled'))) : null,
       el('div', { class: 'two' }, field('Waiting on', f.waitingOn), field('Follow-up date', f.followUpDate))),
     group('info', 'Notes and links', !!(t.notes || t.links.length || meeting),
       () => [f.notes.value.trim() ? short(f.notes.value.trim().split('\n')[0]) : null, linkCount() ? `${linkCount()} link${linkCount() === 1 ? '' : 's'}` : null],
@@ -1957,6 +2761,9 @@ function openTaskEditor(id) {
       el('div', { class: 'row small muted' }, 'Order among siblings:',
         el('button', { class: 'btn small', type: 'button', onclick: () => { save(); moveSibling(getTask(t.id), -1); render(); } }, '↑ Up'),
         el('button', { class: 'btn small', type: 'button', onclick: () => { save(); moveSibling(getTask(t.id), 1); render(); } }, '↓ Down')),
+      el('div', { class: 'row', style: 'margin-top:10px' },
+        el('button', { class: 'btn small', type: 'button', onclick: () => { save(); const c = duplicateBranch(getTask(t.id)); closeDialog(); toastUndo(`Duplicated "${short(t.title)}"`, { label: 'Open', fn: () => openTaskEditor(c.id) }); render(); } }, 'Duplicate'),
+        el('button', { class: 'btn small', type: 'button', onclick: () => { save(); render(); openSaveTemplate(t.id); } }, icon('templates'), 'Save as template')),
       el('p', { class: 'small muted' }, `Created ${ctime} · Updated ${utime}`)),
   ], [
     el('div', { class: 'left' },
@@ -1966,8 +2773,10 @@ function openTaskEditor(id) {
       } }, 'Archive')),
     el('button', { class: 'btn', onclick: () => {
       const u = save(); closeDialog(); clearSearch();
+      const stay = ui.tab === u.section;
       ui.tab = u.section; if (u.section !== 'inbox') ui.viewMode[u.section] = 'map';
-      addingUnder = u.id; delete ui.collapsed[u.id]; saveUi(); render();
+      addingUnder = u.id; delete ui.collapsed[u.id]; saveUi();
+      if (u.section === 'inbox') render(); else { if (!stay) resetFlow(); showInFlow(u.id); }
     } }, 'Add subtask'),
     el('button', { class: 'btn primary', onclick: () => {
       const was = getTask(t.id), u = save();
@@ -2256,9 +3065,10 @@ function nextStepOf(t) {
 }
 // What to do about a task on the Today page, in one line.
 function todayHint(t, listed) {
-  if (t.blockedBy) return `Blocked by ${t.blockedBy}`;
+  if (isBlocked(t)) return `Blocked by ${blockText(t)}`;
   if (t.waitingOn) return `Waiting for ${t.waitingOn}`;
   if (readyToClose(t)) return 'All subtasks are done. Check it, then complete it.';
+  if (freedLately(t)) return `"${short(lastBlocker(t).title)}" is done, so this can start`;
   const next = nextStepOf(t);
   return next && !listed.has(next.id) ? `Next step: ${next.title || 'Untitled'}` : null;
 }
@@ -2331,7 +3141,7 @@ function todayRow(t, listed) {
 // One task to work on now: what you already started, then your top 3, then what is overdue or due, then a suggestion.
 const focusSkipped = new Set(); // "Something else" passes over a task until the page is reloaded
 function currentFocus(open, listed, suggested) {
-  const canDo = t => t.status !== 'stuck' && !t.blockedBy && !t.waitingOn, isTop = TODAY_FILTERS.top[1];
+  const canDo = t => t.status !== 'stuck' && !isBlocked(t) && !t.waitingOn, isTop = TODAY_FILTERS.top[1];
   const ready = listed.filter(canDo), started = rankTasks(open.filter(t => t.status === 'doing' && canDo(t) && (listed.includes(t) || isNextAction(t))));
   const order = [...new Set([...started.filter(isTop), ...started, ...ready.filter(isTop), ...ready, ...suggested])];
   if (order.length && order.every(t => focusSkipped.has(t.id))) focusSkipped.clear();
@@ -2441,7 +3251,9 @@ function renderToday() {
     if (!picked) taskCard.append(el('div', { class: 'muted small', style: 'margin-top:6px' }, `Pick up to ${TOP_N} tasks that would make today a good day. Tap a star to pick one.`));
     addRows('Needs attention', rest.filter(t => !isTop(t)), todayAll ? Infinity : TODAY_MAX);
     if (!rest.length) taskCard.append(el('div', { class: 'muted small', style: 'margin-top:6px' }, focus && listedIds.has(focus.id) ? 'Nothing else is due or needs a follow-up today.' : 'Nothing is due, overdue or needs a follow-up today.'));
-    if (picked < TOP_N) suggestions = pool.filter(t => t !== focus).slice(0, 5);
+    // What was unlocked since yesterday comes first, and also shows once the top tasks are picked.
+    const freed = pool.filter(freedLately);
+    suggestions = [...new Set([...freed, ...(picked < TOP_N ? pool : [])])].filter(t => t !== focus).slice(0, 5);
   }
   if (isPhone() && !ui.swiped && rest.length) taskCard.append(el('div', { class: 'muted small', style: 'margin-top:10px' }, 'Swipe a task right to complete it, or left to move it to tomorrow.'));
   const suggestCard = suggestions.length ? el('div', { class: 'card' }, el('h3', { class: 'ih' }, icon('problems'), 'Suggested next actions'), suggestions.map(t => todayRow(t, shownIds))) : null;
@@ -2851,7 +3663,7 @@ function renderBin() {
   const deletedTasks = allTasks().filter(t => t.deletedAt && !(t.parentId && getTask(t.parentId) && getTask(t.parentId).deletedAt === t.deletedAt))
     .sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
   const deletedRoutines = allRoutines().filter(r => r.deletedAt).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
-  const OTHER = [['eventsById', 'Event', x => x.title], ['notesById', 'Note', x => x.title], ['logsById', 'Problem', x => x.problem]];
+  const OTHER = [['eventsById', 'Event', x => x.title], ['notesById', 'Note', x => x.title], ['logsById', 'Problem', x => x.problem], ['templatesById', 'Template', x => x.title]];
   const deletedOther = OTHER.flatMap(([c, label, name]) => Object.values(state[c]).filter(x => x.deletedAt).map(x => ({ c, label, name: name(x), item: x })))
     .sort((a, b) => b.item.deletedAt.localeCompare(a.item.deletedAt));
   const anyDeleted = deletedTasks.length || deletedRoutines.length || deletedOther.length;
@@ -2904,6 +3716,94 @@ function renderArchive() {
   return [el('h2', { style: 'margin-bottom:12px' }, 'Archive'), archCard];
 }
 
+/* ---------- Templates: a main task with all its steps, to start again from ----------
+   A step keeps its title, notes, links, priority and place, the steps it waits for, and how many days after the first due date it is due. */
+const step = (key, title, ...dependsOn) => ({ key, parent: 'root', title, dependsOn });
+const BUILTIN_TEMPLATES = [{ id: 'builtin:science', title: 'Scientific data processing', section: 'work', steps: [{ key: 'root', title: 'Scientific data processing' },
+  step('1', 'Data acquisition'), step('2', 'Data validation', '1'), step('3', 'Pre-processing', '2'), step('4', 'Algorithm development', '2'), step('5', 'Processing', '3', '4'), step('6', 'Quality assessment', '5'),
+  step('7', 'Visualisation', '5'), step('8', 'Interpretation', '6', '7'), step('9', 'Documentation', '8'), step('10', 'Final review', '9'), step('11', 'Archiving', '10')] }].map(normalizeTemplate);
+const myTemplates = () => Object.values(state.templatesById).filter(t => !t.deletedAt && t.steps.length).sort((a, b) => a.title.localeCompare(b.title));
+const stepsText = t => `${t.steps.length - 1} step${t.steps.length === 2 ? '' : 's'}`;
+function stepsOf(t) {
+  const list = branchOf(t), ids = new Set(list.map(x => x.id)), first = list.map(x => x.dueDate).filter(Boolean).sort()[0];
+  return list.map((x, i) => ({ key: x.id, parent: i ? x.parentId : null, title: x.title, notes: x.notes, priority: x.priority, links: x.links, dependsOn: (x.dependsOn || []).filter(d => ids.has(d)),
+    ...(x.dueDate ? { dueIn: daysBetween(first, x.dueDate), dueTime: x.dueTime } : {}) }));
+}
+function openSaveTemplate(id) {
+  const t = getTask(id);
+  if (!t) return;
+  const steps = stepsOf(t), title = el('input', { type: 'text', value: t.title, maxlength: 200 }), note = el('p', { class: 'small', style: 'margin-top:0' });
+  const same = () => myTemplates().find(x => x.title.trim().toLowerCase() === title.value.trim().toLowerCase());
+  const draw = () => { note.textContent = same() ? 'You already have a template with this name. Saving replaces it.' : ''; };
+  title.addEventListener('input', draw); draw();
+  openDialog('Save as template', [field('Name', title), note,
+    el('p', { class: 'small muted' }, `Keeps the task and its ${steps.length - 1} subtask${steps.length === 2 ? '' : 's'} with titles, notes, links, priorities, which one waits for which, and due dates counted from the first one. It leaves out progress, and what is written under "Blocked by something else" and "Waiting on".`)],
+  [el('button', { class: 'btn', onclick: closeDialog }, 'Cancel'), el('button', { class: 'btn primary', onclick: () => {
+    if (!title.value.trim()) { title.focus(); return; }
+    const old = same(), next = { title: title.value.trim(), section: t.section === 'inbox' ? 'work' : t.section, steps, color: t.color };
+    upsertItem('templatesById', old ? { ...old, ...next } : newTemplate(next));
+    closeDialog(); render(); toast('Template saved', { label: 'Show', fn: () => goTab('templates') });
+  } }, 'Save')]);
+}
+function outline(tpl, max = 14) {
+  const kids = key => tpl.steps.filter(x => x.parent === key);
+  let left = max;
+  const list = key => { const own = kids(key); return own.length && left > 0 ? el('ul', {}, own.map(x => (left-- > 0 ? el('li', {}, x.title || 'Untitled', list(x.key)) : null))) : null; };
+  const out = el('div', { class: 'tpl-steps small' }, list(tpl.steps[0].key));
+  if (tpl.steps.length - 1 > max) out.append(el('div', { class: 'muted' }, `and ${tpl.steps.length - 1 - max} more`));
+  return out;
+}
+function openUseTemplate(tpl, section = tpl.section) {
+  const dated = tpl.steps.some(x => x.dueIn !== undefined), linked = tpl.steps.some(x => x.dependsOn.length);
+  const f = { title: el('input', { type: 'text', value: tpl.title, maxlength: 500 }), section: el('select', {}, options(OWNER_SECTIONS, section)),
+    start: el('input', { type: 'date', value: todayKey() }), chain: el('input', { type: 'checkbox' }) };
+  openDialog(`New from "${short(tpl.title)}"`, [field('Name of the project', f.title),
+    el('div', { class: 'two keep' }, field('Section', f.section), dated ? field('First due date', f.start) : null),
+    linked || tpl.steps.length < 3 ? null : el('label', { class: 'row', style: 'margin:-4px 0 14px' }, f.chain, 'Each step waits for the one before it'),
+    el('div', { class: 'field' }, el('span', {}, stepsText(tpl)), outline(tpl))],
+  [el('button', { class: 'btn', onclick: closeDialog }, 'Cancel'), el('button', { class: 'btn primary', onclick: () => {
+    const root = useTemplate(tpl, { title: f.title.value.trim() || tpl.title, section: f.section.value, start: dated ? f.start.value || null : null, chain: f.chain.checked });
+    closeDialog(); toastUndo(`Created "${short(root.title)}" with ${stepsText(tpl)}`);
+    openProject(root.id);
+  } }, 'Create')]);
+  setTimeout(() => f.title.select(), 0);
+}
+function useTemplate(tpl, { title, section, start, chain }) {
+  const ids = new Map(tpl.steps.map(x => [x.key, uuid()])), count = {}, before = {}, tasks = {};
+  for (const x of tpl.steps) {
+    const at = count[x.parent] = (count[x.parent] ?? -1) + 1, waits = x.dependsOn.map(k => ids.get(k)).filter(Boolean);
+    if (chain && x.parent && before[x.parent]) waits.push(before[x.parent]);
+    before[x.parent] = ids.get(x.key);
+    const t = newTask({ id: ids.get(x.key), title: x.title, notes: x.notes, links: x.links, priority: x.priority, section, parentId: x.parent ? ids.get(x.parent) : null, sortOrder: at,
+      dependsOn: waits, ...(start && x.dueIn !== undefined ? { dueDate: addDays(start, x.dueIn), dueTime: x.dueTime } : {}) });
+    tasks[t.id] = t;
+  }
+  const root = tasks[ids.get(tpl.steps[0].key)];
+  Object.assign(root, { title, color: tpl.color, sortOrder: nextSortOrder(null, section) });
+  repairLinks(tasks); // a template from a changed backup file could contain a circle
+  upsertMany('tasksById', Object.values(tasks));
+  flashId = root.id;
+  return getTask(root.id);
+}
+function openTemplatePicker(section) {
+  openDialog('Start from a template', [...myTemplates(), ...BUILTIN_TEMPLATES].map(t => el('button', { class: 'note-line', onclick: () => openUseTemplate(t, section) }, t.title || 'Untitled', el('span', { class: 'path' }, stepsText(t))))
+    .concat(el('p', { class: 'small muted' }, 'To make your own, open a task and choose "Save as template" under "Order and history".')));
+}
+function renderTemplates() {
+  const card = (t, own) => el('div', { class: 'card note-card' }, el('div', {}, el('h3', { style: 'margin:0' }, t.title || 'Untitled'), el('div', { class: 'muted small' }, `${stepsText(t)} · ${own ? SECTIONS[t.section] : 'Built in'}`)),
+    outline(t, 8), el('div', { class: 'row', style: 'margin-top:auto' }, el('button', { class: 'btn small primary', onclick: () => openUseTemplate(t) }, 'Use'),
+      own ? [el('button', { class: 'btn small', onclick: () => {
+        const name = el('input', { type: 'text', value: t.title, maxlength: 200 });
+        openDialog('Rename template', field('Name', name), [el('button', { class: 'btn', onclick: closeDialog }, 'Cancel'), el('button', { class: 'btn primary', onclick: () => {
+          if (name.value.trim()) upsertItem('templatesById', { ...state.templatesById[t.id], title: name.value.trim() });
+          closeDialog(); render();
+        } }, 'Save')]);
+      } }, 'Rename'),
+      el('button', { class: 'btn small danger', onclick: () => { upsertItem('templatesById', { ...t, deletedAt: nowIso() }); render(); toast('Moved to the recycle bin', { label: 'Undo', fn: () => { upsertItem('templatesById', { ...state.templatesById[t.id], deletedAt: null }); render(); } }); } }, 'Delete')] : null));
+  return [el('h2', { style: 'margin-bottom:4px' }, 'Templates'), el('p', { class: 'muted small', style: 'margin:0 0 12px' }, 'Start a project with all its steps at once. To save one of your own, open a task and choose "Save as template" under "Order and history". To change a template, use it, change the project, and save it again under the same name.'),
+    el('div', { class: 'note-grid' }, myTemplates().map(t => card(t, true)), BUILTIN_TEMPLATES.map(t => card(t, false)))];
+}
+
 /* ---------- Backup: export and import ---------- */
 function backupJson() {
   const out = { app: 'planner', schemaVersion: SCHEMA_VERSION, exportedAt: nowIso() };
@@ -2911,12 +3811,14 @@ function backupJson() {
   return JSON.stringify(out, null, 2);
 }
 function markBackedUp() { state.settings.lastBackupAt = nowIso(); ui.bannerSnoozedUntil = null; saveState(); saveUi(); }
-function exportFile() {
-  const blob = new Blob([backupJson()], { type: 'application/json' });
+function download(blob, name) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = `planner-backup-${todayKey()}.json`;
+  a.href = URL.createObjectURL(blob); a.download = name;
   document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+function exportFile() {
+  download(new Blob([backupJson()], { type: 'application/json' }), `planner-backup-${todayKey()}.json`);
   markBackedUp(); toast('Backup downloaded');
 }
 async function copyBackup() {
@@ -2949,7 +3851,7 @@ function importBackup(text, mode) {
       if (!cur) { state[c][id] = item; added++; }
       else if (item.updatedAt > cur.updatedAt) { state[c][id] = item; updated++; }
     }
-    repairTree(state.tasksById);
+    repairTree(state.tasksById); repairLinks(state.tasksById);
     toast(`Merged: ${added} added, ${updated} updated`);
   }
   saveState(); render();
@@ -3015,8 +3917,12 @@ const CLOUD_META_KEY = 'planner.cloud.v1';
 const CLOUD_POLL_MS = 20000; // costs one read while nothing has changed; the free plan has 50,000 a day
 const CLOUD_MAX_ITEM = 900000; // Firestore documents can hold 1 MiB
 function loadCloud() {
-  const d = { email: '', userId: null, signedIn: false, signedOut: false, cursor: 0, base: {}, lastSyncAt: null, lastError: null };
-  try { return { ...d, ...(JSON.parse(localStorage.getItem(CLOUD_META_KEY)) || {}) }; } catch { return d; }
+  const d = { email: '', userId: null, signedIn: false, signedOut: false, cursor: 0, base: {}, lastSyncAt: null, lastError: null, kinds: 0 };
+  let c = d;
+  try { c = { ...d, ...(JSON.parse(localStorage.getItem(CLOUD_META_KEY)) || {}) }; } catch {}
+  // An older version of this page skipped the kinds of items it did not know. Read everything once more to pick those up.
+  if (c.kinds !== COLLECTIONS.length) { c.kinds = COLLECTIONS.length; c.cursor = 0; }
+  return c;
 }
 let cs = loadCloud();
 function saveCloud() {
@@ -3115,9 +4021,9 @@ function dropGoogleDuplicates() {
   }
   if (!Object.keys(remap).length) return;
   const fix = (o, f) => { if (o[f] && remap[o[f]]) o[f] = remap[o[f]]; };
-  for (const t of allTasks()) { fix(t, 'parentId'); fix(t, 'meetingId'); }
+  for (const t of allTasks()) { fix(t, 'parentId'); fix(t, 'meetingId'); if (t.dependsOn) t.dependsOn = [...new Set(t.dependsOn.map(id => remap[id] || id))].filter(id => id !== t.id); }
   for (const l of Object.values(state.logsById)) fix(l, 'taskId');
-  repairTree(state.tasksById);
+  repairTree(state.tasksById); repairLinks(state.tasksById);
 }
 
 /* One sync: download what is new, merge, upload what changed here. */
@@ -3161,7 +4067,7 @@ function applyRows({ rows, cursor }) {
     state[c][r.id] = local && changedHere.has(k) ? mergeItem(c, local, remote) : remote;
     if (!local && !remote.googleId) cloudFresh.set(r.id, Date.now());
   }
-  repairTree(state.tasksById);
+  repairTree(state.tasksById); repairLinks(state.tasksById);
   // A repair is a local fix, not an edit, so it is not uploaded.
   for (const [k, , item] of allItems()) if (!changedHere.has(k) && cs.base[k]) cs.base[k][0] = hashOf(item);
   dropGoogleDuplicates();
@@ -3981,6 +4887,7 @@ document.getElementById('search').addEventListener('input', e => {
 let renderWaiting = false;
 function renderSoon() {
   const a = document.activeElement;
+  if (flowDrag) { renderWaiting = true; return; }
   if (a && a.closest('#view') && a.matches('input:not([type=checkbox]), textarea, select')) { renderWaiting = true; return; }
   render();
 }
@@ -3989,8 +4896,12 @@ function render() {
   renderWaiting = false;
   const view = document.getElementById('view');
   const focusedId = document.activeElement && document.activeElement.closest && document.activeElement.closest('.inline-add') ? 'inline' : null;
-  renderTabs(); renderBanner(); renderSyncBtn(); renderCloudBtn();
+  const active = document.activeElement, keep = active && active.dataset && active.dataset.keep, caret = keep ? active.selectionStart : 0;
+  renderBanner(); renderSyncBtn(); renderCloudBtn();
   let content;
+  index = buildIndex();
+  try {
+  renderTabs();
   if (search) content = renderSearch();
   else switch (ui.tab) {
     case 'today': content = renderToday(); break;
@@ -4004,17 +4915,22 @@ function render() {
     case 'tasks': content = renderAllTasks(); break;
     case 'routines': content = renderRoutines(); break;
     case 'progress': content = renderProgress(); break;
+    case 'templates': content = renderTemplates(); break;
     case 'bin': content = renderBin(); break;
     case 'backup': content = renderBackup(); break;
     default: ui.tab = 'today'; content = renderToday();
   }
+  } finally { index = null; }
   const viewKey = search ? 'search' : ui.tab;
   const oldFlow = viewKey === lastView && view.querySelector('.flow-scroll');
+  const oldKey = oldFlow ? oldFlow.closest('.flow').dataset.key : null;
   const flowLeft = oldFlow ? oldFlow.scrollLeft : 0, flowTop = oldFlow ? oldFlow.scrollTop : 0;
   view.replaceChildren(...[content].flat());
   const newFlow = view.querySelector('.flow-scroll');
   if (newFlow) { newFlow.scrollLeft = flowLeft; newFlow.scrollTop = flowTop; } else flowFull = false;
   document.documentElement.classList.toggle('flow-open', flowFull);
+  if (newFlow) afterFlow(oldKey !== newFlow.closest('.flow').dataset.key);
+  if (keep) { const again = view.querySelector(`[data-keep="${keep}"]`); if (again) { again.focus({ preventScroll: true }); again.setSelectionRange(caret, caret); } }
   view.classList.toggle('enter', viewKey !== lastView);
   lastView = viewKey;
   if (flashId) { const id = flashId; setTimeout(() => { if (flashId === id) flashId = null; }, 50); }
@@ -4023,7 +4939,11 @@ function render() {
 
 // Keyboard: "/" to search, "n" for quick add.
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && flowFull && !document.getElementById('dlg').open && !e.target.closest('input, textarea, select')) { flowFull = false; render(); return; }
+  if (e.key === 'Escape' && flowFull && !flowLink && !flowPicking && !document.getElementById('dlg').open && !e.target.closest('input, textarea, select')) { flowFull = false; render(); return; }
+  if (e.key === 'Escape' && (flowLink || flowPicking) && !document.getElementById('dlg').open && !e.target.closest('input, textarea, select')) { flowLink = null; flowPicking = false; flowPicked.clear(); render(); return; }
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && /^[zy]$/i.test(e.key) && !document.getElementById('dlg').open && !e.target.closest('input:not([type=checkbox]), textarea')) {
+    e.preventDefault(); if (e.key.toLowerCase() === 'y' || e.shiftKey) redo(); else undo(); return;
+  }
   if (e.target.closest('input, textarea, select') || document.getElementById('dlg').open || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === '/') { e.preventDefault(); document.getElementById('search').focus(); }
   else if (e.key === 'n') { e.preventDefault(); openQuickAdd(); }

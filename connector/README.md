@@ -7,7 +7,7 @@ A small service that lets Claude read, add, change and move tasks in the planner
 - **Your Google sign-in is the only way in.** When Claude connects, you sign in with Google. The published [`firestore.rules`](../firestore.rules) accept only your account, so anyone else is refused.
 - **There is no master key.** The connector acts as you, through the same rules as the website. It has no service account key and no secret of its own, so nothing here has to be kept out of the repository.
 - **Sign-ins go only to Claude.** Any other app is refused before it can ask you anything.
-- **Few abilities.** It can read tasks with their details, add a task, change a task, and reorganize tasks (another section, under another task, or another order). It has no tool to delete, or to read the Notes tab, events, routines or the problem log.
+- **Few abilities.** It can read tasks with their details, add a task, change a task, link a task to one that has to be done first, and reorganize tasks (another section, under another task, or another order). It has no tool to delete, or to read the Notes tab, events, routines or the problem log.
 - **What is stored.** Cloudflare KV holds the sign-in, encrypted with a key that only Claude's token can unlock. Tasks are never stored or logged there. A sign-in ends after 30 days without use.
 
 ## What could still go wrong
