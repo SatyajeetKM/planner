@@ -567,6 +567,23 @@
   .plan-item { display: block; width: 100%; text-align: left; border: 1px solid var(--line); border-left: 3px solid var(--line2); border-radius: 9px; background: var(--panel2); padding: 7px 9px; margin-top: 6px; cursor: grab; } .plan-item b { font-weight: 600; font-size: 14px; display: block; overflow-wrap: anywhere; } .plan-item .path { display: block; } .plan-item:hover { border-color: var(--accent); }
   :is(.plan-item, .tg-block, .board-card, .tl-bar) { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .dragging { opacity: .45; }
 
+  /* Weekly review, health check, waiting for */
+  :root { --o-work: #6366f1; --o-personal: #0d9488; --o-inbox: #94a3b8; } .o-work { background: var(--o-work); } .o-personal { background: var(--o-personal); } .o-inbox { background: var(--o-inbox); }
+  .review-cols { container-type: normal; display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 16px; } @media (min-width: 1000px) { .review-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .pick-box { display: grid; place-items: center; width: 34px; height: 40px; margin: 0 -6px 0 -8px; cursor: pointer; }
+  .stat .delta { display: block; margin-top: 2px; } .was-done { text-decoration: line-through; color: var(--muted); } .review-due > .ih { min-width: 220px; }
+  .split { display: flex; gap: 2px; height: 12px; margin-top: 5px; } .split i { border-radius: 3px; min-width: 3px; }
+  .health-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 16px; } .health { margin: 0; border-left: 4px solid var(--line2); } .health.h-bad { border-left-color: var(--danger); } .health.h-watch { border-left-color: var(--stuck); } .health:is(.h-ok, .h-ready) { border-left-color: var(--done); }
+  .health .why { margin: 2px 0 8px; padding-left: 18px; font-size: 14px; } .health .btn { margin-top: 4px; }
+  .wait-row .title-btn { color: var(--muted); } .wait-past { margin-top: 4px; } .wait-past summary { cursor: pointer; color: var(--muted); } .wait-past div { padding: 2px 0; overflow-wrap: anywhere; }
+  .wk-chart { display: flex; gap: 4px; align-items: stretch; } .wk-col { position: relative; flex: 1; min-width: 0; border: 0; background: none; padding: 0; border-radius: 8px; } .wk-col:hover { background: var(--panel2); }
+  .wk-plot { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; height: 170px; padding-top: 22px; border-bottom: 1px solid var(--line2); } .wk-plot b { font-size: 12px; font-weight: 650; white-space: nowrap; } .wk-plot i { width: min(24px, 70%); flex: none; } .wk-plot b + i { border-radius: 4px 4px 0 0; }
+  .wk-label { display: block; font-size: 11px; color: var(--muted); padding: 5px 0; white-space: nowrap; }
+  .wk-tip { position: absolute; left: 50%; bottom: calc(100% - 14px); transform: translateX(-50%); display: none; flex-direction: column; gap: 2px; z-index: 5; padding: 8px 11px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line2); box-shadow: var(--shadow-lg); font-size: 12px; text-align: left; white-space: nowrap; pointer-events: none; }
+  .wk-tip i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; vertical-align: 3px; margin-right: 6px; } .wk-col:is(:hover, :focus-visible) .wk-tip { display: flex; } .wk-col:first-child .wk-tip { left: 0; transform: none; } .wk-col:last-child .wk-tip { left: auto; right: 0; transform: none; }
+  .wk-table { border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; } .wk-table :is(th, td) { padding: 5px 14px 5px 0; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); } .wk-table :is(th, td):first-child { text-align: left; }
+  @media (max-width: 640px) { .stats:has(.delta) { grid-template-columns: 1fr 1fr; } .wk-label { font-size: 10px; } .wk-col:nth-last-child(even) .wk-label { visibility: hidden; } .list-row.wait-row .meta { padding-left: 0; } .wait-row .meta .btn, .list-row.detailed .meta > .btn { min-height: 34px; } }
+
   /* Board */
   .board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
   .board-col { background: var(--bg2); border-radius: var(--radius); padding: 10px; min-height: 180px; min-width: 0; } .board-col h3 { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 2px 4px 8px; } .board-col.drop { outline: 2px dashed var(--accent); outline-offset: -2px; }
@@ -703,10 +720,10 @@
    Links are built with document.createElement('a') and only https:// is allowed.
    ===================================================================== */
 
-const SCHEMA_VERSION = 4; // 2 adds eventsById (calendar), 3 adds templatesById, 4 adds experimentsById and decisionsById. Older backups import as-is.
+const SCHEMA_VERSION = 5; // 2 adds eventsById (calendar), 3 adds templatesById, 4 adds experimentsById and decisionsById, 5 adds reviewsById. Older backups import as-is.
 const STORAGE_KEY = 'planner.data.v1';
 const UI_KEY = 'planner.ui.v1';
-const COLLECTIONS = ['tasksById', 'routinesById', 'logsById', 'notesById', 'eventsById', 'templatesById', 'experimentsById', 'decisionsById'];
+const COLLECTIONS = ['tasksById', 'routinesById', 'logsById', 'notesById', 'eventsById', 'templatesById', 'experimentsById', 'decisionsById', 'reviewsById'];
 const SECTIONS = { inbox: 'Inbox', personal: 'Personal', work: 'Work' };
 const STATUSES = { todo: 'To do', doing: 'Doing', stuck: 'Stuck', done: 'Done' };
 const PRIORITIES = { high: 'High', medium: 'Medium', low: 'Low' };
@@ -725,6 +742,7 @@ const PROJECT_COLORS = { red: '#e5484d', orange: '#e8833a', yellow: '#d9a514', g
 const SEVERITIES = { low: 'Low', medium: 'Medium', high: 'High', critical: 'Critical' };
 const OUTCOMES = { open: 'Not finished', worked: 'Worked', failed: "Didn't work", unclear: 'Unclear' };
 const DECISION_STATES = { open: 'Still to decide', made: 'Decided', dropped: 'No longer valid' };
+const REVIEW_FROM = '2026-12-31'; // postponed dates, waiting times and stuck times are noted since then
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 /* ---------- Date helpers (local dates as YYYY-MM-DD) ---------- */
@@ -782,6 +800,7 @@ function newRoutine(fields) { return normalizeRoutine({ ...baseItem(), ...fields
 function newLog(fields) { return normalizeLog({ ...baseItem(), ...fields }); }
 function newExperiment(fields) { return normalizeExperiment({ ...baseItem(), ...fields }); }
 function newDecision(fields) { return normalizeDecision({ ...baseItem(), ...fields }); }
+function newReview(fields) { return normalizeReview({ ...baseItem(), ...fields }); }
 function newNote(fields) { return normalizeNote({ ...baseItem(), ...fields }); }
 function newEvent(fields) { return normalizeEvent({ ...baseItem(), ...fields }); }
 function newTemplate(fields) { return normalizeTemplate({ ...baseItem(), ...fields }); }
@@ -795,6 +814,7 @@ const timeOrNull = v => (typeof v === 'string' && /^\d{2}:\d{2}$/.test(v) ? v : 
 const cleanBlocks = v => (Array.isArray(v) ? v : []).filter(b => b && /^[a-v0-9]{5,100}$/.test(b.id) && isDateKey(b.date) && timeOrNull(b.start) && timeOrNull(b.end) && b.end > b.start)
   .map(b => ({ id: b.id, date: b.date, start: b.start, end: b.end, ...(b.google === true ? { google: true } : {}) })).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
 const minutesOrNull = v => (typeof v === 'number' && v >= 1 && v <= 60000 ? Math.round(v) : null);
+const dayList = (v, make) => (Array.isArray(v) ? v : []).filter(x => x && typeof x === 'object').map(make).filter(Boolean).slice(-50);
 const strList = v => (Array.isArray(v) ? v.filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean) : []);
 // Returns a normalised https:// URL, or null for anything else (javascript:, data:, http:, junk).
 function safeUrl(v) {
@@ -839,6 +859,14 @@ function normalizeTask(raw) {
   // Minutes of focus sessions per day. Exists only on tasks that had one.
   const log = t.timeLog && typeof t.timeLog === 'object' ? Object.entries(t.timeLog).filter(([k, v]) => isDateKey(k) && minutesOrNull(v)) : [];
   if (log.length) t.timeLog = Object.fromEntries(log.map(([k, v]) => [k, minutesOrNull(v)])); else delete t.timeLog;
+  // What happened to it, written by trackTask(). These too exist only on tasks that have some.
+  t.dueMoves = dayList(t.dueMoves, m => (isDateKey(m.on) && isDateKey(m.from) && isDateKey(m.to) ? { on: m.on, from: m.from, to: m.to } : null)); if (!t.dueMoves.length) delete t.dueMoves;
+  t.waits = dayList(t.waits, w => { // one entry for each time it waited. The last one has no `until` while it still waits.
+    const asked = dayList(w.asked, a => (isDateKey(a.on) ? { on: a.on, ...(str(a.note) ? { note: a.note } : {}) } : null));
+    return str(w.for) ? { for: w.for, ...(str(w.who) ? { who: w.who } : {}), ...(isDateKey(w.since) ? { since: w.since } : {}), ...(isDateKey(w.until) ? { until: w.until } : {}), ...(asked.length ? { asked } : {}) } : null;
+  }); if (!t.waits.length) delete t.waits;
+  if (!t.waitingOn.trim() || !str(t.waitingWho).trim()) delete t.waitingWho; else t.waitingWho = t.waitingWho.trim();
+  if (t.status !== 'stuck' || !isDateKey(t.stuckSince)) delete t.stuckSince;
   t.googleId = str(t.googleId) || null; t.googleListId = str(t.googleListId) || null; t.googleSyncedAt = isoOrNull(t.googleSyncedAt);
   return t;
 }
@@ -897,6 +925,13 @@ function normalizeDecision(raw) {
   d.tags = [...new Set(strList(d.tags).map(x => x.toLowerCase()))]; d.links = cleanLinks(d.links);
   return d;
 }
+function normalizeReview(raw) {
+  const x = { well: '', change: '', ...raw, ...normalizeCommon(raw) };
+  x.week = keyOrNull(x.week) || dateKey(new Date(x.createdAt)); x.well = str(x.well); x.change = str(x.change);
+  x.picks = [...new Set(strList(x.picks))]; x.doneAt = isoOrNull(x.doneAt);
+  x.numbers = x.numbers && typeof x.numbers === 'object' ? Object.fromEntries(Object.entries(x.numbers).filter(([k, v]) => !UNSAFE_KEYS.has(k) && Number.isFinite(v))) : null;
+  return x;
+}
 function normalizeNote(raw) {
   const n = { ...NOTE_DEFAULTS, ...raw, ...normalizeCommon(raw) };
   n.title = str(n.title); n.body = str(n.body); n.links = cleanLinks(n.links); n.pinned = n.pinned === true;
@@ -940,7 +975,7 @@ function normalizeTemplate(raw) {
 const NORMALIZERS = {
   tasksById: normalizeTask, routinesById: normalizeRoutine,
   logsById: normalizeLog, notesById: normalizeNote, eventsById: normalizeEvent, templatesById: normalizeTemplate,
-  experimentsById: normalizeExperiment, decisionsById: normalizeDecision,
+  experimentsById: normalizeExperiment, decisionsById: normalizeDecision, reviewsById: normalizeReview,
 };
 
 /* ---------- Storage layer (the cloud section below syncs it) ---------- */
@@ -952,7 +987,7 @@ function emptyState() {
 function migrate(raw) {
   const s = emptyState();
   if (!raw || typeof raw !== 'object') return s;
-  // Versions 2 to 4 only added collections, so older data needs no conversion.
+  // Versions 2 to 5 only added collections, so older data needs no conversion.
   for (const c of COLLECTIONS) {
     const src = raw[c];
     if (!src || typeof src !== 'object') continue;
@@ -1032,20 +1067,46 @@ function saveState() {
   if (typeof scheduleCloudSync === 'function') scheduleCloudSync();
   if (typeof scheduleGoogleSync === 'function') scheduleGoogleSync();
 }
+// Notes on a changed task what the weekly review needs later: due dates moved to a later day, what it waited for and since when it is
+// stuck. connector/src/tasks.js has a copy of this function. `was` is the task before the change, `moves` false leaves the due date out.
+function trackTask(was, t, k, moves = true) {
+  if (t.status === 'stuck' && !t.stuckSince && (!was || was.status !== 'stuck')) t.stuckSince = k;
+  if (t.status !== 'stuck') delete t.stuckSince;
+  if (moves && was && was.dueDate && t.dueDate && was.dueDate !== t.dueDate && t.status !== 'done') {
+    const list = [...(t.dueMoves || [])], last = list.length && list[list.length - 1].on === k ? list.pop() : null, from = last ? last.from : was.dueDate; // several moves on one day are one
+    if (t.dueDate > from) list.push({ on: k, from, to: t.dueDate });
+    if (list.length) t.dueMoves = list.slice(-50); else delete t.dueMoves;
+  }
+  const what = (t.waitingOn || '').trim(), had = ((was && was.waitingOn) || '').trim(), waits = [...(t.waits || [])];
+  if (what !== had) {
+    const open = waits.length && !waits[waits.length - 1].until ? waits.pop() : had ? { for: had } : null;
+    // Only worded differently, or something else? The first keeps its start.
+    if (open && what && (what.toLowerCase().includes(had.toLowerCase()) || had.toLowerCase().includes(what.toLowerCase()) || open.since === k)) waits.push({ ...open, for: what });
+    else { if (open) waits.push({ ...open, until: k }); if (what) waits.push({ for: what, since: k }); }
+  }
+  const last = waits[waits.length - 1];
+  if (what && last && !last.until && (last.who || '') !== (t.waitingWho || '')) { const { who, ...rest } = last; waits[waits.length - 1] = t.waitingWho ? { ...rest, who: t.waitingWho } : rest; }
+  if (waits.length) t.waits = waits.slice(-50);
+  if (!what) delete t.waitingWho;
+  return t;
+}
+// The wait that is going on. A task that waited before this was noted has no start date.
+const openWait = t => (t.waits || []).find(w => !w.until) || { for: t.waitingOn, ...(t.waitingWho ? { who: t.waitingWho } : {}) };
 function upsertItem(collection, item) {
   if (!gSyncing) refreshFromStorage(); // do not overwrite what another tab just saved
   const n = NORMALIZERS[collection]({ ...item, updatedAt: nowIso() });
-  if (collection === 'tasksById') remember(state[collection][n.id], n);
+  if (collection === 'tasksById') { if (!replaying) trackTask(state[collection][n.id], n, todayKey()); remember(state[collection][n.id], n); }
   state[collection][n.id] = n;
   saveState();
   return n;
 }
 function upsertMany(collection, items) {
   if (!gSyncing) refreshFromStorage(); // do not overwrite what another tab just saved
-  const t = nowIso();
+  const t = nowIso(), isMoved = x => { const was = collection === 'tasksById' && getTask(x.id); return was && ((was.dueDate && x.dueDate > was.dueDate) || ((x.dueMoves || []).length && x.dueMoves !== was.dueMoves)); };
+  const moved = new Set(items.filter(isMoved).map(x => x.id)), under = moved.size ? new Set(items.filter(x => ancestorsOf(x).some(a => moved.has(a.id))).map(x => x.id)) : moved; // a project that moves as a whole is postponed once
   for (const item of items) {
     const n = NORMALIZERS[collection]({ ...item, updatedAt: t });
-    if (collection === 'tasksById') remember(state[collection][n.id], n);
+    if (collection === 'tasksById') { if (!replaying) trackTask(state[collection][n.id], n, todayKey(), !under.has(n.id)); remember(state[collection][n.id], n); }
     state[collection][n.id] = n;
   }
   saveState();
@@ -1115,7 +1176,8 @@ function loadUi() {
               flowFocus: {}, flowView: {}, flowShow: { links: true, dim: true, done: true, mini: true },
               side: null, density: 'comfortable', navOrder: {}, recent: [], lastTasks: 'personal', statsOpen: true, swiped: false,
               dayHours: { weekday: 420, weekend: 180 }, hoursToday: null, focusGoal: 25, focusSound: true, haveTime: 15,
-              calView: 'month', board: {}, tlZoom: 'week', tlOpen: {}, tlDone: false, tlProject: {} };
+              calView: 'month', board: {}, tlZoom: 'week', tlOpen: {}, tlDone: false, tlProject: {},
+              ageing: { stuck: 7, moves: 3 }, reviewSkipped: null };
   try { return { ...d, ...(JSON.parse(localStorage.getItem(UI_KEY)) || {}) }; } catch { return d; }
 }
 function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch {} }
@@ -1193,6 +1255,9 @@ const ICONS = {
   experiments: 'M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9',
   decisions: 'M12 21v-7M12 14L5 7M12 14l7-7M5 12V7h5M19 12V7h-5',
   solutions: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5',
+  waiting: 'M6 2h12M6 22h12M7 2v4l5 6 5-6V2M7 22v-4l5-6 5 6v4',
+  review: 'M3 5h18v16H3zM16 3v4M8 3v4M8 14l3 3 5-6',
+  health: 'M3 12h4l3-8 4 16 3-8h4',
   archive: 'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
   settings: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
   side: 'M3 4h18v16H3zM9 4v16',
@@ -1554,7 +1619,7 @@ function announceDone(was, always = true) { // was: the task as it was before it
   const free = !freed.length ? '' : freed.length === 1 ? `"${short(freed[0].title)}" can start now` : `${freed.length} tasks can start now`;
   const show = { label: 'Show', fn: () => (freed.length === 1 ? openTaskEditor(freed[0].id) : openTaskPicks('Can start now', freed)) };
   const undo = { label: 'Undo', fn: () => {
-    upsertMany('tasksById', [was, ...closed].filter(x => getTask(x.id)).map(x => ({ ...getTask(x.id), status: x.status, completedAt: x.completedAt })));
+    upsertMany('tasksById', [was, ...closed].filter(x => getTask(x.id)).map(x => ({ ...getTask(x.id), status: x.status, completedAt: x.completedAt, stuckSince: x.stuckSince })));
     render();
   } };
   if (offer) toast(`All subtasks of "${short(offer.title)}" are done${free ? `, and ${free}` : ''}`, { label: 'Complete it', fn: () => { changeStatus(getTask(offer.id), 'done'); render(); } }, undo);
@@ -1616,7 +1681,7 @@ function duplicateBranch(t) {
   const copies = list.map(x => {
     const c = { ...x, ...baseItem(), id: ids.get(x.id), parentId: ids.get(x.parentId) || x.parentId, status: 'todo', completedAt: null, focusDate: null,
       meetingId: null, googleId: null, googleListId: null, googleSyncedAt: null, dependsOn: (x.dependsOn || []).map(d => ids.get(d) || d) };
-    c.actualMinutes = null; delete c.timeLog; delete c.blocks; delete c.blocksSent; delete c.favorite;
+    c.actualMinutes = null; delete c.timeLog; delete c.blocks; delete c.blocksSent; delete c.favorite; delete c.dueMoves; delete c.waits; delete c.stuckSince;
     return c;
   });
   copies[0].title = `${t.title || 'Untitled'} (copy)`.slice(0, 500);
@@ -1691,11 +1756,11 @@ document.getElementById('themeBtn').addEventListener('click', () => {
 });
 
 /* ---------- Tabs ---------- */
-const TABS = Object.entries({ today: 'Today', inbox: 'Inbox', upcoming: 'Upcoming', calendar: 'Calendar', personal: 'Personal', work: 'Work', routines: 'Routines', templates: 'Templates',
-  notes: 'Notes', problems: 'Problems', experiments: 'Experiments', solutions: 'Solutions', decisions: 'Decisions', progress: 'Progress', archive: 'Archive', bin: 'Recycle bin', settings: 'Settings', backup: 'Backup & sync' });
+const TABS = Object.entries({ today: 'Today', inbox: 'Inbox', upcoming: 'Upcoming', calendar: 'Calendar', personal: 'Personal', work: 'Work', waiting: 'Waiting for', routines: 'Routines', templates: 'Templates',
+  notes: 'Notes', problems: 'Problems', experiments: 'Experiments', solutions: 'Solutions', decisions: 'Decisions', progress: 'Progress', review: 'Weekly review', health: 'Health check', archive: 'Archive', bin: 'Recycle bin', settings: 'Settings', backup: 'Backup & sync' });
 const TAB_NAMES = Object.fromEntries(TABS);
-const NAV_GROUPS = { Daily: ['today', 'inbox', 'upcoming', 'calendar'], Workspace: ['personal', 'work', 'routines', 'templates'],
-  Knowledge: ['notes', 'problems', 'experiments', 'solutions', 'decisions'], Insights: ['progress'], System: ['archive', 'bin', 'settings', 'backup'] };
+const NAV_GROUPS = { Daily: ['today', 'inbox', 'upcoming', 'calendar'], Workspace: ['personal', 'work', 'waiting', 'routines', 'templates'],
+  Knowledge: ['notes', 'problems', 'experiments', 'solutions', 'decisions'], Insights: ['progress', 'review', 'health'], System: ['archive', 'bin', 'settings', 'backup'] };
 const NOT_IN_MORE = ['today', 'calendar', ...Object.keys(SECTIONS)]; // these have their own place in the bar on phones
 // The pages of a group in the order chosen under Settings. A page that is new since then goes last.
 function navItems(group) {
@@ -1736,6 +1801,8 @@ function statusChips(section) {
 function tabCount(id) {
   const k = todayKey();
   if (id === 'inbox') return visibleTasks('inbox').filter(t => !t.parentId && t.status !== 'done').length;
+  if (id === 'waiting') return visibleTasks().filter(needsFollowUp).length;
+  if (id === 'review') return reviewIsDue() ? 1 : 0;
   if (id === 'routines') return liveRoutines().filter(r => isDueOn(r, k) && !r.history[k]).length;
   return 0;
 }
@@ -2958,8 +3025,9 @@ function openTaskEditor(id, openGroup) {
     dueDate: el('input', { type: 'date', value: t.dueDate || '' }),
     dueTime: el('input', { type: 'time', value: t.dueTime || '' }), startDate: el('input', { type: 'date', value: t.startDate || '' }),
     blockedBy: el('input', { type: 'text', value: t.blockedBy, placeholder: 'What is blocking this?' }),
-    waitingOn: el('input', { type: 'text', value: t.waitingOn, placeholder: 'Who or what are you waiting on?' }),
+    waitingOn: el('input', { type: 'text', value: t.waitingOn, placeholder: 'What are you waiting for?' }),
     followUpDate: el('input', { type: 'date', value: t.followUpDate || '' }),
+    who: el('input', { type: 'text', value: t.waitingWho || '', maxlength: 200, placeholder: 'Person or source' }), since: el('input', { type: 'date', value: openWait(t).since || '', max: todayKey() }),
     focus: el('input', { type: 'checkbox', checked: t.focusDate === todayKey() }),
     favorite: el('input', { type: 'checkbox', checked: t.favorite === true }),
     links: linksInput(t.links),
@@ -2988,9 +3056,10 @@ function openTaskEditor(id, openGroup) {
       status: f.status.value, priority: f.priority.value,
       dueDate: f.dueDate.value || (f.dueTime.value ? dayForTime(f.dueTime.value) : null), dueTime: f.dueTime.value, startDate: f.startDate.value || undefined, blockedBy: f.blockedBy.value.trim(),
       waitingOn: f.waitingOn.value.trim(), followUpDate: f.followUpDate.value || null, dependsOn: blockers.ids(), color,
-      links: readLinks(f.links),
+      links: readLinks(f.links), waitingWho: f.who.value,
     };
     const fresh = getTask(t.id);
+    if (t.waitingOn && f.since.value && f.since.value !== openWait(t).since) changes.waits = [...(fresh.waits || []).filter(w => w.until), { ...openWait(fresh), since: f.since.value }];
     changes.estimateMinutes = estimate.read(fresh.estimateMinutes);
     if (spent.read(t.actualMinutes) !== t.actualMinutes) changes.actualMinutes = spent.read(t.actualMinutes);
     const othersFocused = focusTasks().filter(x => x.id !== t.id).length;
@@ -3028,7 +3097,7 @@ function openTaskEditor(id, openGroup) {
       () => [((n = blockers.ids().filter(x => isOpen(getTask(x))).length) => (n ? `Blocked by ${n} task${n === 1 ? '' : 's'}` : null))(), say('Blocked by', f.blockedBy.value), say('Waiting on', f.waitingOn.value), f.followUpDate.value ? `Follow up ${fmtDate(f.followUpDate.value)}` : null],
       blockers.box, field('Blocked by something else', f.blockedBy),
       unlockedBy(t).length ? el('div', { class: 'field' }, el('span', {}, 'Waiting for this task'), unlockedBy(t).map(x => el('button', { type: 'button', class: 'note-line', onclick: () => { save(); openTaskEditor(x.id); } }, x.title || 'Untitled'))) : null,
-      el('div', { class: 'two' }, field('Waiting on', f.waitingOn), field('Follow-up date', f.followUpDate))),
+      el('div', { class: 'two' }, field('Waiting on', f.waitingOn), field('From whom', f.who), t.waitingOn ? field('Waiting since', f.since) : null, field('Follow-up date', f.followUpDate))),
     foldBox('info', 'Notes and links', !!(t.notes || t.links.length || meeting),
       () => [f.notes.value.trim() ? short(f.notes.value.trim().split('\n')[0]) : null, linkCount() ? `${linkCount()} link${linkCount() === 1 ? '' : 's'}` : null],
       field('Notes', f.notes), field('Links', f.links), linkList(t.links),
@@ -3049,6 +3118,7 @@ function openTaskEditor(id, openGroup) {
       el('div', { class: 'row', style: 'margin-top:10px' },
         el('button', { class: 'btn small', type: 'button', onclick: () => { save(); const c = duplicateBranch(getTask(t.id)); closeDialog(); toastUndo(`Duplicated "${short(t.title)}"`, { label: 'Open', fn: () => openTaskEditor(c.id) }); render(); } }, 'Duplicate'),
         el('button', { class: 'btn small', type: 'button', onclick: () => { save(); render(); openSaveTemplate(t.id); } }, icon('templates'), 'Save as template')),
+      (t.dueMoves || []).length ? el('p', { class: 'small muted' }, `Postponed ${t.dueMoves.length === 1 ? 'once' : `${t.dueMoves.length} times`}: ${t.dueMoves.slice(-5).map(m => `${fmtDate(m.from)} to ${fmtDate(m.to)}`).join(', ')}`) : null,
       el('p', { class: 'small muted' }, `Created ${ctime} · Updated ${utime}`)),
   ], [
     el('div', { class: 'left' },
@@ -3359,13 +3429,15 @@ function todayHint(t, listed) {
   const next = nextStepOf(t);
   return next && !listed.has(next.id) ? `Next step: ${next.title || 'Untitled'}` : null;
 }
-function changeDates(was, field, changes) {
+// followed: moving the follow-up date also notes that you followed up today.
+function changeDates(was, field, changes, followed = false) {
+  if (followed && changes.followUpDate) changes = { ...changes, waits: withFollowUp(was) };
   // A task moved to another day is no longer one of today's top tasks.
   upsertItem('tasksById', { ...was, ...changes, ...(field === 'dueDate' && changes.dueDate ? { focusDate: null } : {}) });
   render();
   toast(changes[field] ? `${field === 'dueDate' ? 'Moved to' : 'Follow up on'} ${fmtDate(changes[field])}` : 'Saved', { label: 'Undo', fn: () => {
     const now = getTask(was.id);
-    if (now) upsertItem('tasksById', { ...now, dueDate: was.dueDate, dueTime: was.dueTime, startDate: was.startDate, focusDate: was.focusDate, waitingOn: was.waitingOn, followUpDate: was.followUpDate });
+    if (now) upsertItem('tasksById', { ...now, dueDate: was.dueDate, dueTime: was.dueTime, startDate: was.startDate, focusDate: was.focusDate, waitingOn: was.waitingOn, waitingWho: was.waitingWho, followUpDate: was.followUpDate, waits: was.waits });
     render();
   } });
 }
@@ -3400,14 +3472,14 @@ function endSwipe(act) {
 viewBox.addEventListener('touchend', () => endSwipe(true));
 viewBox.addEventListener('touchcancel', () => endSwipe(false));
 // A small menu that moves one of a task's dates. extra maps more choices to what they change (null opens the editor).
-function dateMenu(t, label, field, extra) {
+function dateMenu(t, label, field, extra, followed = field === 'followUpDate') {
   const k = todayKey();
   const days = { 1: 'Tomorrow', 3: 'In 3 days', 7: 'In a week' };
   return el('select', { class: 'btn small date-menu', 'aria-label': `${label}: ${t.title || 'Untitled'}`, onchange: e => {
     const v = e.target.value, was = getTask(t.id);
     const changes = days[v] ? { [field]: addDays(k, Number(v)) } : extra[v];
     if (!changes) { render(); openTaskEditor(t.id); return; }
-    changeDates(was, field, changes);
+    changeDates(was, field, changes, followed);
   } }, el('option', { value: '', selected: true, disabled: true, hidden: true }, label), options(days), options(Object.fromEntries(Object.keys(extra).map(x => [x, x]))));
 }
 function starButton(t) {
@@ -3630,11 +3702,11 @@ function renderToday() {
     const staleCard = el('div', { class: 'card' }, el('h3', { class: 'ih' }, icon('upcoming'), 'Going stale'),
       el('div', { class: 'muted small' }, `Open tasks nobody has touched in ${STALE_DAYS}+ days. Do, reschedule or delete them.`));
     for (const t of stale.slice(0, 5)) staleCard.append(listRow(t, false, true));
-    if (stale.length > 5) staleCard.append(el('div', { class: 'muted small', style: 'padding:6px 8px' }, `and ${stale.length - 5} more`));
+    staleCard.append(el('button', { class: 'btn small', style: 'margin:8px', onclick: () => { healthView = 'tasks'; goTab('health'); } }, stale.length > 5 ? `${stale.length - 5} more in the health check` : 'Sort them out'));
     later.push(staleCard);
   }
   later.push(overallCard);
-  return el('div', { class: 'today' }, hero, el('div', { class: 'today-cols' },
+  return el('div', { class: 'today' }, hero, reviewIsDue() ? reviewCard() : null, el('div', { class: 'today-cols' },
     el('div', { class: 't-now' }, focus ? focusCard(focus, choices, shownIds) : null, taskCard),
     el('div', { class: 't-aside' }, timeCard(load), schedCard, miniCalendar(k), routCard, quickNoteCard()),
     el('div', { class: 't-later' }, later)));
@@ -3836,6 +3908,8 @@ function renderSettings() {
       el('p', { class: 'small muted', style: 'margin:4px 0 12px' }, 'The time you have for tasks and meetings together. The Today page compares your plan with it, and you can change a single day there.'),
       el('label', { class: 'row' }, el('input', { type: 'checkbox', checked: ui.focusSound, onchange: e => { ui.focusSound = e.target.checked; saveUi(); } }), 'Play a sound when a focus countdown ends')),
     autoCompleteCard(),
+    el('div', { class: 'card' }, el('h3', {}, 'Health check'), [['stuck', 'Stuck for too long after', [3, 5, 7, 14, 21, 30], 'days'], ['moves', 'Postponed too often after', [1, 2, 3, 5, 10], 'times']].map(([key, label, list, unit]) => el('div', { class: 'bar-row' }, el('span', { class: 'label' }, label),
+      el('select', { 'aria-label': label, onchange: e => { ui.ageing = { ...ui.ageing, [key]: +e.target.value }; saveUi(); render(); } }, list.map(n => el('option', { value: n, selected: n === ui.ageing[key] }, n === 1 ? 'once' : `${n} ${unit}`)))))),
     el('div', { class: 'card' }, el('div', { class: 'row spread' }, el('h3', { style: 'margin:0' }, 'Order of the menu'),
       Object.keys(ui.navOrder).length ? el('button', { class: 'btn small', onclick: () => { ui.navOrder = {}; saveUi(); render(); } }, 'Reset') : null),
       Object.keys(NAV_GROUPS).filter(g => NAV_GROUPS[g].length > 1).map(g => [el('div', { class: 'period-title' }, g), navItems(g).map((id, i, ids) =>
@@ -4309,7 +4383,16 @@ function shiftTask(id, days) {
   const t = getTask(id), k = todayKey();
   if (!t || !days) return;
   const list = branchOf(t).filter(x => (x === t || x.status !== 'done') && (x.startDate || x.dueDate));
-  upsertMany('tasksById', list.map(x => ({ ...x, ...(x.startDate ? { startDate: addDays(x.startDate, days) } : {}), ...(x.dueDate ? { dueDate: addDays(x.dueDate, days), focusDate: x.focusDate === k && addDays(x.dueDate, days) > k ? null : x.focusDate } : {}) })));
+  const items = list.map(x => ({ ...x, ...(x.startDate ? { startDate: addDays(x.startDate, days) } : {}), ...(x.dueDate ? { dueDate: addDays(x.dueDate, days), focusDate: x.focusDate === k && addDays(x.dueDate, days) > k ? null : x.focusDate } : {}) }));
+  // A project without a due date that moves as a whole is postponed once, too: noted on the project, not on each of its steps.
+  const [due] = t.dueDate || childrenOf(t.id).length === 0 ? [] : list.map(x => x.dueDate).filter(Boolean).sort();
+  if (due) {
+    const past = [...(t.dueMoves || [])], last = past.length && past[past.length - 1].on === k ? past.pop() : null, from = last ? last.from : due, to = addDays(due, days);
+    const own = items.find(x => x.id === t.id) || { ...t };
+    own.dueMoves = to > from ? [...past, { on: k, from, to }] : past;
+    if (!items.includes(own)) items.push(own);
+  }
+  upsertMany('tasksById', items);
   render(); toastUndo(`Moved "${short(t.title)}"${list.length > 1 ? ` and ${list.length - 1} more` : ''} by ${Math.abs(days)} day${Math.abs(days) === 1 ? '' : 's'} ${days > 0 ? 'later' : 'earlier'}`);
 }
 function renderTimeline(section) {
@@ -4919,6 +5002,284 @@ function openExport(logs, back) {
     el('p', { class: 'small muted' }, 'Names of your tasks and projects are left out.')], el('button', { class: 'btn', onclick: () => leaveTo(back) }, 'Cancel'));
 }
 
+/* ---------- Waiting for: everything that depends on someone else ----------
+   t.waitingOn says what, t.waitingWho from whom. t.waits holds one entry for each wait, kept up to date by trackTask(). */
+const waitDays = t => { const { since } = openWait(t); return since ? daysBetween(since, todayKey()) : null; };
+const daysText = n => (n === 0 ? 'today' : plural(n, 'day'));
+const inDays = k => { const n = daysBetween(todayKey(), k); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n > 0 ? `in ${n} days` : `${plural(-n, 'day')} ago`; };
+// The waits of t with a follow-up of today added to the open one.
+const withFollowUp = (t, note = '') => { const w = openWait(t); return [...(t.waits || []).filter(x => x.until), { ...w, asked: [...(w.asked || []), { on: todayKey(), note }] }]; };
+function endWait(id) {
+  const t = getTask(id);
+  upsertItem('tasksById', { ...t, waitingOn: '', followUpDate: null });
+  closeDialog(); render();
+  toastUndo(isNextAction(getTask(id)) ? `"${short(t.title)}" can go on` : `"${short(t.title)}" no longer waits for someone`);
+}
+function openFollowUp(id) {
+  const t = getTask(id), w = openWait(t);
+  const note = el('input', { type: 'text', placeholder: 'For example: promised it for Friday', maxlength: 500 }), next = el('input', { type: 'date', value: addDays(todayKey(), 7) });
+  openDialog('Followed up', [
+    el('p', { style: 'margin:0 0 12px' }, el('b', {}, t.title || 'Untitled'), el('span', { class: 'path', style: 'display:block' }, [t.waitingOn, t.waitingWho].filter(Boolean).join(' · '))),
+    field('What did they say? (optional)', note), field('Follow up again on', next),
+    el('div', { class: 'row', style: 'margin:-6px 0 12px' }, [[1, 'Tomorrow'], [3, 'In 3 days'], [7, 'In a week'], [14, 'In 2 weeks']].map(([n, label]) => el('button', { type: 'button', class: 'btn small', onclick: () => { next.value = addDays(todayKey(), n); } }, label))),
+    askedList(w)], [
+    el('div', { class: 'left' }, el('button', { class: 'btn', onclick: () => endWait(id) }, icon('check'), 'It arrived')),
+    el('button', { class: 'btn', onclick: closeDialog }, 'Cancel'),
+    el('button', { class: 'btn primary', onclick: () => {
+      const now = getTask(id);
+      upsertItem('tasksById', { ...now, waits: withFollowUp(now, note.value.trim()), followUpDate: next.value || null });
+      closeDialog(); render(); toastUndo(next.value ? `Saved. Next follow-up ${fmtDate(next.value)}` : 'Saved');
+    } }, 'Save')]);
+}
+const askedList = w => ((w.asked || []).length ? el('details', { class: 'small wait-past' }, el('summary', {}, `Followed up ${w.asked.length === 1 ? 'once' : `${w.asked.length} times`}`),
+  w.asked.map(a => el('div', {}, el('b', {}, fmtDate(a.on)), a.note ? ` ${a.note}` : ''))) : null);
+function openDelegate(id) {
+  const t = getTask(id), who = el('input', { type: 'text', value: t.waitingWho || '', maxlength: 200 }), what = el('input', { type: 'text', value: t.waitingOn, placeholder: 'For example: the calibration data', maxlength: 500 }), date = el('input', { type: 'date', value: t.followUpDate || addDays(todayKey(), 7) });
+  openDialog('Hand it to someone', [el('p', { style: 'margin:0 0 12px' }, el('b', {}, t.title || 'Untitled')), el('p', { class: 'small muted', style: 'margin:0 0 12px' }, 'This only notes it here. Telling them is up to you.'),
+    field('Who does it?', who), field('What do you wait for? (optional)', what), field('Follow up on', date)], [
+    el('button', { class: 'btn', onclick: closeDialog }, 'Cancel'),
+    el('button', { class: 'btn primary', onclick: () => {
+      if (!who.value.trim() && !what.value.trim()) { toast('Say who does it'); who.focus(); return; }
+      upsertItem('tasksById', { ...getTask(id), waitingOn: what.value.trim() || 'Their answer', waitingWho: who.value.trim(), followUpDate: date.value || null });
+      closeDialog(); render(); toastUndo(`"${short(t.title)}" is now under Waiting for`);
+    } }, 'Save')]);
+}
+function waitRow(t) {
+  const w = openWait(t), n = waitDays(t), late = needsFollowUp(t);
+  return el('div', { class: 'list-row wait-row', 'data-task': t.id },
+    el('div', { class: 'grow' }, el('span', { class: 'hint', style: 'margin:0' }, [t.waitingOn, t.waitingWho ? `from ${t.waitingWho}` : null].filter(Boolean).join(' ')),
+      el('button', { class: 'title-btn small', style: 'padding:0', onclick: () => openTaskEditor(t.id, 'wait') }, t.title || 'Untitled'),
+      el('span', { class: 'path' }, [SECTIONS[t.section], pathText(t)].filter(Boolean).join(' › ')), askedList(w)),
+    el('span', { class: 'meta' },
+      el('span', { class: 'tag', title: w.since ? `Since ${fmtDate(w.since)}` : 'Open the task to add when it started' }, n === null ? 'Start not recorded' : n === 0 ? 'Since today' : `Waiting ${plural(n, 'day')}`),
+      t.followUpDate ? el('span', { class: `tag${late ? ' overdue' : ''}` }, late && t.followUpDate < todayKey() ? `Follow-up was due ${inDays(t.followUpDate)}` : `Follow up ${inDays(t.followUpDate)}`) : null,
+      el('button', { class: 'btn small', onclick: () => openFollowUp(t.id) }, 'Followed up'),
+      dateMenu(t, t.followUpDate ? 'Snooze' : 'Remind me', 'followUpDate', { 'Pick a date…': null }, false),
+      el('button', { class: 'btn small', onclick: () => endWait(t.id) }, icon('check'), 'It arrived')));
+}
+function renderWaitingFor() {
+  const list = visibleTasks().filter(t => t.status !== 'done' && t.waitingOn).sort((a, b) => (a.followUpDate || '9999').localeCompare(b.followUpDate || '9999') || (waitDays(b) ?? 1e6) - (waitDays(a) ?? 1e6));
+  const past = allTasks().filter(t => !t.deletedAt).flatMap(t => (t.waits || []).filter(w => w.until).map(w => ({ t, w }))).sort((a, b) => b.w.until.localeCompare(a.w.until)).slice(0, 30);
+  const part = (label, tasks) => (tasks.length ? el('div', { class: 'card' }, el('h3', {}, `${label} · ${tasks.length}`), tasks.map(waitRow)) : null);
+  return [el('h2', { style: 'margin-bottom:4px' }, TAB_NAMES.waiting), el('p', { class: 'muted small', style: 'margin:0 0 12px' }, 'Tasks that wait for a person or for something from outside. To add one, fill in "Waiting on" in a task.'),
+    list.length ? null : emptyCard('waiting', 'You are not waiting for anything.'),
+    part('Follow up now', list.filter(needsFollowUp)), part('Follow up later', list.filter(t => t.followUpDate && !needsFollowUp(t))), part('No follow-up date', list.filter(t => !t.followUpDate)),
+    past.length ? el('details', { class: 'card' }, el('summary', {}, `No longer waiting · ${past.length}`), past.map(({ t, w }) => el('div', { class: 'pick-row' }, el('div', { class: 'grow' },
+      el('div', {}, [w.for, w.who ? `from ${w.who}` : null].filter(Boolean).join(' ')), el('button', { class: 'title-btn path', style: 'padding:0', onclick: () => openTaskEditor(t.id) }, t.title || 'Untitled'), askedList(w)),
+    el('span', { class: 'small muted' }, `${w.since ? `${daysBetween(w.since, w.until) ? plural(daysBetween(w.since, w.until), 'day') : 'Same day'}, ` : ''}ended ${fmtDate(w.until)}`)))) : null].filter(Boolean);
+}
+
+/* ---------- Health check: how each project is doing, and tasks that were forgotten ----------
+   Like isStale(), nothing that is due today or later counts as forgotten: it has its day. */
+const HEALTH = { bad: ['Needs help', 'danger'], watch: ['Watch', 'stuck'], ok: ['On track', 'done'], fresh: ['Not started', 'todo'], ready: ['Ready to complete', 'done'] };
+const touchedOn = t => dateKey(new Date(t.updatedAt));
+const hasItsDay = t => !!t.dueDate && t.dueDate >= todayKey();
+const stuckDays = t => (t.status === 'stuck' ? daysBetween(t.stuckSince || touchedOn(t), todayKey()) : 0);
+const movedOften = t => (t.dueMoves || []).length > ui.ageing.moves;
+const openProjects = () => visibleTasks().filter(t => isProject(t) && t.status !== 'done' && childrenOf(t.id).length);
+function healthOf(p) {
+  const k = todayKey(), steps = branchOf(p), open = steps.filter(t => t.status !== 'done'), under = open.filter(t => t !== p), why = [];
+  const last = steps.map(touchedOn).sort().pop(), idle = daysBetween(last, k), ready = readyToClose(p);
+  const able = open.filter(t => isNextAction(t) && t.status !== 'stuck'), next = rankNext(able)[0] || null, none = !next && !ready;
+  if (ready) why.push([0, 'All steps are done. Check it, then complete it.']);
+  if (isOverdue(p)) why.push([2, `Its due date was ${inDays(p.dueDate)}`]);
+  if (none) why.push([2, 'No next action: every open step is blocked, stuck or waiting']);
+  if (idle >= STALE_DAYS && !open.some(hasItsDay)) why.push([2, `Nothing happened for ${idle} days`]);
+  const stuck = under.filter(t => t.status === 'stuck'), long = stuck.filter(t => stuckDays(t) > ui.ageing.stuck);
+  if (long.length) why.push([2, `${plural(long.length, 'step')} stuck for more than ${ui.ageing.stuck} days`]); else if (stuck.length) why.push([1, `${plural(stuck.length, 'step')} stuck`]);
+  const late = under.filter(isOverdue).length, follow = open.filter(needsFollowUp).length, often = open.filter(movedOften).length;
+  if (late) why.push([1, `${plural(late, 'step')} overdue`]);
+  if (follow) why.push([1, `${plural(follow, 'follow-up')} due`]);
+  if (often) why.push([1, `${plural(often, 'task')} postponed more than ${ui.ageing.moves} times`]);
+  const left = leftOf(p), days = hasItsDay(p) ? daysBetween(k, p.dueDate) : 99;
+  if (left && days <= 60) { const time = sum(Array.from({ length: days + 1 }, (_, i) => hoursOn(addDays(k, i)))); if (left > time) why.push([1, `About ${durText(left)} of work left, but only ${durText(time)} until it is due`]); }
+  const worst = Math.max(0, ...why.map(w => w[0])), begun = steps.some(t => t.status === 'done' || t.status === 'doing');
+  return { p, next, none, last, idle, why: why.sort((a, b) => b[0] - a[0]).map(w => w[1]), state: worst === 2 ? 'bad' : worst ? 'watch' : ready ? 'ready' : begun ? 'ok' : 'fresh' };
+}
+const healthChip = h => chipOf(...HEALTH[h.state]);
+let healthView = 'projects', healthFilter = 'all', ageAll = new Set(); // until the page is reloaded
+const AGE_GROUPS = [
+  ['stuck', () => `Stuck for more than ${ui.ageing.stuck} days`, t => stuckDays(t) > ui.ageing.stuck],
+  ['moved', () => `Postponed more than ${ui.ageing.moves} times`, movedOften],
+  ['d30', () => 'Not touched for 30 days or more', t => quietDays(t) >= 30],
+  ['d14', () => 'Not touched for 14 to 29 days', t => quietDays(t) >= 14],
+  ['d7', () => 'Not touched for 7 to 13 days', t => quietDays(t) >= 7],
+];
+const quietDays = t => (hasItsDay(t) ? 0 : daysBetween(touchedOn(t), todayKey()));
+// Each forgotten task once, in the first group that fits. Main tasks are judged as projects, waiting ones have their own page.
+function forgottenTasks() {
+  const groups = new Map(AGE_GROUPS.map(([id]) => [id, []]));
+  for (const t of visibleTasks()) {
+    if (t.status === 'done' || t.waitingOn || childrenOf(t.id).length) continue;
+    const g = AGE_GROUPS.find(([, , fits]) => fits(t));
+    if (g) groups.get(g[0]).push(t);
+  }
+  for (const list of groups.values()) list.sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
+  return groups;
+}
+function ageRow(t) {
+  const q = quietDays(t), n = (t.dueMoves || []).length, change = (changes, msg) => { upsertItem('tasksById', { ...getTask(t.id), ...changes }); render(); toastUndo(msg); };
+  const row = listRow(t, false, true, el('span', { class: 'hint' }, [stuckDays(t) > ui.ageing.stuck ? `Stuck for ${t.stuckSince ? '' : 'at least '}${plural(stuckDays(t), 'day')}` : null, n > 1 ? `Postponed ${n} times` : null, q >= 7 ? `Not touched for ${q} days` : null].filter(Boolean).join(' · ')));
+  row.classList.add('detailed');
+  row.querySelector('.meta .actions').before(...[
+    el('button', { class: 'btn small', title: 'Work on it again: sets it to Doing', onclick: () => { setStatus(getTask(t.id), 'doing'); render(); toastUndo(`"${short(t.title)}" is set to Doing`); } }, 'Restart'),
+    dateMenu(t, 'Defer', 'dueDate', { 'Pick a date…': null }),
+    el('button', { class: 'btn small', onclick: () => openDelegate(t.id) }, 'Delegate'),
+    el('button', { class: 'btn small', onclick: () => change({ archivedAt: nowIso() }, `Archived "${short(t.title)}"`) }, 'Archive'),
+    movedOften(t) ? null : el('button', { class: 'btn small', title: 'It is still right as it is', onclick: () => { const now = getTask(t.id); upsertItem('tasksById', { ...now, ...(now.status === 'stuck' ? { stuckSince: todayKey() } : {}) }); render(); toast('Kept. It starts again from today'); } }, 'Keep')].filter(Boolean));
+  return row;
+}
+function projectCard(h) {
+  const { p, next } = h, steps = progressOf(p.id), left = leftOf(p);
+  return el('div', { class: `card health h-${h.state}` },
+    el('div', { class: 'row spread', style: 'flex-wrap:nowrap;align-items:flex-start' }, el('button', { class: 'title-btn main', style: 'padding:0', onclick: () => openProject(p.id) }, p.title || 'Untitled'), healthChip(h)),
+    el('div', { class: 'path' }, [SECTIONS[p.section], p.dueDate ? `due ${fmtDate(p.dueDate)}` : null, left ? `${durText(left)} left` : null, h.idle ? `last change ${inDays(h.last)}` : 'changed today'].filter(Boolean).join(' · ')),
+    barRow('Steps done', steps),
+    h.why.length ? el('ul', { class: 'why' }, h.why.map(w => el('li', {}, w))) : null,
+    next && h.state !== 'ready' ? el('div', { class: 'small' }, el('span', { class: 'muted' }, 'Next: '), el('button', { class: 'title-btn', style: 'padding:0;min-width:0', onclick: () => openTaskEditor(next.id) }, next.title || 'Untitled')) : null,
+    h.none ? el('button', { class: 'btn small', onclick: () => { openProject(p.id); addingUnder = p.id; render(); } }, icon('plus'), 'Add a next step') : null);
+}
+function renderHealth() {
+  const all = openProjects().map(healthOf), order = Object.keys(HEALTH), groups = forgottenTasks(), forgotten = sum([...groups.values()].map(g => g.length));
+  const head = [el('h2', { style: 'margin-bottom:12px' }, TAB_NAMES.health), el('div', { class: 'seg', style: 'margin-bottom:12px', role: 'group', 'aria-label': 'View' }, [['projects', `Projects · ${all.length}`], ['tasks', `Forgotten tasks · ${forgotten}`]].map(([id, label]) =>
+    el('button', { 'aria-pressed': String(healthView === id), onclick: () => { healthView = id; render(); } }, label)))];
+  if (healthView === 'tasks') return [...head,
+    el('p', { class: 'muted small', style: 'margin:0 0 12px' }, 'Tasks that are due today or later are left out, unless they are stuck or were postponed often. You can change the limits under Settings.'),
+    ...(forgotten ? AGE_GROUPS.filter(([id]) => groups.get(id).length).map(([id, label]) => {
+      const list = groups.get(id), shown = ageAll.has(id) ? list : list.slice(0, 8);
+      return el('div', { class: 'card' }, el('h3', {}, `${label()} · ${list.length}`), shown.map(ageRow), shown.length < list.length ? el('button', { class: 'btn small', style: 'margin:8px', onclick: () => { ageAll.add(id); render(); } }, `Show ${list.length - shown.length} more`) : null);
+    }) : [emptyCard('check', 'No forgotten tasks.')])];
+  if (!all.length) return [...head, emptyCard('health', 'No open projects. A project is a main task under Personal or Work that has subtasks.')];
+  const states = order.filter(s => all.some(h => h.state === s));
+  if (healthFilter !== 'all' && !states.includes(healthFilter)) healthFilter = 'all';
+  return [...head, states.length > 1 ? el('div', { class: 'today-filter', style: 'margin-bottom:12px', role: 'group', 'aria-label': 'Show' }, ['all', ...states].map(s => el('button', { type: 'button', 'aria-pressed': String(healthFilter === s), onclick: () => { healthFilter = s; render(); } },
+    s === 'all' ? 'All' : HEALTH[s][0], s === 'all' ? null : el('b', {}, String(all.filter(h => h.state === s).length))))) : null,
+  el('div', { class: 'health-grid' }, all.filter(h => healthFilter === 'all' || h.state === healthFilter).sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || b.idle - a.idle).map(projectCard))].filter(Boolean);
+}
+
+/* ---------- Weekly review ----------
+   Most of it is worked out from the tasks each time. What cannot be worked out later (your notes, the priorities you
+   chose and the numbers on the day you finished) is saved in reviewsById, one item for each week. */
+let reviewAt = null, reviewLong = new Set(); // the Monday of the week shown (null: the one to review now), and lists shown in full
+const reviewWeek = () => mondayOf(addDays(todayKey(), -1)); // on a Monday it is still last week
+const reviewOf = week => state.reviewsById[`week-${week}`] || null;
+const saveReview = (week, changes) => upsertItem('reviewsById', { ...(reviewOf(week) || newReview({ id: `week-${week}`, week })), ...changes });
+// From Saturday to Monday, until you finish it or say no.
+const reviewIsDue = () => [6, 0, 1].includes(new Date().getDay()) && !(reviewOf(reviewWeek()) || {}).doneAt && ui.reviewSkipped !== reviewWeek() && allTasks().some(t => !t.deletedAt && dateKey(new Date(t.createdAt)) < addDays(reviewWeek(), 7));
+const weekText = w => `${fmtDate(w)} to ${fmtDate(addDays(w, 6))}`;
+const OWNER_KEYS = ['work', 'personal', 'inbox'];
+function weekFacts(week) {
+  const k = todayKey(), days = Array.from({ length: 7 }, (_, i) => addDays(week, i)), inWeek = d => d >= week && d <= days[6], tasks = allTasks().filter(t => !t.deletedAt);
+  const done = tasks.filter(t => t.status === 'done' && t.completedAt && inWeek(dateKey(new Date(t.completedAt)))).sort((a, b) => b.completedAt.localeCompare(a.completedAt));
+  const split = size => Object.fromEntries(OWNER_KEYS.map(s => [s, size(s)]));
+  const minutes = t => sum(Object.entries(t.timeLog || {}).filter(([d]) => inWeek(d)).map(([, m]) => m));
+  // Skipped days do not count, and neither does today while it is still open.
+  const routines = liveRoutines().map(r => { const due = days.filter(d => d <= k && isDueOn(r, d) && r.history[d] !== 'skipped' && (d < k || r.history[d])); return { r, done: due.filter(d => r.history[d] === 'done').length, total: due.length }; }).filter(x => x.total);
+  return { week, end: days[6], done, routines, added: tasks.filter(t => inWeek(dateKey(new Date(t.createdAt)))).length,
+    postponed: tasks.map(t => ({ t, moves: (t.dueMoves || []).filter(m => inWeek(m.on)) })).filter(x => x.moves.length),
+    tasksBy: split(s => done.filter(t => t.section === s).length), focusBy: split(s => sum(tasks.filter(t => t.section === s).map(minutes))) };
+}
+const reviewNumbers = f => ({ done: f.done.length, postponed: f.postponed.length, focus: sum(Object.values(f.focusBy)), routinesDone: sum(f.routines.map(r => r.done)), routinesDue: sum(f.routines.map(r => r.total)) });
+// The state of things now, so it only fits the week that is being reviewed.
+function weekNow(week) {
+  const open = visibleTasks().filter(t => t.status !== 'done');
+  return {
+    still: open.filter(t => !childrenOf(t.id).length && !t.waitingOn && !hasItsDay(t) && touchedOn(t) < week && (t.status !== 'todo' || isOverdue(t))).sort((a, b) => a.updatedAt.localeCompare(b.updatedAt)),
+    often: open.filter(movedOften), follow: open.filter(needsFollowUp), noNext: openProjects().map(healthOf).filter(h => h.none),
+  };
+}
+// What to do in the week that starts on `from`: the best next actions, at most two from one project.
+function proposeFor(from) {
+  const end = addDays(from, 6), used = {};
+  return rankNext(nextActions().filter(t => t.section !== 'inbox' && t.status !== 'stuck' && !(t.dueDate > end) && !(t.startDate > end)))
+    .filter(t => { const { id } = ancestorsOf(t)[0] || t; used[id] = (used[id] || 0) + 1; return used[id] <= 2; }).slice(0, 8);
+}
+const taskLine = (t, hint, ...more) => el('div', { class: 'pick-row' }, el('div', { class: 'grow' }, el('button', { class: `title-btn${t.status === 'done' ? ' was-done' : ''}`, style: 'padding:0', onclick: () => openTaskEditor(t.id) }, t.title || 'Untitled'),
+  el('div', { class: 'path' }, [SECTIONS[t.section], pathText(t)].filter(Boolean).join(' › ')), hint ? el('div', { class: 'small' }, hint) : null), more);
+function reviewList(id, title, items, row, empty, max = 6) {
+  const shown = reviewLong.has(id) ? items : items.slice(0, max);
+  return el('div', { class: 'card' }, el('h3', {}, items.length ? `${title} · ${items.length}` : title), items.length ? shown.map(row) : el('div', { class: 'muted small' }, empty),
+    shown.length < items.length ? el('button', { class: 'btn small', style: 'margin-top:8px', onclick: () => { reviewLong.add(id); render(); } }, `Show ${items.length - shown.length} more`) : null);
+}
+const ownerKey = by => el('div', { class: 'time-key small muted' }, OWNER_KEYS.filter(s => by.some(x => x[s])).map(s => el('span', {}, el('i', { class: `o-${s}` }), SECTIONS[s])));
+const splitBar = (label, by, show) => { const all = sum(Object.values(by)), parts = OWNER_KEYS.filter(s => by[s]); return el('div', { style: 'margin-bottom:12px' }, el('div', { class: 'row spread small' }, el('span', { class: 'muted' }, label), el('b', {}, parts.map(s => `${SECTIONS[s]} ${show(by[s])}`).join(' · '))),
+  el('div', { class: 'split', role: 'img', 'aria-label': `${label}: ${parts.map(s => `${SECTIONS[s]} ${show(by[s])}`).join(', ')}` }, parts.map(s => el('i', { class: `o-${s}`, title: `${SECTIONS[s]}: ${show(by[s])}, ${Math.round(100 * by[s] / all)}%`, style: `flex:${by[s]}` })))); };
+function renderReview() {
+  const now = reviewWeek(), week = reviewAt || now, live = week === now, facts = weekFacts(week), n = reviewNumbers(facts), before = reviewNumbers(weekFacts(addDays(week, -7)));
+  const saved = reviewOf(week) || { well: '', change: '', picks: [], doneAt: null }, go = w => { reviewAt = w === now ? null : w; reviewLong.clear(); render(); window.scrollTo(0, 0); };
+  const thisWeek = mondayOf(todayKey()), running = live && week === thisWeek && new Date().getDay() !== 0;
+  const than = (a, b, show = String, less = 'fewer') => (a === b ? 'same as the week before' : `${show(Math.abs(a - b))} ${a > b ? 'more' : less} than the week before`);
+  const tile = (value, label, note) => el('div', { class: 'stat' }, el('b', {}, value), el('span', {}, label), el('span', { class: 'delta' }, note));
+  const pct = x => (x.routinesDue ? Math.round(100 * x.routinesDone / x.routinesDue) : null);
+  const out = [el('div', { class: 'row spread', style: 'margin-bottom:12px' }, el('div', {}, el('h2', {}, TAB_NAMES.review), el('div', { class: 'muted small' }, `${weekText(week)}${running ? ' · still running' : ''}`, saved.doneAt ? ` · reviewed ${fmtDate(dateKey(new Date(saved.doneAt)))}` : '')),
+    el('div', { class: 'row' }, el('button', { class: 'btn small', 'aria-label': 'The week before', onclick: () => go(addDays(week, -7)) }, '‹'), live ? null : el('button', { class: 'btn small', onclick: () => go(now) }, 'Latest week'),
+      el('button', { class: 'btn small', 'aria-label': 'The week after', disabled: live, onclick: () => go(addDays(week, 7)) }, '›'))),
+  el('div', { class: 'stats' }, tile(String(n.done), n.done === 1 ? 'task done' : 'tasks done', than(n.done, before.done)), tile(String(n.postponed), 'postponed', than(n.postponed, before.postponed)),
+    n.focus || before.focus ? tile(durText(n.focus), 'in focus sessions', than(n.focus, before.focus, durText, 'less')) : null,
+    pct(n) === null ? null : tile(`${pct(n)}%`, 'of routines done', pct(before) === null ? `${n.routinesDone} of ${n.routinesDue}` : `${pct(before)}% the week before`))];
+  const left = [], right = [], chosen = ((reviewOf(addDays(week, -7)) || {}).picks || []).map(getTask).filter(t => t && !t.deletedAt);
+  if (chosen.length) left.push(el('div', { class: 'card' }, el('h3', {}, `Priorities you chose · ${chosen.filter(t => t.status === 'done').length} of ${chosen.length} done`), chosen.map(t => taskLine(t, null, el('span', { class: `status-sel st-${t.status}` }, STATUSES[t.status])))));
+  left.push(reviewList('done', 'Tasks done', facts.done, t => taskLine(t, null, el('span', { class: 'small muted' }, DOW[new Date(t.completedAt).getDay()])), 'Nothing was completed this week.'));
+  left.push(reviewList('moved', 'Postponed', facts.postponed, ({ t, moves }) => taskLine(t, `${fmtDate(moves[0].from)} to ${fmtDate(moves[moves.length - 1].to)}${t.dueMoves.length > 1 ? ` · ${t.dueMoves.length} times so far` : ''}`), `No due date was moved to a later day.${week <= REVIEW_FROM ? ` The planner notes this since ${fmtDate(REVIEW_FROM)}.` : ''}`));
+  if (sum(Object.values(facts.tasksBy)) || n.focus) right.push(el('div', { class: 'card' }, el('h3', {}, 'Work and personal'), n.done ? splitBar('Tasks done', facts.tasksBy, String) : null, n.focus ? splitBar('Focus time', facts.focusBy, durText) : null, ownerKey([facts.tasksBy, facts.focusBy])));
+  if (facts.routines.length) right.push(el('div', { class: 'card' }, el('h3', {}, 'Routines'), [...facts.routines].sort((a, b) => a.done / a.total - b.done / b.total).map(x => barRow(x.r.title || 'Untitled', x, () => openRoutineEditor(x.r.id)))));
+  if (live) {
+    const { still, often, follow, noNext } = weekNow(week), again = often.filter(t => !facts.postponed.some(x => x.t === t));
+    if (again.length) left.push(reviewList('again', 'Postponed again and again', again, t => taskLine(t, `${t.dueMoves.length} times, now due ${t.dueDate ? fmtDate(t.dueDate) : 'on no date'}`), ''));
+    left.push(reviewList('still', 'No progress', still, t => taskLine(t, `${isOverdue(t) ? `Overdue since ${fmtDate(t.dueDate)}` : STATUSES[t.status]}, not touched for ${plural(daysBetween(touchedOn(t), todayKey()), 'day')}`), 'Everything you had started or that was overdue has moved.'));
+    right.push(reviewList('follow', 'Follow-ups due', follow, t => taskLine(t, `${[t.waitingOn, t.waitingWho].filter(Boolean).join(', ')} · ${inDays(t.followUpDate)}`, el('button', { class: 'btn small', onclick: () => openFollowUp(t.id) }, 'Followed up')), 'No follow-up is due.'));
+    right.push(reviewList('next', 'Projects without a next action', noNext, h => taskLine(h.p, h.why.filter(w => !w.startsWith('No next'))[0] || 'Every open step is blocked, stuck or waiting', el('button', { class: 'btn small', onclick: () => openProject(h.p.id) }, 'Open')), 'Every project has something you can do next.'));
+  }
+  out.push(el('div', { class: 'review-cols' }, el('div', {}, left), el('div', {}, right)));
+  if (live) {
+    const from = addDays(week, 7), picked = saved.picks.map(getTask).filter(t => t && !t.deletedAt), list = [...new Set([...picked, ...proposeFor(from)])];
+    const pick = (t, on) => { const picks = ((reviewOf(week) || {}).picks || []).filter(id => id !== t.id); saveReview(week, { picks: on ? [...picks, t.id] : picks }); render(); };
+    out.push(el('div', { class: 'card' }, el('h3', {}, `Priorities for ${from <= thisWeek ? 'this' : 'next'} week`), el('p', { class: 'muted small', style: 'margin:0 0 4px' }, `Suggested from what is due by ${fmtDate(addDays(from, 6))} and what matters most. Tick the ones you choose. The next review shows how they went.`),
+      list.length ? list.map(t => el('div', { class: 'pick-row' }, el('label', { class: 'pick-box' }, el('input', { type: 'checkbox', checked: picked.includes(t), 'aria-label': `Choose ${t.title || 'Untitled'}`, onchange: e => pick(t, e.target.checked) })),
+        el('div', { class: 'grow' }, el('button', { class: `title-btn${t.status === 'done' ? ' was-done' : ''}`, style: 'padding:0', onclick: () => openTaskEditor(t.id) }, t.title || 'Untitled'), el('div', { class: 'path' }, [SECTIONS[t.section], pathText(t), t.dueDate ? `due ${fmtDate(t.dueDate)}` : null].filter(Boolean).join(' · '))),
+        t.status === 'done' ? null : el('button', { class: 'btn small', onclick: () => openBlockEditor(t.id, null, { date: from }) }, icon('calendar'), nextBlock(t) ? blockLabel(nextBlock(t)) : 'Plan a time'))) : el('div', { class: 'muted small' }, 'Nothing open is due or ready to start.')));
+  } else if (saved.picks.length) {
+    const picks = saved.picks.map(getTask).filter(t => t && !t.deletedAt);
+    if (picks.length) out.push(el('div', { class: 'card' }, el('h3', {}, 'Priorities chosen for the week after'), picks.map(t => taskLine(t, null, el('span', { class: `status-sel st-${t.status}` }, STATUSES[t.status])))));
+  }
+  const text = (key, ph) => { const x = area(saved[key], ph); x.addEventListener('change', () => saveReview(week, { [key]: x.value.trim() })); return x; };
+  const finish = () => { saveReview(week, { doneAt: nowIso(), numbers: n }); render(); toast('Week reviewed'); };
+  out.push(el('div', { class: 'card' }, el('h3', {}, 'Your notes'), el('div', { class: 'two' }, field('What went well?', text('well', '')), field('What will you change?', text('change', ''))),
+    saved.numbers && live && saved.numbers.done !== n.done ? el('p', { class: 'muted small', style: 'margin:0 0 10px' }, `When you finished this review, ${plural(saved.numbers.done, 'task')} had been done.`) : null,
+    el('div', { class: 'row' }, saved.doneAt ? [el('span', { class: 'tag go' }, '✓ Reviewed'), el('button', { class: 'btn small', onclick: () => { saveReview(week, { doneAt: null }); render(); } }, 'Open it again')] : el('button', { class: 'btn primary', onclick: finish }, icon('check'), 'Finish review'))));
+  return out;
+}
+const reviewCard = () => el('div', { class: 'card row spread review-due' }, el('span', { class: 'ih grow' }, icon('review'), el('b', {}, 'Your week is ready to review')), el('div', { class: 'row' },
+  el('button', { class: 'btn primary small', onclick: () => { reviewAt = null; goTab('review'); } }, 'Review the week'), el('button', { class: 'btn small', onclick: () => { ui.reviewSkipped = reviewWeek(); saveUi(); render(); } }, 'Not this week')));
+
+/* ---------- Analytics on the Progress page: the last weeks ---------- */
+const TREND_WEEKS = 8;
+function weekChart(title, weeks, key, show) {
+  const total = f => sum(Object.values(f[key])), top = Math.max(1, ...weeks.map(total)), now = mondayOf(todayKey());
+  return el('div', { class: 'card' }, el('h3', {}, title), el('div', { class: 'wk-chart' }, weeks.map(f => el('button', { type: 'button', class: 'wk-col', 'aria-label': `${weekText(f.week)}: ${show(total(f))}${OWNER_KEYS.filter(s => f[key][s]).map(s => `, ${SECTIONS[s]} ${show(f[key][s])}`).join('')}. Open its review`,
+    onclick: () => { reviewAt = f.week === reviewWeek() || f.week > reviewWeek() ? null : f.week; goTab('review'); } },
+  el('span', { class: 'wk-plot' }, el('b', {}, total(f) ? show(total(f)) : '0'), OWNER_KEYS.filter(s => f[key][s]).reverse().map(s => el('i', { class: `o-${s}`, style: `height:${100 * f[key][s] / top}%` }))),
+  el('span', { class: 'wk-label' }, f.week === now ? 'Now' : fmtDate(f.week)),
+  el('span', { class: 'wk-tip' }, el('b', {}, weekText(f.week)), OWNER_KEYS.filter(s => f[key][s]).map(s => el('span', {}, el('i', { class: `o-${s}` }), el('b', {}, show(f[key][s])), ` ${SECTIONS[s]}`)), total(f) ? null : el('span', {}, 'Nothing'))))),
+  ownerKey(weeks.map(f => f[key])));
+}
+function analytics() {
+  const weeks = Array.from({ length: TREND_WEEKS }, (_, i) => weekFacts(addDays(mondayOf(todayKey()), 7 * (i - TREND_WEEKS + 1)))), done = weeks.flatMap(f => f.done);
+  if (!done.length && !weeks.some(f => sum(Object.values(f.focusBy)))) return [];
+  const first = weeks.findIndex(f => f.done.length || f.added), full = weeks.slice(Math.max(0, first), -1), due = done.filter(t => t.dueDate), kept = due.filter(t => dateKey(new Date(t.completedAt)) <= t.dueDate).length;
+  const timed = done.filter(t => t.estimateMinutes && t.actualMinutes), ratio = timed.length ? sum(timed.map(t => t.actualMinutes)) / sum(timed.map(t => t.estimateMinutes)) : 0;
+  const byDay = DOW.map((_, d) => done.filter(t => new Date(t.completedAt).getDay() === d).length), best = byDay.indexOf(Math.max(...byDay));
+  const tile = (value, label, note) => el('div', { class: 'stat' }, el('b', {}, value), el('span', {}, label), note ? el('span', { class: 'delta' }, note) : null);
+  const table = el('details', { class: 'small', style: 'margin:0 0 16px' }, el('summary', { class: 'muted' }, 'The same numbers as a table'), el('div', { style: 'overflow-x:auto' }, el('table', { class: 'wk-table' }, el('tr', {}, ['Week', 'Added', 'Done', ...OWNER_KEYS.map(s => SECTIONS[s]), 'Postponed', 'Focus time'].map(h => el('th', {}, h))),
+    [...weeks].reverse().map(f => el('tr', {}, [weekText(f.week), f.added, f.done.length, ...OWNER_KEYS.map(s => f.tasksBy[s]), f.postponed.length, sum(Object.values(f.focusBy)) ? durText(sum(Object.values(f.focusBy))) : '0'].map(v => el('td', {}, String(v))))))));
+  return [el('h3', { style: 'margin:20px 0 8px;font-size:18px' }, `The last ${TREND_WEEKS} weeks`), el('div', { class: 'stats' },
+    full.length ? tile(String(Math.round(sum(full.map(f => f.done.length)) / full.length * 10) / 10), 'tasks done a week', `average of ${plural(full.length, 'full week')}`) : null,
+    due.length ? tile(`${Math.round(100 * kept / due.length)}%`, 'done by their due date', `${kept} of ${due.length} with a due date`) : null,
+    timed.length ? tile(`${Math.round(100 * ratio)}%`, 'of the estimated time used', ratio > 1.1 ? 'tasks take longer than you think' : ratio < 0.9 ? 'tasks take less than you think' : 'your estimates fit well') : null,
+    done.length >= 10 ? tile(DOW[best], 'is when you finish most', `${byDay[best]} of ${plural(done.length, 'task')}`) : null),
+  el('div', { class: 'review-cols' }, el('div', {}, weekChart('Tasks done', weeks, 'tasksBy', String)), weeks.some(f => sum(Object.values(f.focusBy))) ? el('div', {}, weekChart('Time in focus sessions', weeks, 'focusBy', durText)) : null), table];
+}
+
 /* ---------- Progress view ---------- */
 function statGrid(section) {
   const c = countsOf(visibleTasks(section));
@@ -4935,7 +5296,7 @@ function renderProgress() {
   const both = ['personal', 'work'];
   const out = [el('h2', { style: 'margin-bottom:12px' }, 'Progress'),
     el('div', { class: 'card' }, el('h3', {}, 'Overall'), barRow('All tasks, with Inbox', tasksProgress()), statGrid(),
-      el('p', { class: 'small muted', style: 'margin:0' }, 'These bars count the same tasks as the numbers. Routines are not included.'))];
+      el('p', { class: 'small muted', style: 'margin:0' }, 'These bars count the same tasks as the numbers. Routines are not included.')), ...analytics(), el('h3', { style: 'margin:20px 0 8px;font-size:18px' }, 'By section')];
   for (const s of both) {
     const roots = childrenOf(null, s);
     out.push(el('div', { class: 'card' }, el('h3', {}, SECTIONS[s]), barRow('Whole section', tasksProgress(s)),
@@ -5314,6 +5675,7 @@ function dropGoogleDuplicates() {
   const fix = (o, f) => { if (o[f] && remap[o[f]]) o[f] = remap[o[f]]; };
   for (const t of allTasks()) { fix(t, 'parentId'); fix(t, 'meetingId'); if (t.dependsOn) t.dependsOn = [...new Set(t.dependsOn.map(id => remap[id] || id))].filter(id => id !== t.id); }
   for (const c of ['logsById', 'decisionsById']) for (const x of Object.values(state[c])) { fix(x, 'taskId'); if (x.moreTaskIds) { x.moreTaskIds = x.moreTaskIds.map(id => remap[id] || id); cleanTaskIds(x); } }
+  for (const x of Object.values(state.reviewsById)) if (x.picks.some(id => remap[id])) x.picks = [...new Set(x.picks.map(id => remap[id] || id))];
   repairTree(state.tasksById); repairLinks(state.tasksById);
 }
 
@@ -5757,8 +6119,8 @@ async function syncTasks(stats) {
       const linkText = local.links.join('\n');
       let notes = r.notes || '';
       if (linkText && notes.endsWith(linkText)) notes = notes.slice(0, -linkText.length).trimEnd();
-      putSynced('tasksById', { ...local, title: r.title || local.title, notes, status, dueDate: r.due ? r.due.slice(0, 10) : null,
-        completedAt: done ? (local.completedAt || r.completed || nowIso()) : null, updatedAt: r.updated, googleSyncedAt: r.updated });
+      putSynced('tasksById', trackTask(local, normalizeTask({ ...local, title: r.title || local.title, notes, status, dueDate: r.due ? r.due.slice(0, 10) : null,
+        completedAt: done ? (local.completedAt || r.completed || nowIso()) : null, updatedAt: r.updated, googleSyncedAt: r.updated }), todayKey()));
       stats.pulled++;
     }
   }
@@ -6176,7 +6538,7 @@ function renderSearch() {
   const scores = new Map();
   for (const t of allTasks()) {
     if (t.deletedAt || (inSection && t.section !== inSection) || (priority && t.priority !== priority)) continue;
-    const own = [t.title, t.notes, t.blockedBy, t.waitingOn, t.links.join(' ')], path = pathText(t);
+    const own = [t.title, t.notes, t.blockedBy, t.waitingOn, t.waitingWho || '', t.links.join(' ')], path = pathText(t);
     if (!has(...own, path)) continue;
     if (words.length && !words.some(w => own.some(v => v.toLowerCase().includes(w)))) continue; // only its main task matches, and that is listed itself
     scores.set(t, (isVisible(t) ? 0 : 10) + (has(t.title) ? 0 : has(t.title, path) ? 1 : 2));
@@ -6189,12 +6551,13 @@ function renderSearch() {
   const logs = liveLogs().filter(l => other(l) && has(...logTexts(l))).sort(byNewest);
   const experiments = liveExperiments().filter(x => other(x) && has(...experimentTexts(x))).sort(byNewest);
   const decisions = liveDecisions().filter(d => other(d) && has(...decisionTexts(d))).sort(byNewest);
+  const reviews = inSection || priority ? [] : Object.values(state.reviewsById).filter(x => !x.deletedAt && (x.well || x.change) && has(x.well, x.change)).sort((a, b) => b.week.localeCompare(a.week));
   const procedures = myTemplates().filter(t => t.procedure && other(t) && has(t.title, t.about, stepsAsText(t)));
 
   const row = (title, open, path, extra) => el('div', { class: 'list-row' }, el('div', { class: 'grow' },
     el('button', { class: 'title-btn', style: 'padding:0', onclick: open }, marked(title || 'Untitled', words)), path ? el('span', { class: 'path' }, path) : null, extra));
   const taskRow = t => {
-    const r = listRow(t, false, true, foundIn(words, t.title, [['Notes', t.notes], ['Blocked by', t.blockedBy], ['Waiting on', t.waitingOn], ['Link', t.links.join(' ')]]));
+    const r = listRow(t, false, true, foundIn(words, t.title, [['Notes', t.notes], ['Blocked by', t.blockedBy], ['Waiting on', t.waitingOn], ['From', t.waitingWho], ['Link', t.links.join(' ')]]));
     r.querySelector('.title-btn').replaceChildren(...marked(t.title || 'Untitled', words));
     if (!isVisible(t)) r.append(el('span', { class: 'tag' }, 'Archived'));
     return r;
@@ -6218,6 +6581,7 @@ function renderSearch() {
     decisions: ['Decisions', decisions.length, decisions.length, () => decisions.map(d => row(d.title, () => openDecisionEditor(d.id), [DECISION_STATES[d.status], fmtDate(d.date)].join(' · '),
       foundIn(words, d.title, [['Why', d.why], ['Other options', d.options], ['What follows', d.effects], ['Tags', d.tags.join(', ')]])))],
   };
+  kinds.reviews = ['Weekly reviews', reviews.length, reviews.length, () => reviews.map(x => row(weekText(x.week), () => { reviewAt = x.week === reviewWeek() ? null : x.week; goTab('review'); }, null, foundIn(words, '', [['Went well', x.well], ['To change', x.change]])))];
   const present = Object.keys(kinds).filter(k => kinds[k][1]);
   const kind = present.includes(searchKind) ? searchKind : 'all';
   const out = [el('div', { class: 'row spread', style: 'margin-bottom:6px' },
@@ -6276,6 +6640,9 @@ function render() {
     case 'tasks': content = renderAllTasks(); break;
     case 'routines': content = renderRoutines(); break;
     case 'progress': content = renderProgress(); break;
+    case 'waiting': content = renderWaitingFor(); break;
+    case 'review': content = renderReview(); break;
+    case 'health': content = renderHealth(); break;
     case 'templates': content = renderTemplates(); break;
     case 'bin': content = renderBin(); break;
     case 'backup': content = renderBackup(); break;

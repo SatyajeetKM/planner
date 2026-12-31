@@ -18,6 +18,10 @@ A time block is a planned time for a task. Blocks are saved on the task and stay
 
 Problems, experiments, solutions and decisions are saved like everything else. An experiment is an item of its own that can point to a problem. A procedure is a template made from a solution. Exporting solutions builds the document in the browser and leaves out task and project names.
 
+## Weekly review and health check
+
+Most of the review is worked out from the tasks each time. Three things are noted on a task when they happen, by `trackTask()` in `index.html` and its copy in `connector/src/tasks.js`: due dates moved to a later day, what the task waited for, and since when it is stuck. Your notes, chosen priorities and the numbers on the day you finish a review are saved as one item for each week. A task that is due today or later never counts as forgotten just because nobody touched it.
+
 ## Claude connector
 
 [`connector/`](connector/) is an optional service that lets Claude read, add, change and move tasks. Its [README](connector/README.md) covers setup, how it is protected and how to switch it off.
