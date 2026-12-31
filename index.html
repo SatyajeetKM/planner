@@ -522,6 +522,14 @@
   .ev-row .grow { display: flex; flex-direction: column; }
   .ev-row .links { margin-bottom: 0; }
   .ev-time { min-width: 96px; font-variant-numeric: tabular-nums; font-weight: 650; font-size: 13px; padding: 2px 0 2px 9px; border-left: 3px solid var(--k); color: var(--k-text); }
+  .idea-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .idea { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); } .idea:hover { border-color: var(--accent); }
+  .rule { flex-wrap: nowrap; }
+  input[type=checkbox].switch.switch { appearance: none; flex: none; min-height: 0; width: 40px; height: 24px; margin: 0; border-radius: 999px; background: var(--line2); position: relative; cursor: pointer; transition: background .2s; }
+  input.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: var(--shadow-sm); transition: transform .2s var(--ease); }
+  input[type=checkbox].switch.switch:checked { background: var(--accent); } input.switch:checked::after { transform: translateX(16px); } input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .rule-now { padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); margin-bottom: 14px; overflow-wrap: anywhere; } .rule-fit { padding: 5px 0 0 26px; } .rule-fit .path { display: block; }
+  .plan-row { flex-wrap: nowrap; cursor: pointer; } .plan-row.fixed { color: var(--muted); cursor: default; } .plan-row.off { opacity: .6; } .plan-time { flex: none; width: 92px; font-size: 13px; font-variant-numeric: tabular-nums; } .plan-dot { flex: none; width: 21px; display: flex; justify-content: center; } .plan-dot svg { width: 16px; height: 16px; }
   .note-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
   .note-card { margin: 0; display: flex; flex-direction: column; gap: 8px; }
   .note-card .clamp { max-height: 10.5em; overflow: hidden; font-size: 14px; -webkit-mask-image: linear-gradient(#000 75%, transparent); mask-image: linear-gradient(#000 75%, transparent); }
@@ -720,10 +728,10 @@
    Links are built with document.createElement('a') and only https:// is allowed.
    ===================================================================== */
 
-const SCHEMA_VERSION = 5; // 2 adds eventsById (calendar), 3 adds templatesById, 4 adds experimentsById and decisionsById, 5 adds reviewsById. Older backups import as-is.
+const SCHEMA_VERSION = 6; // 2 adds eventsById (calendar), 3 adds templatesById, 4 adds experimentsById and decisionsById, 5 adds reviewsById, 6 adds rulesById. Older backups import as-is.
 const STORAGE_KEY = 'planner.data.v1';
 const UI_KEY = 'planner.ui.v1';
-const COLLECTIONS = ['tasksById', 'routinesById', 'logsById', 'notesById', 'eventsById', 'templatesById', 'experimentsById', 'decisionsById', 'reviewsById'];
+const COLLECTIONS = ['tasksById', 'routinesById', 'logsById', 'notesById', 'eventsById', 'templatesById', 'experimentsById', 'decisionsById', 'reviewsById', 'rulesById'];
 const SECTIONS = { inbox: 'Inbox', personal: 'Personal', work: 'Work' };
 const STATUSES = { todo: 'To do', doing: 'Doing', stuck: 'Stuck', done: 'Done' };
 const PRIORITIES = { high: 'High', medium: 'Medium', low: 'Low' };
@@ -801,6 +809,7 @@ function newLog(fields) { return normalizeLog({ ...baseItem(), ...fields }); }
 function newExperiment(fields) { return normalizeExperiment({ ...baseItem(), ...fields }); }
 function newDecision(fields) { return normalizeDecision({ ...baseItem(), ...fields }); }
 function newReview(fields) { return normalizeReview({ ...baseItem(), ...fields }); }
+function newRule(fields) { return normalizeRule({ ...baseItem(), ...fields }); }
 function newNote(fields) { return normalizeNote({ ...baseItem(), ...fields }); }
 function newEvent(fields) { return normalizeEvent({ ...baseItem(), ...fields }); }
 function newTemplate(fields) { return normalizeTemplate({ ...baseItem(), ...fields }); }
@@ -972,10 +981,27 @@ function normalizeTemplate(raw) {
   });
   return t;
 }
+// Automations: when they act, and what each kind may do. Needed here because saved data is read before the rest of the page is set up.
+const RULE_RUNS = 15;
+const RULE_DOES = { overdue: ['due', 'priority', 'star'], due: ['priority', 'star'], waiting: ['follow', 'priority', 'star'], stuck: ['add', 'priority', 'star'], quiet: ['due', 'priority', 'star'], moved: ['priority', 'star'], freed: ['star', 'priority', 'due'], words: ['section', 'priority', 'star'], done: ['archive', 'add'], time: ['task', 'template'] };
+const RULE_DEFAULTS = { on: false, when: 'overdue', n: 1, words: '', section: 'all', then: 'due', inDays: 0, priority: 'high', to: 'work', title: '', templateId: null,
+  frequency: 'weekly', days: [1, 3, 5], weekday: 1, monthDay: 1, once: true, lastRunOn: null, lastTaskId: null, seen: {}, runs: [] };
+function normalizeRule(raw) {
+  const r = { ...RULE_DEFAULTS, ...raw, ...normalizeCommon(raw) }, whole = (v, max, d) => (Number.isInteger(v) && v >= 0 && v <= max ? v : d);
+  r.on = r.on === true; r.once = r.once !== false; r.when = oneOf(r.when, RULE_DOES, 'overdue'); if (!RULE_DOES[r.when].includes(r.then)) r.then = RULE_DOES[r.when][0];
+  r.n = whole(r.n, 365, 1); r.inDays = r.inDays === null && ['add', 'task'].includes(r.then) ? null : whole(r.inDays, 365, 0);
+  r.words = str(r.words); r.title = str(r.title); r.templateId = str(r.templateId) || null; r.lastTaskId = str(r.lastTaskId) || null; r.lastRunOn = keyOrNull(r.lastRunOn);
+  r.section = oneOf(r.section, { all: 1, ...SECTIONS }, 'all'); r.to = oneOf(r.to, SECTIONS, 'work'); r.priority = oneOf(r.priority, PRIORITIES, 'high');
+  r.frequency = oneOf(r.frequency, FREQUENCIES, 'weekly'); r.days = (Array.isArray(r.days) ? r.days : []).map(Number).filter(d => d >= 0 && d <= 6);
+  r.weekday = whole(r.weekday, 6, 1); r.monthDay = Math.max(1, whole(r.monthDay, 31, 1));
+  r.seen = Object.fromEntries(Object.entries(r.seen && typeof r.seen === 'object' ? r.seen : {}).filter(([k, v]) => !UNSAFE_KEYS.has(k) && typeof v === 'string'));
+  r.runs = (Array.isArray(r.runs) ? r.runs : []).filter(x => x && isoOrNull(x.at) && str(x.text)).map(x => ({ at: x.at, text: x.text })).slice(-RULE_RUNS);
+  return r;
+}
 const NORMALIZERS = {
   tasksById: normalizeTask, routinesById: normalizeRoutine,
   logsById: normalizeLog, notesById: normalizeNote, eventsById: normalizeEvent, templatesById: normalizeTemplate,
-  experimentsById: normalizeExperiment, decisionsById: normalizeDecision, reviewsById: normalizeReview,
+  experimentsById: normalizeExperiment, decisionsById: normalizeDecision, reviewsById: normalizeReview, rulesById: normalizeRule,
 };
 
 /* ---------- Storage layer (the cloud section below syncs it) ---------- */
@@ -987,7 +1013,7 @@ function emptyState() {
 function migrate(raw) {
   const s = emptyState();
   if (!raw || typeof raw !== 'object') return s;
-  // Versions 2 to 5 only added collections, so older data needs no conversion.
+  // Versions 2 to 6 only added collections, so older data needs no conversion.
   for (const c of COLLECTIONS) {
     const src = raw[c];
     if (!src || typeof src !== 'object') continue;
@@ -1066,6 +1092,7 @@ function saveState() {
   persistState();
   if (typeof scheduleCloudSync === 'function') scheduleCloudSync();
   if (typeof scheduleGoogleSync === 'function') scheduleGoogleSync();
+  if (typeof scheduleRules === 'function') scheduleRules();
 }
 // Notes on a changed task what the weekly review needs later: due dates moved to a later day, what it waited for and since when it is
 // stuck. connector/src/tasks.js has a copy of this function. `was` is the task before the change, `moves` false leaves the due date out.
@@ -1276,6 +1303,7 @@ const ICONS = {
   undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
   redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
   templates: 'M3 4h18v5H3zM3 13h8v7H3zM15 13h6v7h-6z',
+  automations: 'M13 2L4 14h7l-1 8 9-12h-7z',
   fit: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M9 9h6v6H9z',
   view: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   sync: 'M21 12a9 9 0 0 1-15.5 6.3L3 16M3 12a9 9 0 0 1 15.5-6.3L21 8M21 3v5h-5M3 21v-5h5',
@@ -1756,10 +1784,10 @@ document.getElementById('themeBtn').addEventListener('click', () => {
 });
 
 /* ---------- Tabs ---------- */
-const TABS = Object.entries({ today: 'Today', inbox: 'Inbox', upcoming: 'Upcoming', calendar: 'Calendar', personal: 'Personal', work: 'Work', waiting: 'Waiting for', routines: 'Routines', templates: 'Templates',
+const TABS = Object.entries({ today: 'Today', inbox: 'Inbox', upcoming: 'Upcoming', calendar: 'Calendar', personal: 'Personal', work: 'Work', waiting: 'Waiting for', routines: 'Routines', templates: 'Templates', automations: 'Automations',
   notes: 'Notes', problems: 'Problems', experiments: 'Experiments', solutions: 'Solutions', decisions: 'Decisions', progress: 'Progress', review: 'Weekly review', health: 'Health check', archive: 'Archive', bin: 'Recycle bin', settings: 'Settings', backup: 'Backup & sync' });
 const TAB_NAMES = Object.fromEntries(TABS);
-const NAV_GROUPS = { Daily: ['today', 'inbox', 'upcoming', 'calendar'], Workspace: ['personal', 'work', 'waiting', 'routines', 'templates'],
+const NAV_GROUPS = { Daily: ['today', 'inbox', 'upcoming', 'calendar'], Workspace: ['personal', 'work', 'waiting', 'routines', 'templates', 'automations'],
   Knowledge: ['notes', 'problems', 'experiments', 'solutions', 'decisions'], Insights: ['progress', 'review', 'health'], System: ['archive', 'bin', 'settings', 'backup'] };
 const NOT_IN_MORE = ['today', 'calendar', ...Object.keys(SECTIONS)]; // these have their own place in the bar on phones
 // The pages of a group in the order chosen under Settings. A page that is new since then goes last.
@@ -3117,7 +3145,8 @@ function openTaskEditor(id, openGroup) {
         el('button', { class: 'btn small', type: 'button', onclick: () => { save(); moveSibling(getTask(t.id), 1); render(); } }, '↓ Down')),
       el('div', { class: 'row', style: 'margin-top:10px' },
         el('button', { class: 'btn small', type: 'button', onclick: () => { save(); const c = duplicateBranch(getTask(t.id)); closeDialog(); toastUndo(`Duplicated "${short(t.title)}"`, { label: 'Open', fn: () => openTaskEditor(c.id) }); render(); } }, 'Duplicate'),
-        el('button', { class: 'btn small', type: 'button', onclick: () => { save(); render(); openSaveTemplate(t.id); } }, icon('templates'), 'Save as template')),
+        el('button', { class: 'btn small', type: 'button', onclick: () => { save(); render(); openSaveTemplate(t.id); } }, icon('templates'), 'Save as template'),
+        el('button', { class: 'btn small', type: 'button', onclick: () => { save(); render(); openNotesToTasks({ parentId: t.id }); } }, icon('tasks'), 'Break into steps')),
       (t.dueMoves || []).length ? el('p', { class: 'small muted' }, `Postponed ${t.dueMoves.length === 1 ? 'once' : `${t.dueMoves.length} times`}: ${t.dueMoves.slice(-5).map(m => `${fmtDate(m.from)} to ${fmtDate(m.to)}`).join(', ')}`) : null,
       el('p', { class: 'small muted' }, `Created ${ctime} · Updated ${utime}`)),
   ], [
@@ -3173,7 +3202,8 @@ function openQuickAdd() {
     el('div', { class: 'two keep' }, field('Add to', f.section), field('Priority', f.priority)),
     el('div', { class: 'two keep' }, field('Due date', f.dueDate), field('Time', f.dueTime)), length.box,
     el('p', { class: 'small muted', style: 'margin:0 0 6px' }, 'You can type the details too: "tomorrow", "next Friday", "15 Jan", "in 3 days", "at 10 am", "for 45 min", #work, #personal, !high, !low.')],
-    [el('button', { class: 'btn', onclick: closeDialog }, 'Close'), el('button', { class: 'btn primary', onclick: add }, 'Add')]);
+    [el('div', { class: 'left' }, el('button', { class: 'btn', onclick: () => openNotesToTasks({ text: f.title.value, section: f.section.value }) }, icon('tasks'), 'Paste a list')),
+      el('button', { class: 'btn', onclick: closeDialog }, 'Close'), el('button', { class: 'btn primary', onclick: add }, 'Add')]);
   setTimeout(() => f.title.focus(), 0);
 }
 document.getElementById('quickAddBtn').addEventListener('click', openQuickAdd);
@@ -3680,7 +3710,8 @@ function renderToday() {
     el('div', { class: 'row spread' }, el('h3', { class: 'ih', style: 'margin:0' }, icon('upcoming'), 'Schedule'),
       el('div', { class: 'row' },
         el('button', { class: 'btn small', onclick: () => openEventEditor(null, k) }, icon('plus'), 'Event'),
-        el('button', { class: 'btn small', onclick: () => { ui.calDay = k; ui.calMonth = k.slice(0, 7); ui.calView = 'day'; goTab('calendar'); } }, icon('calendar'), 'Plan the day'))));
+        el('button', { class: 'btn small', onclick: () => { ui.calDay = k; ui.calMonth = k.slice(0, 7); ui.calView = 'day'; goTab('calendar'); } }, icon('calendar'), 'Open'),
+        el('button', { class: 'btn small', onclick: () => openDayPlan() }, icon('automations'), 'Plan my day'))));
   const rows = scheduleRows(k, evs, clashes);
   if (!rows.length) schedCard.append(el('div', { class: 'muted small', style: 'margin-top:8px' }, 'Nothing on the calendar today.'));
   schedCard.append(...rows);
@@ -4067,7 +4098,8 @@ function openEventEditor(id, presetDate, start = '09:00') {
     field('Notes', f.notes),
     el('h3', { style: 'margin-top:6px' }, 'Action points'),
     actionList,
-    el('div', { class: 'row', style: 'margin:8px 0 4px' }, apInput, apDue, el('button', { class: 'btn small primary', type: 'button', onclick: addAction }, 'Add as task')),
+    el('div', { class: 'row', style: 'margin:8px 0 4px' }, apInput, apDue, el('button', { class: 'btn small primary', type: 'button', onclick: addAction }, 'Add as task'),
+      el('button', { class: 'btn small', type: 'button', onclick: () => { const saved = save(); render(); openNotesToTasks({ text: saved.notes, section: saved.section, meetingId: saved.id }); } }, icon('tasks'), 'Make them from the notes')),
   ], [
     existing ? el('div', { class: 'left' }, el('button', { class: 'btn danger', onclick: () => {
       closeDialog(); const del = upsertItem('eventsById', { ...state.eventsById[ev.id], deletedAt: nowIso() }); render();
@@ -4520,7 +4552,8 @@ function openNoteEditor(id) {
     el('div', { class: 'left' }, el('button', { class: 'btn danger', onclick: () => {
       closeDialog(); upsertItem('notesById', { ...state.notesById[id], deletedAt: nowIso() }); render();
       toast(`Deleted "${short(n.title)}"`, { label: 'Undo', fn: () => { upsertItem('notesById', { ...state.notesById[id], deletedAt: null }); render(); } });
-    } }, icon('trash'), 'Delete')),
+    } }, icon('trash'), 'Delete'),
+      el('button', { class: 'btn', onclick: () => { const now = save(); render(); openNotesToTasks({ text: now.body }); } }, icon('tasks'), 'Make tasks')),
     el('button', { class: 'btn', onclick: closeDialog }, 'Cancel'),
     el('button', { class: 'btn primary', onclick: () => { save(); closeDialog(); render(); } }, 'Save'),
   ]);
@@ -5314,7 +5347,7 @@ function renderBin() {
   const deletedTasks = allTasks().filter(t => t.deletedAt && !(t.parentId && getTask(t.parentId) && getTask(t.parentId).deletedAt === t.deletedAt))
     .sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
   const deletedRoutines = allRoutines().filter(r => r.deletedAt).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
-  const OTHER = [['eventsById', 'Event', x => x.title], ['notesById', 'Note', x => x.title], ['logsById', 'Problem', x => x.problem], ['templatesById', 'Template', x => x.title], ['experimentsById', 'Experiment', x => x.title], ['decisionsById', 'Decision', x => x.title]];
+  const OTHER = [['eventsById', 'Event', x => x.title], ['notesById', 'Note', x => x.title], ['logsById', 'Problem', x => x.problem], ['templatesById', 'Template', x => x.title], ['experimentsById', 'Experiment', x => x.title], ['decisionsById', 'Decision', x => x.title], ['rulesById', 'Automation', ruleText]];
   const deletedOther = OTHER.flatMap(([c, label, name]) => Object.values(state[c]).filter(x => x.deletedAt).map(x => ({ c, label, name: name(x), item: x })))
     .sort((a, b) => b.item.deletedAt.localeCompare(a.item.deletedAt));
   const anyDeleted = deletedTasks.length || deletedRoutines.length || deletedOther.length;
@@ -5419,8 +5452,8 @@ function openUseTemplate(tpl, section = tpl.section) {
   } }, 'Create')]);
   setTimeout(() => f.title.select(), 0);
 }
-function useTemplate(tpl, { title, section, start, chain }) {
-  const ids = new Map(tpl.steps.map(x => [x.key, uuid()])), count = {}, before = {}, tasks = {};
+function useTemplate(tpl, { title, section, start, chain, idOf = uuid }) {
+  const ids = new Map(tpl.steps.map((x, i) => [x.key, idOf(i)])), count = {}, before = {}, tasks = {};
   for (const x of tpl.steps) {
     const at = count[x.parent] = (count[x.parent] ?? -1) + 1, waits = x.dependsOn.map(k => ids.get(k)).filter(Boolean);
     if (chain && x.parent && before[x.parent]) waits.push(before[x.parent]);
@@ -5453,6 +5486,353 @@ function renderTemplates() {
       el('button', { class: 'btn small danger', onclick: () => { upsertItem('templatesById', { ...t, deletedAt: nowIso() }); render(); toast('Moved to the recycle bin', { label: 'Undo', fn: () => { upsertItem('templatesById', { ...state.templatesById[t.id], deletedAt: null }); render(); } }); } }, 'Delete')] : null));
   return [el('h2', { style: 'margin-bottom:4px' }, 'Templates'), el('p', { class: 'muted small', style: 'margin:0 0 12px' }, 'Start a project with all its steps at once. To save one of your own, open a task and choose "Save as template" under "Order and history". To change a template, use it, change the project, and save it again under the same name. Procedures from solved problems are under Solutions.'),
     el('div', { class: 'note-grid' }, myTemplates().filter(t => !t.procedure).map(t => card(t, true)), BUILTIN_TEMPLATES.map(t => card(t, false)))];
+}
+
+/* ---------- Automations: rules that change or add tasks by themselves ----------
+   Every kind of rule looks at how things are now ("is overdue", "is done"), not at what you just clicked. So a rule also notices what came
+   from another device, Google or Claude. `seen` holds, for each task a rule has handled, what the reason was: each reason is acted on
+   once, also after an undo. Rules run only while the planner is open, and with cloud saving on only right after a sync. Added tasks
+   get an id made from the rule and its reason, so two devices that run the same rule make the same task, not two. */
+const upTo = (n, word) => (n === 1 ? `1 ${word}` : `${n} ${word}s`);
+const WHEN = { // label, the word and choices for `n`, which tasks fit (returns the reason, or null), and the rule in words
+  overdue: { label: 'A task is overdue', unit: 'day', ns: [1, 2, 3, 7, 14], fits: (t, r) => (isOverdue(t) && daysBetween(t.dueDate, todayKey()) >= r.n ? t.dueDate : null), text: r => (r.n === 1 ? 'is overdue' : `is overdue by ${r.n} days or more`) },
+  due: { label: 'A due date comes close', unit: 'day', ns: [0, 1, 2, 3, 5, 7, 14], fits: (t, r) => (t.status !== 'done' && hasItsDay(t) && daysBetween(todayKey(), t.dueDate) <= r.n ? t.dueDate : null), text: r => (r.n ? `is due in ${upTo(r.n, 'day')} or less` : 'is due today') },
+  waiting: { label: 'A task waits for someone', unit: 'day', ns: [0, 2, 3, 5, 7, 14], fits: (t, r) => (t.status !== 'done' && t.waitingOn && (!r.n || waitDays(t) >= r.n) ? `${openWait(t).since || ''} ${t.waitingOn}`.slice(0, 80) : null), text: r => (r.n ? `has waited for someone for ${upTo(r.n, 'day')}` : 'waits for someone') },
+  stuck: { label: 'A task is stuck', unit: 'day', ns: [0, 1, 2, 3, 5, 7, 14], fits: (t, r) => (t.status === 'stuck' && stuckDays(t) >= r.n ? t.stuckSince || 'stuck' : null), text: r => (r.n ? `has been stuck for ${upTo(r.n, 'day')}` : 'gets stuck') },
+  quiet: { label: 'Nothing happened with a task', unit: 'day', ns: [7, 14, 21, 30, 60], fits: (t, r) => (t.status !== 'done' && !childrenOf(t.id).length && !hasItsDay(t) && daysBetween(touchedOn(t), todayKey()) >= r.n ? touchedOn(t) : null), text: r => `has not been touched for ${upTo(r.n, 'day')}` },
+  moved: { label: 'A task keeps being postponed', unit: 'time', ns: [2, 3, 5, 10], fits: (t, r) => (t.status !== 'done' && (t.dueMoves || []).length >= r.n ? 'moved' : null), text: r => `was postponed ${r.n} times` },
+  freed: { label: 'A task can start, because what it waited for is done', fits: t => (canStartNow(t) ? `${lastBlocker(t).id} ${lastBlocker(t).completedAt || ''}` : null), text: () => 'can start because what it waited for is done' },
+  words: { label: 'A task has certain words in its title', fits: t => (t.status !== 'done' ? 'words' : null), text: () => 'is there' },
+  done: { label: 'A task is done', unit: 'day', ns: [0, 1, 3, 7, 14, 30, 60], fits: (t, r) => (t.status === 'done' && t.completedAt && daysBetween(dateKey(new Date(t.completedAt)), todayKey()) >= r.n ? dateKey(new Date(t.completedAt)) : null), text: r => (r.n ? `has been done for ${upTo(r.n, 'day')}` : 'is done') },
+  time: { label: 'On certain days' },
+};
+const dayWord = n => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`);
+// For each action: its label, the action in words, and what it does. `skip` says that a task cannot be handled now, `has` that there is nothing to change.
+const THEN = {
+  due: { label: 'Set the due date', text: r => `set its due date to ${r.inDays < 2 ? dayWord(r.inDays) : `${r.inDays} days later`}`, has: (t, r) => t.dueDate === addDays(todayKey(), r.inDays), change: (t, r) => ({ ...t, dueDate: addDays(todayKey(), r.inDays) }) },
+  priority: { label: 'Set the priority', text: r => `set its priority to ${r.priority}`, has: (t, r) => t.priority === r.priority, change: (t, r) => ({ ...t, priority: r.priority }) },
+  star: { label: `Put it in today's top ${TOP_N}`, text: () => `put it in today's top ${TOP_N}, if there is room`, has: t => t.focusDate === todayKey(), skip: () => focusTasks().length >= TOP_N, change: t => ({ ...t, focusDate: todayKey() }) },
+  follow: { label: 'Set a follow-up date', text: r => `set a follow-up for ${dayWord(r.inDays)}, unless it has one`, has: t => !!t.followUpDate, change: (t, r) => ({ ...t, followUpDate: addDays(todayKey(), r.inDays) }) },
+  section: { label: 'Move it to a section', text: r => `move it to ${SECTIONS[r.to]}`, main: true, has: (t, r) => t.section === r.to, run: (t, r) => moveTaskToSection(t, r.to) },
+  archive: { label: 'Archive it', text: () => 'archive it', main: true, skip: t => branchOf(t).some(x => x.status !== 'done'), change: t => ({ ...t, archivedAt: nowIso() }) },
+  add: { label: 'Add another task', text: r => `add the task "${short(r.title)}"${r.inDays === null ? '' : `, due ${dayWord(r.inDays)}`}`, run: (t, r, why) => {
+    const id = `next-${r.id}-${t.id}-${why.replace(/[^\w-]/g, '')}`, parent = t.parentId && getTask(t.parentId), under = parent && parent.status !== 'done' ? parent.id : null;
+    if (!getTask(id)) addTask(r.title, t.section, under, { id, priority: r.priority, dueDate: r.inDays === null ? null : addDays(todayKey(), r.inDays), notes: `Added by an automation for "${t.title}".` });
+  } },
+  task: { label: 'Add a task', text: r => `add the task "${short(r.title)}" to ${SECTIONS[r.to]}${r.inDays === null ? '' : `, due ${r.inDays ? `${upTo(r.inDays, 'day')} later` : 'the same day'}`}` },
+  template: { label: 'Start a template', text: r => `start "${short((templateOf(r.templateId) || { title: 'a template that is gone' }).title)}" in ${SECTIONS[r.to]}` },
+};
+const liveRules = () => Object.values(state.rulesById).filter(r => !r.deletedAt).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+const templateOf = id => BUILTIN_TEMPLATES.find(t => t.id === id) || myTemplates().find(t => t.id === id) || null;
+const wordsIn = r => r.words.toLowerCase().split(',').map(w => w.trim()).filter(Boolean);
+const quoted = list => list.map(w => `"${w}"`).join(' or ');
+function ruleText(r) {
+  const then = THEN[r.then].text(r);
+  if (r.when === 'time') return `${r.frequency === 'daily' ? 'Every day' : r.frequency === 'weekdays' ? 'Every weekday' : r.frequency === 'weekly' ? `Every ${DAY_NAMES[r.weekday]}` : r.frequency === 'monthly' ? `On day ${r.monthDay} of every month` : `Every ${frequencyText(r)}`}: ${then}`;
+  const words = wordsIn(r), where = `${r.section === 'all' ? '' : ` in ${SECTIONS[r.section]}`}${words.length ? ` with ${quoted(words)} in its title` : ''}`;
+  return r.when === 'words' ? `For every open task${where}: ${then}` : `When a task${where} ${WHEN[r.when].text(r)}: ${then}`;
+}
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+function withIndex(fn) { if (index) return fn(); index = buildIndex(); try { return fn(); } finally { index = null; } }
+// The tasks that a rule has not handled yet, with the reason for each. A task that an automation added does not lead to yet another one.
+function ruleTasks(r) {
+  if (r.when === 'time') return [];
+  const w = WHEN[r.when], then = THEN[r.then], words = wordsIn(r);
+  if (r.when === 'words' && !words.length) return [];
+  return withIndex(() => visibleTasks(r.section === 'all' ? null : r.section).flatMap(t => {
+    if ((then.main && t.parentId) || (r.then === 'add' && t.id.startsWith('next-')) || (words.length && !words.some(x => t.title.toLowerCase().includes(x)))) return [];
+    const why = w.fits(t, r);
+    return why && r.seen[t.id] !== why ? [{ t, why }] : [];
+  }));
+}
+const canHandle = (t, r) => { const then = THEN[r.then]; return !(then.has && then.has(t, r)) && !(then.skip && then.skip(t, r)); };
+const isHandled = (t, r) => { const { has } = THEN[r.then]; return !!has && has(t, r); };
+// The latest day a rule was meant to run on and did not. Several missed days count as one.
+function missedDay(r) {
+  const k = todayKey(), from = r.lastRunOn ? addDays(r.lastRunOn, 1) : k;
+  for (let d = k, i = 0; d >= from && i < 62; d = addDays(d, -1), i++) if (isScheduled(r, d)) return d;
+  return null;
+}
+function nextRunOf(r) { for (let d = todayKey(), i = 0; i < 366; d = addDays(d, 1), i++) if ((!r.lastRunOn || d > r.lastRunOn) && isScheduled(r, d)) return d; return null; }
+const ruleIsDue = r => r.on && (r.when === 'time' ? !!missedDay(r) : withIndex(() => ruleTasks(r).some(({ t }) => canHandle(t, r) || isHandled(t, r))));
+const saveRule = (id, changes, said) => { const r = state.rulesById[id]; return upsertItem('rulesById', { ...r, ...changes, ...(said ? { runs: [...r.runs, { at: nowIso(), text: said }].slice(-RULE_RUNS) } : {}) }); };
+// Does what a rule has to do now. Returns how many tasks it changed or added.
+function applyRule(id) {
+  let r = state.rulesById[id];
+  if (!r || r.deletedAt || !r.on) return 0;
+  if (r.when === 'time') {
+    const day = missedDay(r), k = todayKey(), last = r.lastTaskId && getTask(r.lastTaskId);
+    if (!day) return 0;
+    if (r.once && isOpen(last)) { saveRule(id, { lastRunOn: k }, `Added nothing, because "${short(last.title)}" from last time is still open`); return 0; }
+    const newId = `auto-${r.id}-${day}`, tpl = r.then === 'template' ? templateOf(r.templateId) : null;
+    if (r.then === 'template' && !tpl) { saveRule(id, { on: false }, 'Switched off, because its template is gone'); return 0; }
+    if (getTask(newId)) { saveRule(id, { lastRunOn: k, lastTaskId: newId }); return 0; } // another device was first
+    const t = tpl ? useTemplate(tpl, { title: `${tpl.title}, ${fmtDate(day)}`, section: r.to, start: k, chain: false, idOf: i => (i ? `${newId}-${i}` : newId) })
+      : addTask(r.title, r.to, null, { id: newId, priority: r.priority, dueDate: r.inDays === null ? null : addDays(k, r.inDays) });
+    if (!t) return 0;
+    saveRule(id, { lastRunOn: k, lastTaskId: t.id }, `Added "${short(t.title)}"`);
+    return 1;
+  }
+  const then = THEN[r.then], seen = Object.fromEntries(Object.entries(r.seen).filter(([x]) => getTask(x))), did = [], list = ruleTasks(r), items = [];
+  for (const { t, why } of list) {
+    if (isHandled(t, r)) { seen[t.id] = why; continue; }
+    if (then.skip && then.skip(t, r)) continue;
+    // One by one where it matters: room in the top 3, and tasks that move with their subtasks.
+    if (then.run) then.run(getTask(t.id), r, why); else if (r.then === 'star') upsertItem('tasksById', then.change(getTask(t.id), r)); else items.push(then.change(t, r));
+    seen[t.id] = why; did.push(t);
+  }
+  if (items.length) upsertMany('tasksById', items);
+  if (stable(seen) !== stable(r.seen)) saveRule(id, { seen }, did.length ? `${doneText(r)}: ${did.slice(0, 3).map(t => `"${short(t.title)}"`).join(', ')}${did.length > 3 ? ` and ${did.length - 3} more` : ''}` : null);
+  return did.length;
+}
+const doneText = r => ({ due: 'Set the due date', priority: `Set the priority to ${r.priority}`, star: `Put in the top ${TOP_N}`, follow: 'Set a follow-up', section: `Moved to ${SECTIONS[r.to]}`, archive: 'Archived', add: `Added "${short(r.title)}" for` }[r.then]);
+let rulesBusy = false, rulesTimer = null;
+// Never while you are in the middle of something: a dialog is open, a task is being dragged, or a message still offers Undo.
+const rulesWait = () => gSyncing || dragOn || !!flowDrag || document.getElementById('dlg').open || document.getElementById('toast').classList.contains('show');
+function scheduleRules(ms = 1500) { if (rulesBusy || !liveRules().some(r => r.on)) return; clearTimeout(rulesTimer); rulesTimer = setTimeout(runRules, ms); }
+async function runRules() {
+  if (rulesBusy || document.hidden || !liveRules().some(r => r.on)) return;
+  if (rulesWait()) { scheduleRules(2500); return; }
+  rulesBusy = true;
+  let n = 0;
+  try {
+    refreshFromStorage();
+    if (!liveRules().some(ruleIsDue)) return;
+    if (cloudOn() && !(await cloudSync())) return; // offline: later, so that two devices do not do the same thing differently
+    if (rulesWait() || document.hidden) return;
+    refreshFromStorage();
+    const before = new Map(Object.entries(state.rulesById).map(([id, r]) => [id, r.runs.length ? r.runs[r.runs.length - 1].at : '']));
+    for (const { id } of liveRules()) n += applyRule(id);
+    if (n) {
+      const ran = liveRules().filter(r => r.runs.length && r.runs[r.runs.length - 1].at !== before.get(r.id));
+      flashId = null; renderSoon();
+      toastUndo(ran.length === 1 ? `Automation · ${ran[0].runs[ran[0].runs.length - 1].text}` : `Automations changed or added ${plural(n, 'task')}`, ...(ui.tab === 'automations' ? [] : [{ label: 'Show', fn: () => goTab('automations') }]));
+    } else if (ui.tab === 'automations') renderSoon();
+  } finally { rulesBusy = false; }
+}
+setInterval(runRules, 30000);
+
+const RULE_IDEAS = [
+  ['Carry overdue tasks over to today', { when: 'overdue', n: 1, then: 'due', inDays: 0 }],
+  ['Raise the priority before a due date', { when: 'due', n: 2, then: 'priority', priority: 'high' }],
+  ['Star a task as soon as it can start', { when: 'freed', then: 'star' }],
+  ['Remind me to follow up', { when: 'waiting', n: 5, then: 'follow', inDays: 0 }],
+  ['Put finished work away', { when: 'done', n: 14, then: 'archive' }],
+  ['Sort the Inbox by words', { when: 'words', section: 'inbox', then: 'section', to: 'work' }],
+  ['Add a task every week', { when: 'time', frequency: 'weekly', weekday: 1, then: 'task', title: 'Plan the week', to: 'personal', priority: 'medium', inDays: 0 }],
+  ['Start a template every month', { when: 'time', frequency: 'monthly', monthDay: 1, then: 'template' }],
+];
+const lastRun = r => r.runs[r.runs.length - 1];
+function toggleRule(r, on) {
+  if (!on) { saveRule(r.id, { on: false }); render(); return; }
+  if (ruleTasks(r).length) { openRuleEditor({ ...r, on: true }); render(); return; } // shows what it would do at once, and asks
+  saveRule(r.id, { on: true, ...(r.when === 'time' ? { lastRunOn: addDays(todayKey(), -1) } : {}) }); render(); scheduleRules();
+}
+function renderAutomations() {
+  const rules = liveRules(), runs = rules.flatMap(r => r.runs.map(x => ({ r, x }))).sort((a, b) => b.x.at.localeCompare(a.x.at)).slice(0, 12);
+  const row = r => el('div', { class: 'pick-row rule' }, el('input', { type: 'checkbox', class: 'switch', role: 'switch', checked: r.on, 'aria-label': `Switch on: ${ruleText(r)}`, onchange: e => toggleRule(r, e.target.checked) }),
+    el('div', { class: 'grow' }, el('button', { class: 'title-btn', style: 'padding:0', onclick: () => openRuleEditor(r) }, ruleText(r)),
+      el('div', { class: 'path' }, [r.on ? (r.when === 'time' ? `Next on ${nextRunOf(r) ? fmtLong(nextRunOf(r)) : 'no day'}` : null) : 'Off', lastRun(r) ? `Last ran ${inDays(dateKey(new Date(lastRun(r).at)))}` : r.on ? 'Has not done anything yet' : null].filter(Boolean).join(' · '))),
+    el('button', { class: 'btn small', 'aria-label': `Edit: ${ruleText(r)}`, onclick: () => openRuleEditor(r) }, 'Edit'));
+  return [el('h2', { style: 'margin-bottom:4px' }, TAB_NAMES.automations), el('p', { class: 'muted small', style: 'margin:0 0 12px' }, 'Let the planner do small things by itself. Nothing happens until you switch a rule on, a rule never deletes anything, and you can undo what it did.'),
+    el('div', { class: 'card' }, el('div', { class: 'row spread' }, el('h3', { style: 'margin:0' }, 'Your rules'), el('button', { class: 'btn small primary', onclick: () => openRuleEditor(newRule({})) }, icon('plus'), 'New rule')),
+      rules.length ? rules.map(row) : el('div', { class: 'muted small', style: 'margin-top:8px' }, 'No rules yet. Pick an idea below, or make your own.'),
+      rules.some(r => r.on) ? el('p', { class: 'small muted', style: 'margin:10px 0 0' }, `Rules run while the planner is open${cloudOn() ? ' and connected to the cloud' : ''}. What was missed is caught up when you open it.`) : null),
+    el('div', { class: 'card' }, el('h3', {}, 'Ideas'), el('div', { class: 'idea-grid' }, RULE_IDEAS.map(([name, fields]) => { const r = newRule(fields); return el('button', { class: 'idea', onclick: () => openRuleEditor(newRule(fields)) }, el('b', {}, name),
+      el('span', { class: 'small muted' }, fields.then === 'template' ? 'On a day you choose: start one of your templates' : r.when === 'words' ? 'Move tasks with certain words in the title to a section' : ruleText(r))); }))),
+    el('div', { class: 'card' }, el('h3', {}, 'Done for you in one go'), el('div', { class: 'idea-grid' },
+      el('button', { class: 'idea', onclick: () => openDayPlan() }, el('b', { class: 'ih' }, icon('calendar'), 'Plan my day'), el('span', { class: 'small muted' }, 'Puts your most important tasks into the free time around your meetings')),
+      el('button', { class: 'idea', onclick: () => openNotesToTasks() }, el('b', { class: 'ih' }, icon('tasks'), 'Turn notes into tasks'), el('span', { class: 'small muted' }, 'Paste meeting notes, a list, or an answer from an AI')))),
+    runs.length ? el('div', { class: 'card' }, el('h3', {}, 'What the rules did'), runs.map(({ x }) => el('div', { class: 'pick-row small' }, el('span', { class: 'grow' }, x.text), el('span', { class: 'muted' }, new Date(x.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))))) : null].filter(Boolean);
+}
+function openRuleEditor(start) {
+  const saved = state.rulesById[start.id], own = myTemplates(), first = start.templateId || (own[0] || BUILTIN_TEMPLATES[0]).id;
+  const pick = (map, v, label) => el('select', { 'aria-label': label }, options(map, String(v))), days = [0, 1, 2, 3, 5, 7, 14, 30], numbers = (list, v, text) => Object.fromEntries([...new Set([...list, v])].sort((a, b) => a - b).map(n => [n, text(n)]));
+  const f = { when: pick(labelsFor(WHEN), start.when, 'When'), n: el('select'), then: el('select'), words: el('input', { type: 'text', value: start.words, placeholder: 'For example: report, thesis', maxlength: 200 }), section: pick({ all: 'All sections', ...SECTIONS }, start.section, 'In'),
+    priority: pick(PRIORITIES, start.priority, 'Priority'), to: pick(SECTIONS, start.to, 'Section'), title: el('input', { type: 'text', value: start.title, maxlength: 500, placeholder: 'Title of the new task' }), inDays: el('select'),
+    template: el('select', {}, [...own, ...BUILTIN_TEMPLATES].map(t => el('option', { value: t.id, selected: t.id === first }, t.title || 'Untitled'))),
+    frequency: pick(FREQUENCIES, start.frequency, 'How often'), weekday: el('select', {}, [1, 2, 3, 4, 5, 6, 0].map(i => el('option', { value: i, selected: i === start.weekday }, DAY_NAMES[i]))), monthDay: el('input', { type: 'number', min: 1, max: 31, value: start.monthDay }),
+    once: el('input', { type: 'checkbox', checked: start.once }), now: el('input', { type: 'checkbox', checked: true }) };
+  const boxes = DOW.map((d, i) => el('input', { type: 'checkbox', value: i, checked: start.days.includes(i) }));
+  const rows = { n: field('For how long', f.n), words: field('Only with one of these words in the title (optional)', f.words), section: field('In', f.section), priority: field('Priority', f.priority), to: field('Section', f.to), title: field('New task', f.title), inDays: field('Due', f.inDays), template: field('Template', f.template),
+    frequency: field('How often', f.frequency), weekday: field('Day', f.weekday), monthDay: field('Day of the month (the last day in shorter months)', f.monthDay), days: field('Days', el('div', { class: 'days' }, [1, 2, 3, 4, 5, 6, 0].map(i => el('label', {}, boxes[i], DOW[i])))),
+    once: el('label', { class: 'row', style: 'margin:-4px 0 14px' }, f.once, 'Not while the last one is still open') };
+  const out = el('div', { class: 'rule-now', 'aria-live': 'polite' });
+  const read = () => normalizeRule({ ...start, when: f.when.value, then: f.then.value, n: WHEN[f.when.value].ns ? +f.n.value : 1, words: f.words.value, section: f.section.value, priority: f.priority.value, to: f.to.value, title: f.title.value.trim(),
+    inDays: f.inDays.value === '' ? null : +f.inDays.value, templateId: f.template.value || null, frequency: f.frequency.value, weekday: +f.weekday.value, monthDay: +f.monthDay.value || 1, days: boxes.filter(b => b.checked).map(b => +b.value), once: f.once.checked });
+  const same = r => ['when', 'then', 'n', 'words', 'section', 'priority', 'to', 'title', 'inDays'].every(k => r[k] === start[k]);
+  const fill = (select, map, v) => select.replaceChildren(...options(map, String(v in map ? v : Object.keys(map)[0])));
+  const fresh = r => ({ ...r, seen: same(r) && saved ? start.seen : {} }); // another rule starts from the beginning
+  const problem = r => (['add', 'task'].includes(r.then) && !r.title ? ['Write a title for the new task.', f.title] : r.when === 'words' && !wordsIn(r).length ? ['Write at least one word to look for.', f.words] : r.when === 'time' && r.frequency === 'days' && !r.days.length ? ['Choose at least one day.', boxes[1]] : null);
+  let kind = null, act = null;
+  const draw = () => {
+    const w = WHEN[f.when.value];
+    if (kind !== f.when.value) {
+      if (w.ns) fill(f.n, numbers(w.ns, f.when.value === start.when ? start.n : w.ns[0], n => (n === 0 ? (f.when.value === 'due' ? 'On the day' : 'At once') : f.when.value === 'due' ? `${upTo(n, 'day')} before` : f.when.value === 'moved' ? `${n} times or more` : `${upTo(n, w.unit)} or more`)), kind === null ? start.n : w.ns[0]);
+      fill(f.then, Object.fromEntries(RULE_DOES[f.when.value].map(k => [k, THEN[k].label])), kind === null ? start.then : RULE_DOES[f.when.value][0]);
+      rows.n.firstChild.textContent = f.when.value === 'due' ? 'How early' : f.when.value === 'moved' ? 'How often' : 'For how long';
+      rows.words.firstChild.textContent = f.when.value === 'words' ? 'Words to look for, with commas between them' : 'Only with one of these words in the title (optional)';
+      kind = f.when.value; act = null;
+    }
+    const then = f.then.value, timed = kind === 'time', makes = ['add', 'task'].includes(then);
+    if (act !== then) { const map = numbers(days, start.inDays ?? 0, n => (n === 0 ? (makes ? 'The same day' : 'Today') : n === 1 ? (makes ? '1 day later' : 'Tomorrow') : makes ? `${n} days later` : `In ${n} days`)); f.inDays.replaceChildren(...(makes ? [el('option', { value: '', selected: start.inDays === null }, 'No due date')] : []), ...options(map, String(start.inDays ?? 0))); act = then;
+      rows.inDays.firstChild.textContent = then === 'follow' ? 'Follow up' : 'Due'; }
+    const show = { n: !!w.ns, words: !timed, section: !timed, priority: then === 'priority' || makes, to: ['section', 'task', 'template'].includes(then), title: makes, inDays: ['due', 'follow'].includes(then) || makes, template: then === 'template',
+      frequency: timed, weekday: timed && f.frequency.value === 'weekly', monthDay: timed && f.frequency.value === 'monthly', days: timed && f.frequency.value === 'days', once: timed };
+    for (const [k, on] of Object.entries(show)) rows[k].hidden = !on;
+    const r = fresh(read()), bad = problem(r), list = bad ? [] : withIndex(() => ruleTasks(r).filter(({ t }) => canHandle(t, r)).map(x => x.t));
+    const more = r.then === 'star' ? Math.max(0, TOP_N - focusTasks().length) : Infinity;
+    out.replaceChildren(el('b', {}, bad ? bad[0] : ruleText(r)), ...(bad ? [] : timed ? [el('div', { class: 'small muted' }, `First on ${fmtLong(nextRunOf({ ...r, lastRunOn: null }) || todayKey())}`)]
+      : !list.length ? [el('div', { class: 'small muted' }, r.then === 'star' && !more ? `Today's top ${TOP_N} is full, so it starts when there is room.` : 'No task fits right now. It acts as soon as one does.')]
+        : [el('label', { class: 'row', style: 'margin-top:8px;flex-wrap:nowrap' }, f.now, `Also do it now for the ${plural(Math.min(list.length, more), 'task')} that ${Math.min(list.length, more) === 1 ? 'fits' : 'fit'} already`),
+          ...list.slice(0, 5).map(t => el('div', { class: 'small rule-fit' }, t.title || 'Untitled', el('span', { class: 'path' }, [SECTIONS[t.section], pathText(t)].filter(Boolean).join(' › ')))), list.length > 5 ? el('div', { class: 'small muted' }, `and ${list.length - 5} more`) : null].filter(Boolean)));
+  };
+  const save = on => {
+    const r = fresh(read()), bad = problem(r);
+    if (bad) { toast(bad[0]); bad[1].focus(); return; }
+    r.on = on;
+    if (on && r.when !== 'time' && !f.now.checked) for (const { t, why } of ruleTasks(r)) r.seen[t.id] = why;
+    if (on && r.when === 'time' && !(saved && saved.on)) r.lastRunOn = addDays(todayKey(), -1);
+    upsertItem('rulesById', r); closeDialog(); render(); toast(on ? 'The rule is on' : 'Saved. The rule is off'); scheduleRules(2600);
+  };
+  const body = [field('When', f.when), el('div', { class: 'two' }, rows.n, rows.section), rows.frequency, rows.weekday, rows.monthDay, rows.days, rows.words, field('Then', f.then), rows.title, rows.template, el('div', { class: 'two' }, rows.to, rows.priority, rows.inDays), rows.once, out];
+  for (const x of [...Object.values(f).filter(x => x !== f.now), ...boxes]) { x.addEventListener('change', draw); if (x.matches('input[type=text]')) x.addEventListener('input', draw); }
+  draw();
+  kbDialog(saved ? 'Edit rule' : 'New rule', body, [saved ? el('div', { class: 'left' }, el('button', { class: 'btn danger', onclick: () => moveToBin('rulesById', start.id, ruleText(saved)) }, icon('trash'), 'Delete')) : null,
+    el('button', { class: 'btn', onclick: () => save(false) }, saved && saved.on && start.on ? 'Switch off' : 'Save, but off'), el('button', { class: 'btn primary', onclick: () => save(true) }, saved && saved.on ? 'Save' : 'Switch on')]);
+}
+const labelsFor = map => Object.fromEntries(Object.entries(map).map(([k, v]) => [k, v.label]));
+
+/* ---------- Plan my day: time blocks for the most important tasks, around what is already there ---------- */
+function dayWindow(date) {
+  const work = eventsOn(date).find(e => e.kind === 'work' && e.startTime && !e.googleCalendarId), now = date === todayKey() ? Math.ceil((toMin(nowTime()) + 1) / 5) * 5 : 0;
+  const from = Math.max(work ? toMin(work.startTime) : 540, now), end = work ? endMin(work) : 1080;
+  return { from, to: end - from >= 60 ? end : Math.min(from + 180, 1435) };
+}
+function dayPlan(date, { from, to, rest, not }) {
+  const load = loadOn(date), today = date === todayKey(), listed = load.tasks.map(t => (isNextAction(t) ? t : nextStepOf(t))).filter(Boolean);
+  const fits = t => t.status !== 'done' && t.status !== 'stuck' && isNextAction(t) && !nextBlock(t) && !not.has(t.id) && !(t.startDate > date);
+  const byTime = t => (t.dueTime && t.dueDate === date ? toMin(t.dueTime) : 1440), first = rankNext([...new Set(listed)].filter(fits)).sort((a, b) => byTime(a) - byTime(b));
+  const order = [...new Set([...first, ...toPlan().filter(t => fits(t) && t.section !== 'inbox')])], busy = busyOn(date).map(x => ({ from: x.from - rest, to: x.to + rest })), out = [];
+  const ahead = sum(blocksOn(date).filter(({ t, b }) => t.status !== 'done' && blockLater(b)).map(x => blockMin(x.b)));
+  let room = load.hours - load.meetings - load.used - ahead;
+  for (const t of order) {
+    if (out.length === 12) break;
+    const size = blockLength(t);
+    if (size > room) continue;
+    let at = null;
+    for (let m = from; m + size <= Math.min(to, 1435) && at === null; m += 5) if (!busy.some(x => x.from < m + size && x.to > m)) at = m;
+    if (at === null || (t.dueDate === date && t.dueTime && today && toMin(t.dueTime) > toMin(nowTime()) && at + size > toMin(t.dueTime))) continue;
+    out.push({ t, from: at, size, guess: leftOf(t) === null }); busy.push({ from: at - rest, to: at + size + rest }); room -= size;
+  }
+  return { plan: out.sort((a, b) => a.from - b.from), left: first.filter(t => !out.some(x => x.t === t)), room, hours: load.hours, date };
+}
+function openDayPlan(date = null) {
+  const k = todayKey(), late = toMin(nowTime()) > 1290, not = new Set(); // after 21:30 the next day makes more sense
+  const f = { date: el('input', { type: 'date', value: date || (late ? addDays(k, 1) : k), min: k }), from: el('input', { type: 'time' }), to: el('input', { type: 'time' }), rest: el('select', {}, options({ 0: 'No break', 5: '5 minutes', 10: '10 minutes', 15: '15 minutes', 30: '30 minutes' }, '10')) };
+  const box = el('div', { 'aria-live': 'polite' });
+  let now = null;
+  const reset = () => { const w = dayWindow(f.date.value || k); f.from.value = timeOf(w.from); f.to.value = timeOf(w.to); };
+  const draw = () => {
+    const day = f.date.value >= k ? f.date.value : k;
+    now = withIndex(() => dayPlan(day, { from: Math.max(toMin(f.from.value || '09:00'), day === k ? toMin(nowTime()) : 0), to: toMin(f.to.value || '18:00'), rest: +f.rest.value, not }));
+    const already = withIndex(() => busyOn(day)).map(x => ({ from: x.from, to: x.to, title: x.title })), rows = [...now.plan.map(x => [x.from, x]), ...already.map(x => [x.from, x])].sort((a, b) => a[0] - b[0]);
+    const off = [...not].map(getTask).filter(Boolean);
+    box.replaceChildren(...rows.map(([, x]) => el('label', { class: `pick-row plan-row${x.t ? '' : ' fixed'}` }, x.t ? el('input', { type: 'checkbox', class: 'check', checked: true, onchange: () => { not.add(x.t.id); draw(); } }) : el('span', { class: 'plan-dot' }, icon('calendar')),
+      el('span', { class: 'plan-time' }, `${timeOf(x.from)}–${timeOf(x.t ? x.from + x.size : x.to)}`), el('span', { class: 'grow' }, x.t ? x.t.title || 'Untitled' : x.title || 'Untitled', x.guess ? [' ', el('span', { class: 'tag', title: `This task has no estimate, so ${BLOCK_USUAL} minutes are assumed` }, 'no estimate')] : null, el('span', { class: 'path', style: 'display:block' }, x.t ? [SECTIONS[x.t.section], pathText(x.t)].filter(Boolean).join(' › ') : 'Already planned')))),
+    now.plan.length ? '' : el('p', { class: 'muted' }, now.room < 15 ? `The ${durText(now.hours)} you have that day are full already.` : 'No task that can start fits into this time.'),
+    ...off.map(t => el('label', { class: 'pick-row plan-row off' }, el('input', { type: 'checkbox', class: 'check', onchange: () => { not.delete(t.id); draw(); } }), el('span', { class: 'plan-time' }, 'Left out'), el('span', { class: 'grow' }, t.title || 'Untitled'))),
+    now.left.length ? el('p', { class: 'small muted' }, `Does not fit: ${now.left.slice(0, 4).map(t => `"${short(t.title)}"`).join(', ')}${now.left.length > 4 ? ` and ${now.left.length - 4} more` : ''}.`) : '');
+    go.disabled = !now.plan.length; go.textContent = now.plan.length ? `Plan ${plural(now.plan.length, 'task')}` : 'Plan';
+  };
+  const go = el('button', { class: 'btn primary', onclick: () => {
+    const list = now.plan.map(x => ({ ...x, t: getTask(x.t.id) })).filter(x => x.t && isOpen(x.t));
+    if (!list.length) return;
+    upsertMany('tasksById', list.map(x => ({ ...x.t, blocks: [...(x.t.blocks || []), newBlock(now.date, x.from, x.size)] })));
+    closeDialog(); render(); toastUndo(`Planned ${plural(list.length, 'task')} for ${now.date === k ? 'today' : fmtLong(now.date)}`);
+  } }, 'Plan');
+  f.date.addEventListener('change', () => { reset(); draw(); });
+  for (const x of [f.from, f.to, f.rest]) x.addEventListener('change', draw);
+  reset(); draw();
+  kbDialog('Plan my day', [el('p', { class: 'small muted', style: 'margin:0 0 12px' }, 'What is due and most important comes first, and only tasks that can start. You can move every block later on the calendar.'),
+    el('div', { class: 'two keep' }, field('Day', f.date), field('Break between', f.rest)), el('div', { class: 'two keep' }, field('From', f.from), field('Until', f.to)), box],
+  [el('button', { class: 'btn', onclick: closeDialog }, 'Cancel'), go]);
+}
+
+/* ---------- Notes to tasks: a list or meeting notes, or the answer of an AI that you asked yourself ----------
+   Read with fixed rules in the browser. The planner contacts no AI: you copy the question and paste the answer. */
+const NOTES_MAX = 200;
+// Lines as { depth, title, marked, bullet, done, head, parent }. Which of them look like tasks is in `pick`.
+function readNotes(text) {
+  const out = [], open = [];
+  let code = false;
+  for (const raw of text.replace(/\r/g, '').split('\n')) {
+    if (/^\s*```/.test(raw)) { code = !code; continue; }
+    if (code || !raw.trim() || out.length >= NOTES_MAX) continue;
+    const [, space, bullet, tick, rest] = /^(\s*)((?:[-*•–+◦▪]|\d{1,3}[.)])\s+)?(?:\[([ xX]?)\]\s*)?(.*)$/.exec(raw.replace(/\t/g, '  '));
+    const label = /^(?:\*\*)?(?:action(?: item| point)?|to-?do|next step|task)(?:\*\*)?\s*:(?:\*\*)?\s*/i.exec(rest), depth = space.length;
+    const title = rest.slice(label ? label[0].length : 0).replace(/^#{1,6}\s+/, '').replace(/\*\*|__|`/g, '').trim();
+    if (!title || /^[-=*_\s]+$/.test(title)) continue;
+    const head = /^\s*#{1,6}\s/.test(raw) || (!bullet && tick === undefined && /:$/.test(title));
+    while (open.length && (head || !bullet || out[open[open.length - 1]].depth >= depth)) open.pop();
+    out.push({ depth, title, bullet: !!bullet, marked: !!label || tick !== undefined, done: /x/i.test(tick || ''), head, parent: open.length ? open[open.length - 1] : null });
+    if (bullet) open.push(out.length - 1);
+  }
+  const marked = out.some(x => x.marked), bullets = out.some(x => x.bullet);
+  const under = x => { for (let p = x.parent; p !== null; p = out[p].parent) if (out[p].marked) return true; return false; };
+  for (const x of out) x.pick = !x.head && !x.done && (marked ? x.marked || under(x) : bullets ? x.bullet : true);
+  return out;
+}
+function askAi(t, text) {
+  const form = `Answer only with the list, one task per line, in exactly this form:\n- Task title by ${addDays(todayKey(), 7)} for 45 min !high\n  - A smaller step for 20 min\nStart each title with a verb. The date, the time and !high are optional: use them only where they make sense. Today is ${todayKey()}.`;
+  if (!t) return `Turn my notes below into a list of tasks. Do not invent any that the notes do not contain. ${form}\n\nMy notes:\n${text.trim() || '(paste your notes here)'}`;
+  const kids = childrenOf(t.id);
+  return `Break this task into 3 to 10 steps that can each be done in one sitting. ${form}\n\nTask: ${t.title}${t.dueDate ? `\nDue: ${t.dueDate}` : ''}${t.notes.trim() ? `\nNotes: ${t.notes.trim()}` : ''}${kids.length ? `\nSteps it has already, do not repeat them:\n${kids.map(c => `- ${c.title}`).join('\n')}` : ''}`;
+}
+// parentId: the new tasks become its subtasks. meetingId: they are action points of that meeting.
+function openNotesToTasks({ text = '', section = 'inbox', parentId = null, meetingId = null } = {}) {
+  const parent = parentId && getTask(parentId), input = area(text, parent ? 'For example:\n- Collect the data by Friday\n- Check it for 45 min' : 'Paste notes or a list, for example:\n- Send the report by Friday !high\n- Prepare the slides for 2h\n  - Collect the figures', 150);
+  const f = { section: el('select', {}, options(SECTIONS, parent ? parent.section : section)), under: el('select') }, box = el('div', { 'aria-live': 'polite' }), flips = new Map();
+  const question = el('textarea', { readonly: true, 'aria-label': 'Question for an AI', style: 'min-height:120px;font-size:13px' });
+  let list = [];
+  const chosen = i => flips.get(`${i} ${list[i].title}`) ?? list[i].pick;
+  const under = () => f.under.value || null;
+  const read = x => parseQuick(x.title, { sections: x.parent === null && !under() && !meetingId });
+  const draw = () => {
+    list = readNotes(input.value); question.value = askAi(parent, input.value);
+    const n = list.filter((x, i) => chosen(i)).length;
+    box.replaceChildren(...list.map((x, i) => { const p = read(x), v = p.fields; return el('label', { class: `pick-row plan-row${chosen(i) ? '' : ' off'}`, style: `padding-left:${Math.min(4, chainOf(i).length) * 22}px` }, el('input', { type: 'checkbox', class: 'check', checked: chosen(i), onchange: e => { flips.set(`${i} ${x.title}`, e.target.checked); draw(); } }),
+      el('span', { class: 'grow' }, p.title, ' ', [p.section ? SECTIONS[p.section] : null, v.dueDate ? dayLabel(v.dueDate) : null, v.dueTime, v.estimateMinutes ? durText(v.estimateMinutes) : null, v.priority ? `${PRIORITIES[v.priority]} priority` : null].filter(Boolean).flatMap(s => [el('span', { class: 'tag' }, s), ' ']))); }),
+    list.length >= NOTES_MAX ? el('p', { class: 'small muted' }, `Only the first ${NOTES_MAX} lines are read.`) : '');
+    go.disabled = !n; go.textContent = n ? `Add ${plural(n, 'task')}` : 'Add';
+  };
+  const chainOf = i => { const out = []; for (let p = list[i].parent; p !== null; p = list[p].parent) if (chosen(p)) out.push(p); return out; };
+  const go = el('button', { class: 'btn primary', onclick: () => {
+    const top = under() && getTask(under()), place = top ? top.section : f.section.value, ids = new Map(), next = {}, items = [], from = meetingId && state.eventsById[meetingId];
+    list.forEach((x, i) => {
+      if (!chosen(i)) return;
+      const p = read(x), up = ids.get(chainOf(i)[0]) || null, sec = up ? up.section : p.section || place, pid = up ? up.id : top ? top.id : null, key = pid || sec;
+      next[key] = next[key] ?? (up ? 0 : nextSortOrder(pid, sec));
+      const t = newTask({ ...p.fields, title: p.title.slice(0, 500), section: sec, parentId: pid, sortOrder: next[key]++, ...(from ? { meetingId, notes: `From meeting "${from.title}" on ${fmtDate(from.date)}` } : {}) });
+      ids.set(i, t); items.push(t);
+    });
+    upsertMany('tasksById', items); closeDialog(); render();
+    const main = getTask(items[0].id);
+    toastUndo(`Added ${plural(items.length, 'task')}${top ? ` to "${short(top.title)}"` : ` to ${SECTIONS[main.section]}`}`, { label: 'Show', fn: () => (top ? openProject((ancestorsOf(top)[0] || top).id) : goTab(main.section)) });
+  } }, 'Add');
+  const places = () => f.under.replaceChildren(...parentOptions(f.section.value, new Set(), parentId));
+  places(); input.addEventListener('input', draw); f.under.addEventListener('change', draw); f.section.addEventListener('change', () => { places(); draw(); });
+  const copy = el('button', { type: 'button', class: 'btn small', onclick: async () => {
+    try { await navigator.clipboard.writeText(question.value); } catch { question.select(); document.execCommand('copy'); }
+    toast('Copied. Paste it into your AI, then paste its answer here.');
+  } }, 'Copy the question');
+  const ai = el('details', { class: 'sec', open: !!parent && !text }, el('summary', {}, icon('chev'), el('b', {}, parent ? 'Ask an AI for the steps' : 'Let an AI sort the notes first'), el('span', { class: 'sec-sum' }, 'Optional')), el('div', { class: 'sec-body' },
+    el('p', { class: 'small muted', style: 'margin:0 0 8px' }, `Copy this question into Claude, ChatGPT or another AI, then paste its answer into the box ${parent ? 'above' : 'above, instead of your notes'}. The planner sends nothing itself. What you paste goes to that service, so leave out anything confidential.`), question, el('div', { class: 'row', style: 'margin:8px 0 12px' }, copy)));
+  draw();
+  kbDialog(parent ? `Steps for "${short(parent.title)}"` : 'Turn notes into tasks', [field(parent ? 'Steps, one per line' : 'Notes', input), ai,
+    parent || meetingId ? null : el('div', { class: 'two' }, field('Add to', f.section), field('Under the task', f.under)), box],
+  [el('button', { class: 'btn', onclick: closeDialog }, 'Cancel'), go]);
+  setTimeout(() => input.focus(), 0);
 }
 
 /* ---------- Backup: export and import ---------- */
@@ -5649,6 +6029,7 @@ function mergeItem(c, local, remote) {
   const [win, lose] = d > 0 ? [local, remote] : [remote, local];
   const out = { ...win };
   if (c === 'routinesById') out.history = { ...lose.history, ...win.history };
+  if (c === 'rulesById') { out.seen = { ...lose.seen, ...win.seen }; if (lose.lastRunOn > (win.lastRunOn || '')) { out.lastRunOn = lose.lastRunOn; out.lastTaskId = lose.lastTaskId; } }
   if (c === 'tasksById' && lose.blocksSent) out.blocksSent = { ...lose.blocksSent, ...win.blocksSent }; // so no time block is forgotten in Google Calendar
   if (tms(lose.googleSyncedAt) > tms(win.googleSyncedAt)) { // keep the newer link to Google, and send the newer edit there
     out.googleId = lose.googleId; out.googleSyncedAt = lose.googleSyncedAt;
@@ -5675,6 +6056,7 @@ function dropGoogleDuplicates() {
   const fix = (o, f) => { if (o[f] && remap[o[f]]) o[f] = remap[o[f]]; };
   for (const t of allTasks()) { fix(t, 'parentId'); fix(t, 'meetingId'); if (t.dependsOn) t.dependsOn = [...new Set(t.dependsOn.map(id => remap[id] || id))].filter(id => id !== t.id); }
   for (const c of ['logsById', 'decisionsById']) for (const x of Object.values(state[c])) { fix(x, 'taskId'); if (x.moreTaskIds) { x.moreTaskIds = x.moreTaskIds.map(id => remap[id] || id); cleanTaskIds(x); } }
+  for (const x of Object.values(state.rulesById)) { fix(x, 'lastTaskId'); for (const [id, why] of Object.entries(x.seen)) if (remap[id]) { x.seen[remap[id]] = why; delete x.seen[id]; } }
   for (const x of Object.values(state.reviewsById)) if (x.picks.some(id => remap[id])) x.picks = [...new Set(x.picks.map(id => remap[id] || id))];
   repairTree(state.tasksById); repairLinks(state.tasksById);
 }
@@ -6644,6 +7026,7 @@ function render() {
     case 'review': content = renderReview(); break;
     case 'health': content = renderHealth(); break;
     case 'templates': content = renderTemplates(); break;
+    case 'automations': content = renderAutomations(); break;
     case 'bin': content = renderBin(); break;
     case 'backup': content = renderBackup(); break;
     default: ui.tab = 'today'; content = renderToday();
@@ -6723,6 +7106,7 @@ cloudSync();
 restoreCloud();
 autoGoogleSync();
 openGoogleSync();
+scheduleRules(4000);
 </script>
 </body>
 </html>
