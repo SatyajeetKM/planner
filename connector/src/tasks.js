@@ -1,8 +1,9 @@
-// What Claude can do: list tasks, add a task, change a task. Nothing here deletes anything or reads anything but tasks.
+// What Claude can do: read, add, change and move tasks. Nothing here deletes anything or reads anything but tasks.
 import { Database, PlannerError } from './firebase.js';
 
 const SECTIONS = ['inbox', 'personal', 'work'], STATUSES = ['todo', 'doing', 'stuck', 'done'], PRIORITIES = ['high', 'medium', 'low'];
 const MAX_SAVE = 400; // tasks changed in one go
+const MAX_NOTES = 20000;
 
 /* The same rules as the planner website */
 const ancestors = (all, t) => {
@@ -19,12 +20,13 @@ const descendants = (all, rootId) => {
   }
   return out;
 };
+const order = t => Number(t.sortOrder) || 0;
+const siblings = (all, parentId, section) => [...all.values()]
+  .filter(t => !t.deletedAt && !t.archivedAt && (t.parentId || null) === parentId && (parentId || t.section === section))
+  .sort((a, b) => order(a) - order(b) || String(a.createdAt).localeCompare(String(b.createdAt)));
 const nextSortOrder = (all, parentId, section) => {
-  let max = -1;
-  for (const t of all.values()) {
-    if (!t.deletedAt && !t.archivedAt && (t.parentId || null) === parentId && (parentId || t.section === section)) max = Math.max(max, Number(t.sortOrder) || 0);
-  }
-  return max + 1;
+  const last = siblings(all, parentId, section).at(-1);
+  return last ? order(last) + 1 : 0;
 };
 const find = (all, taskId) => {
   const t = all.get(taskId);
@@ -33,10 +35,10 @@ const find = (all, taskId) => {
 };
 const view = (all, t) => ({
   id: t.id, title: t.title, section: t.section, status: t.status, priority: t.priority, due_date: t.dueDate || null,
-  ...(t.parentId ? { parent: ancestors(all, t)[0]?.title ?? null } : {}),
+  ...(t.parentId ? { parent: ancestors(all, t)[0]?.title ?? null, parent_id: t.parentId } : {}),
 });
 
-/* The three actions */
+/* The actions */
 export function listTasks(all, q) {
   const text = q.search?.toLowerCase(), rank = p => PRIORITIES.indexOf(p);
   const found = [...all.values()].filter(t => visible(all, t)
@@ -46,7 +48,23 @@ export function listTasks(all, q) {
     && (!q.due_to || (t.dueDate && t.dueDate <= q.due_to))
     && (!text || String(t.title).toLowerCase().includes(text)))
     .sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || rank(a.priority) - rank(b.priority));
-  return { total: found.length, tasks: found.slice(0, q.limit).map(t => view(all, t)) };
+  if (q.order === 'planner') {
+    const place = new Map(), walk = list => { for (const t of list) if (!place.has(t.id)) { place.set(t.id, place.size); walk(children.get(t.id) || []); } };
+    const children = new Map();
+    for (const t of all.values()) if (t.parentId) children.set(t.parentId, [...(children.get(t.parentId) || []), t]);
+    for (const list of children.values()) list.sort((a, b) => order(a) - order(b) || String(a.createdAt).localeCompare(String(b.createdAt)));
+    for (const s of SECTIONS) walk(siblings(all, null, s));
+    const at = t => place.get(t.id) ?? place.size; // a task whose main task is missing goes last
+    found.sort((a, b) => at(a) - at(b));
+  }
+  return { total: found.length, tasks: found.slice(q.offset, q.offset + q.limit).map(t => view(all, t)) };
+}
+export function getTask(all, a) {
+  const t = find(all, a.id), notes = String(t.notes || '');
+  return {
+    ...view(all, t), blocked_by: t.blockedBy || '', waiting_on: t.waitingOn || '', follow_up_date: t.followUpDate || null,
+    notes: notes.slice(0, MAX_NOTES), ...(notes.length > MAX_NOTES ? { notes_cut: true } : {}),
+  };
 }
 export function addTask(all, a, now = new Date().toISOString()) {
   const parent = a.parent_id ? find(all, a.parent_id) : null, section = parent ? parent.section : a.section, parentId = parent ? parent.id : null;
@@ -65,12 +83,42 @@ export function updateTask(all, a, now = new Date().toISOString()) {
   if (a.priority !== undefined) t.priority = a.priority;
   if (a.due_date !== undefined) t.dueDate = a.due_date;
   if (a.status !== undefined) { t.status = a.status; t.completedAt = a.status === 'done' ? old.completedAt || now : null; }
+  if (a.blocked_by !== undefined) t.blockedBy = a.blocked_by;
+  if (a.waiting_on !== undefined) t.waitingOn = a.waiting_on;
+  if (a.follow_up_date !== undefined) t.followUpDate = a.follow_up_date;
+  if (a.notes !== undefined) {
+    if (String(old.notes || '').length > MAX_NOTES) throw new PlannerError('The notes of this task are too long to change from here without losing part of them. Edit them in the planner.');
+    t.notes = a.notes;
+  }
   if (a.section !== undefined && a.section !== old.section) {
-    if (old.parentId) throw new PlannerError('This is a subtask, so it stays in the section of its main task. Move the main task instead.');
+    if (old.parentId) throw new PlannerError('This is a subtask, so it stays in the section of its main task. Use move_task to take it out, or move the main task.');
     t.section = a.section; t.sortOrder = nextSortOrder(all, null, a.section);
     changed.push(...descendants(all, t.id).map(d => ({ ...d, section: a.section, updatedAt: now })));
   }
   if (changed.length > MAX_SAVE) throw new PlannerError('This task has too many subtasks to move from here. Move it in the planner.');
+  return { task: t, changed };
+}
+
+// Moves a task, with its subtasks, to one place: next to another task, under another task, or to the end of a section.
+export function moveTask(all, a, now = new Date().toISOString()) {
+  const places = ['before_id', 'after_id', 'parent_id', 'section'].filter(k => a[k] !== undefined);
+  if (places.length !== 1) throw new PlannerError('Give exactly one of before_id, after_id, parent_id or section.');
+  const old = find(all, a.id), under = descendants(all, old.id), nextTo = a.before_id ?? a.after_id;
+  const target = a.section === undefined ? find(all, nextTo ?? a.parent_id) : null;
+  if (target && (target.id === old.id || under.some(d => d.id === target.id))) throw new PlannerError('A task cannot be moved next to or under itself or its own subtasks.');
+  const parentId = nextTo !== undefined ? target.parentId || null : target?.id ?? null, section = target ? target.section : a.section;
+  const row = siblings(all, parentId, section).filter(t => t.id !== old.id);
+  const at = nextTo === undefined ? row.length : row.findIndex(t => t.id === target.id) + (a.after_id !== undefined ? 1 : 0);
+  const low = at > 0 ? order(row[at - 1]) : null, high = at < row.length ? order(row[at]) : null;
+  // A number between the neighbours, so that they do not change. Only if there is no room is the whole row numbered again.
+  const spot = high === null ? (low === null ? 0 : low + 1) : low === null ? high - 1 : (low + high) / 2;
+  const t = { ...old, parentId, section, sortOrder: spot, updatedAt: now }, changed = [t];
+  if ((low !== null && spot <= low) || (high !== null && spot >= high)) {
+    row.splice(at, 0, t);
+    row.forEach((x, i) => { if (x === t) t.sortOrder = i; else if (order(x) !== i) changed.push({ ...x, sortOrder: i, updatedAt: now }); });
+  }
+  if (section !== old.section) changed.push(...under.map(d => ({ ...d, section, updatedAt: now })));
+  if (changed.length > MAX_SAVE) throw new PlannerError('This would change too many tasks at once. Move it in the planner.');
   return { task: t, changed };
 }
 
@@ -101,10 +149,18 @@ export const TOOLS = [
       section: one(SECTIONS), status: one(STATUSES),
       due_from: date('Only tasks due on or after this date'), due_to: date('Only tasks due on or before this date'),
       search: { type: 'string', maxLength: 200, description: 'Words in the title' },
-      include_done: { type: 'boolean', default: false }, limit: { type: 'integer', minimum: 1, maximum: 200, default: 50 },
+      include_done: { type: 'boolean', default: false }, limit: { type: 'integer', minimum: 1, maximum: 200, default: 50 }, offset: { type: 'integer', minimum: 0, maximum: 100000, default: 0, description: 'How many to skip, to read a long list in parts' },
+      order: one(['due', 'planner'], { default: 'due', description: 'due: by due date. planner: as shown in the planner, each main task followed by its subtasks. Use planner before reorganizing' }),
     }),
     annotations: { readOnlyHint: true, openWorldHint: false },
     run: async (user, q) => listTasks(await (await Database.open(user)).tasks(), q),
+  },
+  {
+    name: 'get_task', title: 'Read one planner task',
+    description: 'Read one task in full, including its notes, what blocks it, who it waits on and its follow-up date.',
+    inputSchema: object({ id: id('Id of the task, from list_tasks') }, ['id']),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    run: async (user, a) => getTask(await (await Database.open(user)).tasks(), a),
   },
   {
     name: 'add_task', title: 'Add a planner task',
@@ -118,15 +174,28 @@ export const TOOLS = [
   },
   {
     name: 'update_task', title: 'Change a planner task',
-    description: 'Change one task: mark it done, rename it, or set its status, priority, due date or section. Only the fields given are changed.',
+    description: 'Change one task: mark it done, rename it, or set its other details. Only the fields given are changed. notes replaces all the old notes, so read them with get_task first and keep what should stay. To reorder a task or put it under another one, use move_task.',
     inputSchema: object({
       id: id('Id of the task, from list_tasks'), title, status: one(STATUSES), priority: one(PRIORITIES),
       due_date: date('Due date, or null to remove it', ['string', 'null']), section: one(SECTIONS),
+      notes: { type: 'string', maxLength: MAX_NOTES, description: 'The complete new notes' },
+      blocked_by: { type: 'string', maxLength: 500, description: 'What blocks it, or empty' }, waiting_on: { type: 'string', maxLength: 500, description: 'Who or what it waits on, or empty' },
+      follow_up_date: date('Follow-up date, or null to remove it', ['string', 'null']),
     }, ['id']),
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     run: (user, a) => {
       if (Object.keys(a).length < 2) throw new PlannerError('Say what to change.');
       return change(user, all => updateTask(all, a));
     },
+  },
+  {
+    name: 'move_task', title: 'Move a planner task',
+    description: 'Reorganize the planner: move one task, with its subtasks. Give exactly one destination: before_id or after_id to place it next to another task, parent_id to make it a subtask at the end of another task, or section to make it a main task at the end of that section.',
+    inputSchema: object({
+      id: id('Id of the task to move, from list_tasks'), before_id: id('Place it just before this task'), after_id: id('Place it just after this task'),
+      parent_id: id('Make it a subtask of this task'), section: one(SECTIONS),
+    }, ['id']),
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }, // marked so that Claude is more likely to ask first
+    run: (user, a) => change(user, all => moveTask(all, a)),
   },
 ];

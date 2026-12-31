@@ -1,4 +1,4 @@
-/* Planner connector: lets Claude list, add and change tasks in the planner.
+/* Planner connector: lets Claude read, add, change and move tasks in the planner.
    Who gets in: Claude shows a sign-in page, you sign in with Google, and only the Google account named in the published
    Firestore rules is accepted. Sign-ins are only ever sent back to Claude's own address.
    What is stored: the sign-in, in Cloudflare KV, encrypted with a key that only Claude's token holds. */
@@ -33,8 +33,8 @@ async function showConsent(request, oauth) {
   if (asked.redirectUri !== CLAUDE_CALLBACK) return problem('Only Claude can use this connector.', 403);
   const who = await oauth.describeConsent(asked), consent = await oauth.beginConsent(asked);
   return page(`<h1>Connect your planner to Claude?</h1>
-<p><strong>${escape(who.clientName)}</strong>${who.clientDomain ? ` (${escape(who.clientDomain)})` : ''} will be able to see your tasks, add tasks and change them. Access is sent to <strong>${escape(who.redirectHost)}</strong>.</p>
-<p>It cannot delete anything, and it cannot see your notes, calendar, routines or problem log.</p>
+<p><strong>${escape(who.clientName)}</strong>${who.clientDomain ? ` (${escape(who.clientDomain)})` : ''} will be able to see your tasks and their details, add tasks, change them and reorganize them. Access is sent to <strong>${escape(who.redirectHost)}</strong>.</p>
+<p>It cannot delete anything, and it cannot see your Notes tab, calendar, routines or problem log.</p>
 <p>Continue only if you just pressed Connect in Claude yourself. Next, sign in with the Google account you use in the planner.</p>
 <form method="post" action="/authorize"><input type="hidden" name="handle" value="${escape(consent.handle)}">
 <button class="go" name="decision" value="approve">Continue with Google</button><button name="decision" value="deny">Cancel</button></form>`, 200, consent.headers);

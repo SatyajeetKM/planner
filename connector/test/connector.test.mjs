@@ -170,7 +170,7 @@ test('the official MCP client works with it, in the older and the newer version'
   for (const mode of ['legacy', { pin: '2026-07-28' }]) {
     const client = new Client({ name: 'test', version: '1' }, { versionNegotiation: { mode } });
     await client.connect(new StreamableHTTPClientTransport(new URL('/mcp', base), { fetch: (u, i) => fetch(u, i), requestInit: { headers: { authorization: `Bearer ${me.access_token}` } } }));
-    assert.deepEqual((await client.listTools()).tools.map(t => t.name), ['list_tasks', 'add_task', 'update_task']);
+    assert.deepEqual((await client.listTools()).tools.map(t => t.name), ['list_tasks', 'get_task', 'add_task', 'update_task', 'move_task']);
     const r = await client.callTool({ name: 'list_tasks', arguments: {} }); assert.equal(JSON.parse(r.content[0].text).total, 2);
     assert.ok((await client.callTool({ name: 'add_task', arguments: { title: '' } })).isError);
     await client.close();
@@ -209,10 +209,38 @@ test('changing a task keeps everything else', async () => {
   await call(me.access_token, 'update_task', { id: 'a', status: 'todo', section: 'personal', due_date: null });
   t = (await stored('a')).task; assert.equal(t.completedAt, null); assert.equal(t.dueDate, null); assert.equal((await stored('a1')).task.section, 'personal');
 });
+test('all details can be read and edited, and very long notes are never cut', async () => {
+  assert.equal((await call(me.access_token, 'get_task', { id: 'a' })).data.notes, 'private notes');
+  await call(me.access_token, 'update_task', { id: 'a', notes: 'private notes\nmore', blocked_by: 'bank', waiting_on: 'Sam', follow_up_date: '2027-01-05' });
+  const t = (await stored('a')).task; assert.deepEqual([t.notes, t.blockedBy, t.waitingOn, t.followUpDate], ['private notes\nmore', 'bank', 'Sam', '2027-01-05']);
+  await put('tasksById', 'long', task('long', { notes: 'n'.repeat(20001), deletedAt: null }));
+  assert.equal((await call(me.access_token, 'get_task', { id: 'long' })).data.notes_cut, true);
+  assert.ok((await call(me.access_token, 'update_task', { id: 'long', notes: 'x' })).error);
+  await put('tasksById', 'long', task('long', { deletedAt: '2026-12-02T00:00:00.000Z' }));
+});
+test('tasks can be reorganized, and the planner itself agrees with the result', async () => {
+  for (const [i, k] of ['p', 'q', 'r'].entries()) await put('tasksById', k, task(k, { section: 'personal', sortOrder: 10 + i }));
+  await put('tasksById', 'p1', task('p1', { section: 'personal', parentId: 'p' }));
+  const move = async a => { const r = await call(me.access_token, 'move_task', a); assert.ok(!r.error, r.text); return r.data; };
+  const rows = async section => (await call(me.access_token, 'list_tasks', { section, order: 'planner', limit: 200 })).data.tasks.map(t => t.id).filter(k => /^[pqr]1?$/.test(k));
+  await move({ id: 'r', before_id: 'q' }); assert.deepEqual(await rows('personal'), ['p', 'p1', 'r', 'q']);
+  assert.equal((await stored('q')).task.updatedAt, '2026-12-01T00:00:00.000Z'); // neighbours are untouched
+  await move({ id: 'p', after_id: 'q' }); assert.deepEqual(await rows('personal'), ['r', 'q', 'p', 'p1']);
+  await move({ id: 'p', parent_id: 'q' }); assert.deepEqual(await rows('personal'), ['r', 'q', 'p', 'p1']); assert.equal((await stored('p')).task.parentId, 'q');
+  await move({ id: 'q', section: 'work' }); assert.deepEqual(await rows('work'), ['q', 'p', 'p1']); assert.equal((await stored('p1')).task.section, 'work');
+  await move({ id: 'p', section: 'inbox' }); const t = (await stored('p')).task; assert.deepEqual([t.parentId, t.section, t.googleId, t.notes], [null, 'inbox', 'g-p', 'private notes']);
+  for (const k of ['q', 'r']) await put('tasksById', k, task(k, { section: 'inbox', sortOrder: 5 })); // equal numbers leave no room between
+  await move({ id: 'p', before_id: 'r' }); assert.deepEqual(await rows('inbox'), ['q', 'p', 'p1', 'r']);
+  assert.deepEqual((await call(me.access_token, 'list_tasks', { order: 'planner', section: 'inbox', offset: 1, limit: 1 })).data.tasks.length, 1);
+  // The planner's own repair step finds nothing wrong with the tree.
+  const all = {}; for (const k of ['p', 'p1', 'q', 'r', 'a', 'a1']) all[k] = (await stored(k)).task;
+  const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8'), at = html.indexOf('function repairTree'), src = html.slice(at, html.indexOf('\n}', at) + 2);
+  assert.equal(vm.runInNewContext(`${src}; const t = JSON.parse(x); repairTree(t); JSON.stringify(t)`, { x: JSON.stringify(all) }), JSON.stringify(all));
+});
 test('bad input and hidden tasks are refused, and nothing is saved', async () => {
   const seq = await getSeq();
   for (const [n, a] of [['add_task', { title: '  ' }], ['add_task', { title: 'x', due_date: '2026-02-30' }], ['add_task', { title: 'x', section: 'tasks' }], ['add_task', { title: 'x', googleId: 'y' }], ['add_task', { title: 5 }], ['add_task', { title: 'x', notes: 'n'.repeat(5001) }], ['list_tasks', { limit: 1.5 }], ['list_tasks', []],
-    ['update_task', { id: 'a' }], ['update_task', { id: 'gone', title: 'x' }], ['update_task', { id: 'gone1', title: 'x' }], ['update_task', { id: '../n', title: 'x' }], ['update_task', { id: 'a1', section: 'work' }], ['delete_task', { id: 'a' }]]) {
+    ['update_task', { id: 'a' }], ['update_task', { id: 'gone', title: 'x' }], ['update_task', { id: 'gone1', title: 'x' }], ['update_task', { id: '../n', title: 'x' }], ['update_task', { id: 'a1', section: 'work' }], ['move_task', { id: 'a' }], ['move_task', { id: 'a', section: 'work', parent_id: 'a1' }], ['move_task', { id: 'a', parent_id: 'a' }], ['move_task', { id: 'a', parent_id: 'a1' }], ['move_task', { id: 'a', before_id: 'a1' }], ['move_task', { id: 'a', parent_id: 'gone' }], ['get_task', { id: 'gone' }], ['delete_task', { id: 'a' }]]) {
     const b = await body(await rpc(me.access_token, 'tools/call', { name: n, arguments: a })); assert.ok(b.error || b.result.isError, `${n} ${JSON.stringify(a)}`);
   }
   assert.equal(await getSeq(), seq);
