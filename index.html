@@ -110,6 +110,10 @@
   .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
   .chip { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; display: inline-flex; gap: 5px; align-items: center; }
   .chip b { font-variant-numeric: tabular-nums; }
+  button.chip { border: 0; transition: box-shadow .15s; }
+  button.chip:hover, button.stat:hover { box-shadow: 0 0 0 1.5px currentColor; }
+  @media (max-width: 640px) { button.chip { min-height: 34px; padding: 4px 12px; } }
+  .jump:focus { outline: none; }
   .ring { position: relative; width: 76px; height: 76px; flex: none; }
   .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
   .ring circle { fill: none; stroke-width: 8; }
@@ -277,6 +281,7 @@
   /* Progress */
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; margin: 12px 0; }
   .stat { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; position: relative; overflow: hidden; }
+  button.stat { text-align: left; color: var(--muted); }
   .stat::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--sc, var(--line2)); }
   .stat b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
   .stat span { font-size: 12px; color: var(--muted); font-weight: 500; }
@@ -682,7 +687,7 @@ function purgeItem(collection, id) { forget(collection, id); saveState(); }
 
 /* ---------- UI preferences (per device, not part of backup) ---------- */
 function loadUi() {
-  const d = { tab: 'today', viewMode: {}, collapsed: {}, flowZoom: 1, flowDir: 'auto', flowDirs: {}, theme: 'auto', listFilter: { status: 'open', priority: 'all' },
+  const d = { tab: 'today', viewMode: {}, collapsed: {}, flowZoom: 1, flowDir: 'auto', flowDirs: {}, theme: 'auto', listFilters: {}, tasksFrom: 'today',
               routineFilter: 'all', bannerSnoozedUntil: null, calDay: null, calMonth: null,
               problemMode: 'log', problemTag: null };
   try { return { ...d, ...(JSON.parse(localStorage.getItem(UI_KEY)) || {}) }; } catch { return d; }
@@ -809,7 +814,7 @@ const tagsText = tags => tags.join(', ');
 const readTags = v => [...new Set(v.split(',').map(x => x.trim().toLowerCase()).filter(Boolean))].slice(0, 20);
 
 // Progress ring (SVG) for a 0-100 value.
-function ring(pct) {
+function ring(pct, text = `${pct}%`) {
   const ns = 'http://www.w3.org/2000/svg', r = 32, c = 2 * Math.PI * r;
   const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 76 76');
   const mk = cls => { const e = document.createElementNS(ns, 'circle'); e.setAttribute('cx', 38); e.setAttribute('cy', 38); e.setAttribute('r', r); e.setAttribute('class', cls); return e; };
@@ -817,7 +822,7 @@ function ring(pct) {
   val.setAttribute('stroke-dasharray', c); val.setAttribute('stroke-dashoffset', c);
   requestAnimationFrame(() => requestAnimationFrame(() => val.setAttribute('stroke-dashoffset', c * (1 - pct / 100))));
   svg.append(mk('trk'), val);
-  return el('div', { class: 'ring', role: 'img', 'aria-label': `${pct}% done` }, svg, el('span', {}, `${pct}%`));
+  return el('div', { class: 'ring', role: 'img', 'aria-label': text === `${pct}%` ? `${pct}% done` : text }, svg, el('span', {}, text));
 }
 // Small celebration when something is ticked off.
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -878,6 +883,11 @@ function countsOf(tasks) {
   for (const t of tasks) { c[t.status]++; if (isOverdue(t)) c.overdue++; }
   return c;
 }
+const sumProgress = list => list.reduce((a, b) => ({ done: a.done + b.done, total: a.total + b.total }), { done: 0, total: 0 });
+const overallProgress = () => sumProgress(Object.keys(SECTIONS).map(sectionProgress)); // every task, no routines
+// Today's share of the tasks: due today, or overdue and either still open or finished today.
+const todaysTasks = (k = todayKey()) => visibleTasks().filter(t => t.dueDate && (t.dueDate === k
+  || (t.dueDate < k && (t.status !== 'done' || (t.completedAt && dateKey(new Date(t.completedAt)) === k)))));
 const pctOf = p => (p.total ? Math.round(100 * p.done / p.total) : 0);
 const isStale = t => t.status !== 'done' && !(t.dueDate && t.dueDate >= todayKey()) && daysBetween(dateKey(new Date(t.updatedAt)), todayKey()) >= STALE_DAYS;
 // Next action: an unfinished leaf task that is not blocked and not waiting on anyone.
@@ -1009,6 +1019,29 @@ const TABS = [
 ];
 const MOBILE_TABS = ['today', 'inbox', 'personal', 'work', 'calendar']; // the rest go under "More" on phones
 function goTab(id) { clearSearch(); ui.tab = id; saveUi(); closeDialog(); render(); window.scrollTo(0, 0); }
+// Scroll to a card on the current page and move keyboard focus there.
+function jumpTo(selector) {
+  const target = document.querySelector(`#view ${selector}`);
+  if (!target) return;
+  target.classList.add('jump'); target.tabIndex = -1;
+  target.style.scrollMarginTop = `${document.querySelector('header.top').offsetHeight + 12}px`; // clear the sticky header
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: 'start', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+}
+// Open the list behind a count. The 'tasks' page lists every section; it has no tab of its own.
+function openTasks(section, status) {
+  const page = section || 'tasks';
+  ui.listFilters = { ...ui.listFilters, [page]: { status, priority: 'all' } };
+  if (section) ui.viewMode[section] = 'list'; else ui.tasksFrom = ui.tab === 'progress' ? 'progress' : 'today';
+  goTab(page);
+  if (section) jumpTo('.filters');
+}
+const countChip = (n, label, color, onclick) => el('button', { type: 'button', class: 'chip', style: `color:var(--${color});background:var(--${color}-soft)`, onclick }, el('b', {}, String(n)), label);
+function statusChips(section) {
+  const c = countsOf(visibleTasks(section));
+  return el('div', { class: 'chips' }, Object.entries(STATUSES).map(([k, l]) => countChip(c[k], l.toLowerCase(), k, () => openTasks(section, k))),
+    c.overdue ? countChip(c.overdue, 'overdue', 'danger', () => openTasks(section, 'overdue')) : null);
+}
 function tabCount(id) {
   const k = todayKey();
   if (id === 'inbox') return visibleTasks('inbox').filter(t => !t.parentId && t.status !== 'done').length;
@@ -1016,22 +1049,23 @@ function tabCount(id) {
   return 0;
 }
 function renderTabs() {
+  const current = ui.tab === 'tasks' ? ui.tasksFrom : ui.tab;
   const tabBtn = ([id, label, shortLabel], short) => {
     const count = tabCount(id);
-    return el('button', { role: 'tab', 'aria-selected': !search && ui.tab === id ? 'true' : 'false', onclick: () => goTab(id) },
+    return el('button', { role: 'tab', 'aria-selected': !search && current === id ? 'true' : 'false', onclick: () => goTab(id) },
       icon(id), short ? shortLabel : label, count ? el('span', { class: 'badge' }, String(count)) : null);
   };
   document.getElementById('tabs').replaceChildren(...TABS.map(t => tabBtn(t, false)));
   const extra = TABS.filter(([id]) => !MOBILE_TABS.includes(id));
   const extraCount = extra.reduce((n, [id]) => n + tabCount(id), 0);
-  const moreSelected = !search && !MOBILE_TABS.includes(ui.tab);
-  const moreLabel = moreSelected ? TABS.find(([id]) => id === ui.tab)[2] : 'More';
+  const moreSelected = !search && !MOBILE_TABS.includes(current);
+  const moreLabel = moreSelected ? TABS.find(([id]) => id === current)[2] : 'More';
   document.getElementById('bottomNav').replaceChildren(
     ...TABS.filter(([id]) => MOBILE_TABS.includes(id)).map(t => tabBtn(t, true)),
     el('button', { role: 'tab', 'aria-selected': moreSelected ? 'true' : 'false', onclick: () => openDialog('More', el('div', { class: 'more-list' },
-      extra.map(([id, label]) => el('button', { class: `btn${ui.tab === id ? ' primary' : ''}`, onclick: () => goTab(id) },
+      extra.map(([id, label]) => el('button', { class: `btn${current === id ? ' primary' : ''}`, onclick: () => goTab(id) },
         icon(id), el('span', { class: 'grow', style: 'text-align:left' }, label), tabCount(id) ? el('span', { class: 'badge' }, String(tabCount(id))) : null))), []) },
-      icon(moreSelected ? ui.tab : 'more'), moreLabel, extraCount ? el('span', { class: 'badge' }, String(extraCount)) : null));
+      icon(moreSelected ? current : 'more'), moreLabel, extraCount ? el('span', { class: 'badge' }, String(extraCount)) : null));
 }
 
 /* ---------- Backup reminder banner ---------- */
@@ -1115,18 +1149,15 @@ function miniProgress(id) {
 function renderSection(section) {
   const isInbox = section === 'inbox';
   const mode = isInbox ? 'list' : (ui.viewMode[section] || (window.innerWidth < 600 ? 'list' : 'map'));
-  const c = countsOf(visibleTasks(section));
   const hour = new Date().getHours();
   const hello = hour < 5 ? 'Working late' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const chip = (n, label, color) => el('span', { class: 'chip', style: `color:var(--${color});background:var(--${color}-soft)` }, el('b', {}, String(n)), label);
   const hero = el('div', { class: 'card hero' },
     isInbox ? null : ring(pctOf(sectionProgress(section))),
     el('div', { class: 'grow' },
       el('div', { class: 'hello' }, `${hello} · ${fmtLong(todayKey())}`),
       el('h2', {}, SECTIONS[section]),
       isInbox ? el('div', { class: 'muted small' }, 'Capture quickly, then sort into Personal or Work.')
-        : el('div', { class: 'chips' }, chip(c.todo, 'to do', 'todo'), chip(c.doing, 'doing', 'doing'), chip(c.stuck, 'stuck', 'stuck'),
-            chip(c.done, 'done', 'done'), c.overdue ? el('span', { class: 'chip', style: 'color:var(--danger);background:var(--danger-soft)' }, el('b', {}, String(c.overdue)), 'overdue') : null)),
+        : statusChips(section)),
     isInbox ? null : el('div', { class: 'seg', role: 'group', 'aria-label': 'View' },
       ...[['map', 'Flowchart'], ['list', 'List']].map(([m, label]) =>
         el('button', { 'aria-pressed': mode === m ? 'true' : 'false',
@@ -1324,29 +1355,37 @@ function inlineAdd(parent) {
     el('button', { class: 'btn small', type: 'button', onclick: () => { addingUnder = null; render(); } }, 'Done'));
 }
 
-function renderList(section) {
+// Every task from every section, opened from the counts on Today and Progress.
+function renderAllTasks() {
+  return [el('div', { class: 'row', style: 'margin-bottom:12px' },
+    el('button', { class: 'btn small', onclick: () => goTab(ui.tasksFrom) }, `‹ ${TABS.find(([id]) => id === ui.tasksFrom)[1]}`),
+    el('h2', {}, 'All tasks')), renderList(null)];
+}
+function renderList(section) { // null lists every section
   const isInbox = section === 'inbox';
-  const f = ui.listFilter;
+  const page = section || 'tasks';
+  const f = ui.listFilters[page] || { status: 'open', priority: 'all' };
   let tasks = visibleTasks(section);
   if (f.status === 'open') tasks = tasks.filter(t => t.status !== 'done');
   else if (f.status === 'next') tasks = tasks.filter(isNextAction);
+  else if (f.status === 'overdue') tasks = tasks.filter(isOverdue);
   else if (f.status !== 'all') tasks = tasks.filter(t => t.status === f.status);
   if (f.priority !== 'all') tasks = tasks.filter(t => t.priority === f.priority);
   tasks.sort((a, b) => (a.status === 'done') - (b.status === 'done')
     || PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]
     || (a.dueDate || '9999').localeCompare(b.dueDate || '9999')
     || a.createdAt.localeCompare(b.createdAt));
-  const setF = (k, v) => { ui.listFilter = { ...f, [k]: v }; saveUi(); render(); };
+  const setF = (k, v) => { ui.listFilters = { ...ui.listFilters, [page]: { ...f, [k]: v } }; saveUi(); render(); };
   const filters = el('div', { class: 'filters' },
     el('select', { 'aria-label': 'Status filter', onchange: e => setF('status', e.target.value) },
-      options({ open: 'Not done', next: 'Next actions', all: 'All statuses', ...STATUSES }, f.status)),
+      options({ open: 'Not done', next: 'Next actions', all: 'All statuses', ...STATUSES, overdue: 'Overdue' }, f.status)),
     el('select', { 'aria-label': 'Priority filter', onchange: e => setF('priority', e.target.value) },
       options({ all: 'All priorities', ...PRIORITIES }, f.priority)),
     el('span', { class: 'muted small' }, `${tasks.length} task${tasks.length === 1 ? '' : 's'}`));
   const card = el('div', { class: 'card list-card' });
   if (f.status === 'next') card.append(el('div', { class: 'muted small', style: 'padding:8px 8px 4px' }, 'Next actions: unfinished tasks with no subtasks that are not blocked or waiting on anyone.'));
   if (!tasks.length) card.append(el('div', { class: 'empty' }, el('span', { class: 'big' }, isInbox ? '📥' : '✨'), isInbox && f.status === 'open' ? 'Inbox zero. Nice!' : 'Nothing matches these filters.'));
-  for (const t of tasks) card.append(listRow(t, isInbox));
+  for (const t of tasks) card.append(listRow(t, isInbox, !section));
   return el('div', {}, filters, card);
 }
 function listRow(t, withMove, showSection) {
@@ -1720,19 +1759,26 @@ function renderToday() {
     .sort((a, b) => a.followUpDate.localeCompare(b.followUpDate));
   const stale = open.filter(t => isStale(t) && !childrenOf(t.id).length).sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
   const routinesDone = routines.filter(r => r.history[k] === 'done').length;
-  const topDone = top.filter(t => t.status === 'done').length;
-  const chip = (n, label, color) => el('span', { class: 'chip', style: `color:var(--${color});background:var(--${color}-soft)` }, el('b', {}, String(n)), label);
+  const routinesLeft = routines.filter(r => !r.history[k]).length; // a skipped routine is neither done nor left
+  const planned = todaysTasks(k), plannedDone = planned.filter(t => t.status === 'done');
+  const today = { done: routinesDone + plannedDone.length, total: routinesDone + routinesLeft + planned.length };
 
   const hero = el('div', { class: 'card hero' },
-    ring(pctOf({ done: routinesDone + topDone, total: routines.length + top.length })),
+    today.total ? ring(pctOf(today)) : ring(0, '–'),
     el('div', { class: 'grow' },
       el('div', { class: 'hello' }, `${hello} · ${fmtLong(k)}`),
       el('h2', {}, 'Today'),
       el('div', { class: 'chips' },
-        chip(evs.filter(e => e.kind === 'meeting').length, 'meetings', 'doing'),
-        chip(routines.length - routinesDone, 'routines left', 'done'),
-        overdue.length ? chip(overdue.length, 'overdue', 'danger') : null,
-        clashes.size ? chip(clashes.size, 'in a clash', 'stuck') : null)));
+        countChip(evs.filter(e => e.kind === 'meeting').length, 'meetings', 'doing', () => jumpTo('.today-schedule')),
+        countChip(routinesLeft, 'routines left', 'todo', () => jumpTo('.today-routines')),
+        dueToday.length ? countChip(dueToday.length, 'due today', 'todo', () => jumpTo('.today-due')) : null,
+        overdue.length ? countChip(overdue.length, 'overdue', 'danger', () => jumpTo('.today-overdue')) : null,
+        plannedDone.length ? countChip(plannedDone.length, plannedDone.length === 1 ? 'task done' : 'tasks done', 'done', () => jumpTo('.today-done')) : null,
+        clashes.size ? countChip(clashes.size, 'in a clash', 'stuck', () => jumpTo('.today-schedule')) : null),
+      el('div', { class: 'muted small', style: 'margin-top:8px' }, today.total
+        ? `${today.done} of ${today.total} done, counting today's routines and tasks due today or overdue.` : 'No routines or tasks are due today.')));
+  const overallCard = el('div', { class: 'card' }, el('h3', {}, 'All tasks'),
+    barRow('Overall, without routines', overallProgress()), statusChips());
 
   // Top 3
   const pin = t => el('button', { class: 'btn small', title: `Add to today's top ${TOP_N}`, onclick: () => { if (setFocus(t, true)) render(); } }, icon('star'), 'Pick');
@@ -1751,7 +1797,7 @@ function renderToday() {
   }
 
   // Schedule
-  const schedCard = el('div', { class: 'card' },
+  const schedCard = el('div', { class: 'card today-schedule' },
     el('div', { class: 'row spread' }, el('h3', { style: 'margin:0' }, '📅 Schedule'),
       el('div', { class: 'row' },
         el('button', { class: 'btn small', onclick: () => openEventEditor(null, k) }, icon('plus'), 'Event'),
@@ -1760,20 +1806,22 @@ function renderToday() {
   for (const e of evs) schedCard.append(eventRow(e, clashes));
 
   // Routines
-  const routCard = el('div', { class: 'card' },
+  const routCard = el('div', { class: 'card today-routines' },
     el('div', { class: 'row spread' }, el('h3', { style: 'margin:0' }, `🔁 Routines · ${routinesDone}/${routines.length}`),
       el('button', { class: 'btn small', onclick: () => goTab('routines') }, 'All routines')));
   if (!routines.length) routCard.append(el('div', { class: 'muted small', style: 'margin-top:8px' }, 'No routines scheduled today.'));
   for (const r of routines) routCard.append(routineTodayRow(r, k, true));
 
   // Needs attention
-  const out = [hero, el('div', { style: 'height:16px' }), topCard, schedCard, routCard];
+  const out = [hero, el('div', { style: 'height:16px' }), overallCard, topCard, schedCard, routCard];
   const attention = el('div', { class: 'card' }, el('h3', {}, '⚠️ Needs attention'));
-  const group = (label, tasks) => { if (!tasks.length) return; attention.append(el('div', { class: 'period-title' }, `${label} (${tasks.length})`)); for (const t of tasks) attention.append(listRow(t, false, true)); };
-  group('Overdue', overdue);
-  group('Due today', dueToday);
+  const group = (label, tasks, cls = '') => { if (!tasks.length) return; attention.append(el('div', { class: `period-title ${cls}` }, `${label} (${tasks.length})`)); for (const t of tasks) attention.append(listRow(t, false, true)); };
+  group('Overdue', overdue, 'today-overdue');
+  group('Due today', dueToday, 'today-due');
   group('Follow up', followUps);
   if (overdue.length || dueToday.length || followUps.length) out.push(attention);
+  if (plannedDone.length) out.push(el('div', { class: 'card today-done' }, el('h3', {}, '✅ Done today'),
+    el('div', { class: 'muted small' }, 'Tasks that were due today or overdue.'), plannedDone.map(t => listRow(t, false, true))));
   if (stale.length) {
     const staleCard = el('div', { class: 'card' }, el('h3', {}, `🕸️ Going stale`),
       el('div', { class: 'muted small' }, `Open tasks nobody has touched in ${STALE_DAYS}+ days. Do, reschedule or delete them.`));
@@ -2080,9 +2128,10 @@ function openLogEditor(id) {
 }
 
 /* ---------- Progress view ---------- */
-function statGrid(c) {
+function statGrid(section) {
+  const c = countsOf(visibleTasks(section));
   return el('div', { class: 'stats' }, [['done', 'Done'], ['doing', 'Doing'], ['stuck', 'Stuck'], ['todo', 'To do'], ['overdue', 'Overdue']]
-    .map(([k, l]) => el('div', { class: 'stat', style: `--sc:var(--${k === 'overdue' ? 'danger' : k})` }, el('b', { style: k === 'overdue' && c[k] ? 'color:var(--danger)' : `color:var(--${k === 'overdue' ? 'text' : k})` }, String(c[k])), el('span', {}, l))));
+    .map(([k, l]) => el('button', { type: 'button', class: 'stat', onclick: () => openTasks(section, k), style: `--sc:var(--${k === 'overdue' ? 'danger' : k})` }, el('b', { style: k === 'overdue' && c[k] ? 'color:var(--danger)' : `color:var(--${k === 'overdue' ? 'text' : k})` }, String(c[k])), el('span', {}, l))));
 }
 function barRow(label, p, onclick) {
   return el('div', { class: 'bar-row' },
@@ -2092,15 +2141,13 @@ function barRow(label, p, onclick) {
 }
 function renderProgress() {
   const both = ['personal', 'work'];
-  const overall = both.map(sectionProgress).reduce((a, b) => ({ done: a.done + b.done, total: a.total + b.total }), { done: 0, total: 0 });
-  const allVisible = both.flatMap(s => visibleTasks(s));
   const out = [el('h2', { style: 'margin-bottom:12px' }, 'Progress'),
-    el('div', { class: 'card' }, el('h3', {}, 'Overall'), barRow('Personal + Work', overall), statGrid(countsOf(allVisible)),
-      el('p', { class: 'small muted', style: 'margin:0' }, 'Bars count the smallest steps (tasks with no subtasks).'))];
+    el('div', { class: 'card' }, el('h3', {}, 'Overall'), barRow('All tasks, with Inbox', overallProgress()), statGrid(),
+      el('p', { class: 'small muted', style: 'margin:0' }, 'Bars count the smallest steps (tasks with no subtasks). Routines are not included.'))];
   for (const s of both) {
     const roots = childrenOf(null, s);
     out.push(el('div', { class: 'card' }, el('h3', {}, SECTIONS[s]), barRow('Whole section', sectionProgress(s)),
-      statGrid(countsOf(visibleTasks(s))),
+      statGrid(s),
       roots.length ? roots.map(t => barRow(t.title || 'Untitled', progressOf(t.id), () => openTaskEditor(t.id)))
                    : el('div', { class: 'muted small' }, 'No main tasks yet.')));
   }
@@ -3164,6 +3211,7 @@ function render() {
     case 'notes': content = renderNotes(); break;
     case 'problems': content = renderProblems(); break;
     case 'inbox': case 'personal': case 'work': content = renderSection(ui.tab); break;
+    case 'tasks': content = renderAllTasks(); break;
     case 'routines': content = renderRoutines(); break;
     case 'progress': content = renderProgress(); break;
     case 'bin': content = renderBin(); break;
