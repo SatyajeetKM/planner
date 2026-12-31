@@ -123,32 +123,59 @@
   .bar.mini { width: 54px; height: 6px; }
   .pct { font-size: 12px; color: var(--muted); min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 
-  /* Task map */
-  .tree, .tree ul { list-style: none; margin: 0; padding: 0; }
-  .tree ul { padding-left: 24px; }
-  .tree li { position: relative; }
-  .tree ul > li { padding-left: 18px; }
-  .tree ul > li::before { content: ""; position: absolute; left: 0; top: 0; width: 16px; height: 25px;
-    border-left: 2px solid var(--line2); border-bottom: 2px solid var(--line2); border-bottom-left-radius: 10px; }
-  .tree ul > li::after { content: ""; position: absolute; left: 0; top: 23px; bottom: 0; border-left: 2px solid var(--line2); }
-  .tree ul > li:last-child::after { display: none; }
-  .tree > li { margin-bottom: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 6px 8px; transition: box-shadow .25s, transform .25s var(--ease); }
-  .tree > li:hover { box-shadow: 0 2px 4px rgba(25,30,60,.05), 0 10px 26px rgba(25,30,60,.09); }
-  .node { position: relative; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 6px 4px 8px; border-radius: 12px; flex-wrap: wrap; transition: background .2s; }
-  .node::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--pc, transparent); }
-  .node.p-high { --pc: var(--high); } .node.p-medium { --pc: var(--medium); } .node.p-low { --pc: var(--low); }
-  .node:hover { background: var(--panel2); }
-  .flash > .node, .list-row.flash { animation: flash 1.2s var(--ease); }
-  @keyframes flash { 0% { background: var(--accent-soft); transform: translateX(-6px); opacity: 0; } 30% { opacity: 1; transform: none; } 100% { background: transparent; } }
-  .caret { width: 28px; height: 28px; border: 0; background: none; color: var(--muted); border-radius: 8px; flex: none; display: grid; place-items: center; }
-  .caret svg { transition: transform .25s var(--ease); }
-  .caret[aria-expanded="true"] svg { transform: rotate(90deg); }
-  .caret:hover { background: var(--bg2); color: var(--text); }
-  .caret.none { visibility: hidden; }
+  /* Flowchart: boxes joined by arrows, main task on the left, subtasks to the right.
+     --ay is the height at which every line meets its box; --gx is the space the lines run through. */
+  .flow { --ay: 25px; --gx: 52px; --fw: 236px; --ln: color-mix(in srgb, var(--muted) 55%, var(--line2));
+    --w: min(100vw - 48px, 1360px); width: var(--w); margin-left: calc(50% - var(--w) / 2); }
+  .flow-bar { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .flow-bar .legend { margin: 0; justify-content: flex-start; flex: 1; min-width: 200px; }
+  .flow-panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+  .flow-scroll { overflow-x: auto; background: var(--panel2) radial-gradient(var(--line) 1.2px, transparent 1.3px) 0 0 / 20px 20px; }
+  .flow-scroll.pan { cursor: grab; } .flow-scroll.panning { cursor: grabbing; user-select: none; }
+  .flow-canvas { width: max-content; min-width: 100%; padding: 22px 28px 14px; }
+  .flow-canvas ul { list-style: none; margin: 0; padding: 0; }
+  .flow-item { position: relative; display: flex; align-items: flex-start; padding-bottom: 18px; }
+  .flow-kids > .flow-item:last-child { padding-bottom: 0; }
+  .flow-canvas > ul:not(.flow-solo) > .flow-item + .flow-item { border-top: 1px dashed var(--line2); padding-top: 20px; }
+  .flow-kids > .flow-item { padding-left: var(--gx); }
+  /* Elbow from the trunk to this box, then the trunk down to the next one. */
+  .flow-kids > .flow-item::before { content: ""; box-sizing: border-box; position: absolute; left: calc(var(--gx) / 2); top: 0; width: calc(var(--gx) / 2 - 4px); height: var(--ay);
+    border: solid var(--ln); border-width: 0 0 2px 2px; border-bottom-left-radius: 12px; }
+  .flow-kids > .flow-item:first-child::before { left: 0; width: calc(var(--gx) - 4px); border-left: 0; border-radius: 0; }
+  .flow-kids > .flow-item:not(:last-child)::after { content: ""; position: absolute; left: calc(var(--gx) / 2); top: calc(var(--ay) - 13px); bottom: 0; border-left: 2px solid var(--ln); }
+  .flow-kids > .flow-item:first-child:not(:last-child)::after { top: calc(var(--ay) - 1px); }
+  .flow-arrow { position: absolute; left: calc(var(--gx) - 10px); top: calc(var(--ay) - 6px); width: 9px; height: 10px; background: var(--ln); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  .flow-box { --sc: var(--todo); --bg-box: var(--panel); position: relative; width: var(--fw); flex: none; min-height: 50px; padding: 11px 16px 11px 11px;
+    border-radius: 13px; background: var(--bg-box); border: 1.5px solid color-mix(in srgb, var(--sc) 45%, var(--line)); box-shadow: var(--shadow); transition: box-shadow .2s, border-color .2s; }
+  .flow-box.s-doing { --sc: var(--doing); --bg-box: color-mix(in srgb, var(--doing-soft) 55%, var(--panel)); }
+  .flow-box.s-stuck { --sc: var(--stuck); --bg-box: color-mix(in srgb, var(--stuck-soft) 55%, var(--panel)); }
+  .flow-box.s-done { --sc: var(--done); --bg-box: color-mix(in srgb, var(--done-soft) 55%, var(--panel)); }
+  .flow-box.main { border-width: 2px; border-color: var(--sc); }
+  .flow-box:hover, .flow-box:focus-within { border-color: var(--sc); box-shadow: 0 6px 20px rgba(25,30,60,.14); z-index: 2; }
+  .flow-head { display: flex; gap: 8px; align-items: flex-start; }
+  .flow-head .check { margin-top: 1px; }
+  .flow-head .pri { margin: 8px 0 0 2px; }
+  .flow-head .title-btn { min-width: 0; padding: 1px 2px; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .flow-box .meta { margin-top: 8px; }
+  .flow-box .actions { position: absolute; right: 12px; bottom: -15px; background: var(--panel); border: 1px solid var(--line2); border-radius: 10px; box-shadow: var(--shadow); }
+  .flow-box .act { width: 28px; height: 27px; }
+  .flow-toggle { position: absolute; right: -14px; top: calc(var(--ay) - 13px); z-index: 1; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; border: 2px solid var(--panel);
+    background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  [data-theme="dark"] .flow-toggle { color: #0e1017; }
+  .flow-toggle::after { content: ""; position: absolute; inset: -7px; }
+  .flow-more { min-height: 50px; border: 1.5px dashed var(--line2); background: var(--panel); color: var(--accent-text); border-radius: 13px; padding: 8px 16px; font-weight: 600; font-size: 13.5px; }
+  .flow-more:hover { border-color: var(--accent); }
+  .flow-add { border: 1.5px dashed var(--accent); border-radius: 13px; background: var(--panel); padding: 0 8px 0 4px; width: 330px; }
+  .flow-solo { display: flex; flex-wrap: wrap; gap: 18px 16px; align-items: flex-start; padding-bottom: 14px !important; }
+  .flow-solo > .flow-item { padding: 0; }
+  .flow-canvas > .period-title:not(:first-child) { border-top: 1px dashed var(--line2); padding-top: 16px; margin-top: 0; }
+  .flow-canvas > .period-title { margin: 0 0 10px; }
+  .flash > .flow-box, .list-row.flash { animation: flash 1.2s var(--ease); }
+  @keyframes flash { 0% { background: var(--accent-soft); transform: translateX(-6px); opacity: 0; } 30% { opacity: 1; transform: none; } 100% { background: var(--bg-box, transparent); } }
   .title-btn { border: 0; background: none; padding: 2px 2px; text-align: left; flex: 1; min-width: 120px; overflow-wrap: anywhere; border-radius: 6px; transition: color .2s; }
   .title-btn:hover { color: var(--accent-text); }
   .title-btn.main { font-weight: 650; font-size: 16px; }
-  .is-done > .node .title-btn, .list-row.is-done .title-btn { text-decoration: line-through; text-decoration-color: var(--muted); color: var(--muted); }
+  .is-done > .flow-box .title-btn, .list-row.is-done .title-btn { text-decoration: line-through; text-decoration-color: var(--muted); color: var(--muted); }
   .check { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line2); margin: 0; flex: none;
     cursor: pointer; background: var(--panel) center/14px no-repeat; transition: background-color .2s, border-color .2s, transform .2s var(--ease); }
   .check:hover { border-color: var(--done); }
@@ -175,9 +202,12 @@
   .act.del:hover { background: var(--danger-soft); color: var(--danger); }
   .act:active { transform: scale(.88); }
   @media (hover: hover) {
-    .node .actions, .list-row .actions { opacity: 0; transition: opacity .2s; }
-    .node:hover .actions, .node:focus-within .actions, .list-row:hover .actions, .list-row:focus-within .actions { opacity: 1; }
+    .flow-box .actions, .list-row .actions { opacity: 0; transition: opacity .2s; }
+    .flow-box .actions { pointer-events: none; }
+    .flow-box:hover .actions, .flow-box:focus-within .actions { pointer-events: auto; }
+    .flow-box:hover .actions, .flow-box:focus-within .actions, .list-row:hover .actions, .list-row:focus-within .actions { opacity: 1; }
   }
+  @media (hover: none) { .flow-box .act:not(:first-child) { display: none; } } /* tap the title to edit or delete */
   .inline-add { display: flex; gap: 6px; padding: 6px 0 6px 6px; animation: rise .25s var(--ease); }
   .inline-add input { flex: 1; min-width: 0; }
 
@@ -323,15 +353,15 @@
     main { padding-bottom: 100px; }
     .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
     .two { grid-template-columns: 1fr; }
-    .tree ul { padding-left: 8px; }
-    .tree ul > li { padding-left: 14px; }
-    .tree > li { padding: 4px; }
+    .flow { --fw: 196px; --gx: 40px; --w: calc(100vw - 20px); }
+    .flow-canvas { padding: 16px 16px 10px; }
+    .flow-add { width: 270px; }
+    .flow-bar { justify-content: space-between; } .flow-bar .legend { flex-basis: 100%; }
     .card { padding: 14px; }
     h2 { font-size: 21px; }
     .hero { padding: 14px; gap: 14px; }
     .ring { width: 64px; height: 64px; }
     .bar-row .label { flex-basis: 50%; }
-    .node .meta { width: 100%; padding-left: 64px; }
     .list-row .meta { width: 100%; padding-left: 41px; }
   }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -622,7 +652,7 @@ function purgeItem(collection, id) { forget(collection, id); saveState(); }
 
 /* ---------- UI preferences (per device, not part of backup) ---------- */
 function loadUi() {
-  const d = { tab: 'today', viewMode: {}, collapsed: {}, theme: 'auto', listFilter: { status: 'open', priority: 'all' },
+  const d = { tab: 'today', viewMode: {}, collapsed: {}, flowZoom: 1, theme: 'auto', listFilter: { status: 'open', priority: 'all' },
               routineFilter: 'all', bannerSnoozedUntil: null, calDay: null, calMonth: null,
               problemMode: 'log', problemTag: null };
   try { return { ...d, ...(JSON.parse(localStorage.getItem(UI_KEY)) || {}) }; } catch { return d; }
@@ -635,6 +665,8 @@ let search = '';
 let addingUnder = null;      // task id whose inline "add subtask" box is open
 let flashId = null;          // newly added task, animated once
 let lastView = null;         // for the page-enter animation
+const flowOpen = new Set();  // long branches the user opened fully, until the page is reloaded
+const flowKeep = new Set();  // tasks added just now, shown even inside a shortened branch
 let currentDay = todayKey();
 
 /* ---------- DOM helper (text only, never innerHTML) ---------- */
@@ -685,7 +717,7 @@ const ICONS = {
   bin: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6',
   backup: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
   check: 'M5 12.5l4.5 4.5L19 7.5',
-  map: 'M6 3v12M6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9',
+  map: 'M2 9h7v6H2zM15 3h7v6h-7zM15 15h7v6h-7zM9 12h3M15 6h-3v12h3',
   list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
   sunrise: 'M17 18a5 5 0 0 0-10 0M12 2v7M4.2 10.2l1.4 1.4M1 18h2M21 18h2M18.4 11.6l1.4-1.4M23 22H1M8 6l4-4 4 4',
   moonset: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
@@ -1060,7 +1092,7 @@ function renderSection(section) {
         : el('div', { class: 'chips' }, chip(c.todo, 'to do', 'todo'), chip(c.doing, 'doing', 'doing'), chip(c.stuck, 'stuck', 'stuck'),
             chip(c.done, 'done', 'done'), c.overdue ? el('span', { class: 'chip', style: 'color:var(--danger);background:var(--danger-soft)' }, el('b', {}, String(c.overdue)), 'overdue') : null)),
     isInbox ? null : el('div', { class: 'seg', role: 'group', 'aria-label': 'View' },
-      ...[['map', 'Map'], ['list', 'List']].map(([m, label]) =>
+      ...[['map', 'Flowchart'], ['list', 'List']].map(([m, label]) =>
         el('button', { 'aria-pressed': mode === m ? 'true' : 'false',
           onclick: () => { ui.viewMode[section] = m; saveUi(); render(); } }, icon(m), label))));
 
@@ -1078,32 +1110,90 @@ function quickAddForm(placeholder, onAdd) {
 }
 function focusQuickAdd() { const i = document.querySelector('#view .quick input'); if (i) i.focus(); }
 
+const FLOW_MAX = 8; // a longer branch starts at its first unfinished task and offers the rest behind a button
+const FLOW_ZOOMS = [0.5, 0.65, 0.8, 1, 1.2];
 function renderMap(section) {
   const roots = childrenOf(null, section);
   if (!roots.length) return el('div', { class: 'card empty' }, el('span', { class: 'big' }, '🗺️'), 'No tasks yet. Add your first main task above, then branch it into subtasks.');
-  return el('ul', { class: 'tree' }, roots.map(t => treeNode(t, 0)));
+  if (flashId) flowKeep.add(flashId);
+  const isBranch = t => addingUnder === t.id || childrenOf(t.id).length > 0;
+  const branches = roots.filter(isBranch), solo = roots.filter(t => !isBranch(t));
+  const zoom = FLOW_ZOOMS.includes(ui.flowZoom) ? ui.flowZoom : 1;
+  const canvas = el('div', { class: 'flow-canvas', style: `zoom:${zoom}` },
+    branches.length ? el('ul', {}, branches.map(t => flowNode(t, 0))) : null,
+    solo.length && branches.length ? el('div', { class: 'period-title' }, 'No subtasks yet') : null,
+    solo.length ? el('ul', { class: 'flow-solo' }, flowItems(solo, `solo:${section}`, 0)) : null);
+  const scroller = el('div', { class: 'flow-scroll', tabindex: 0, role: 'region', 'aria-label': `${SECTIONS[section]} flowchart` }, canvas);
+  dragToPan(scroller);
+
+  const parents = visibleTasks(section).filter(t => childrenOf(t.id).length);
+  const allClosed = parents.length > 0 && parents.every(t => ui.collapsed[t.id]);
+  const zoomBtn = (dir, sign, label) => {
+    const next = FLOW_ZOOMS[FLOW_ZOOMS.indexOf(zoom) + dir];
+    return el('button', { class: 'btn small', 'aria-label': label, title: label, disabled: !next, onclick: () => { ui.flowZoom = next; saveUi(); render(); } }, sign);
+  };
+  const bar = el('div', { class: 'flow-bar' },
+    el('div', { class: 'legend' }, Object.entries(STATUSES).map(([k, l]) => el('span', {}, el('i', { style: `background:var(--${k})` }), l))),
+    parents.length ? el('button', { class: 'btn small', onclick: () => {
+      for (const t of parents) { if (allClosed) delete ui.collapsed[t.id]; else ui.collapsed[t.id] = true; }
+      saveUi(); render();
+    } }, allClosed ? 'Open all' : 'Close all') : null,
+    el('span', { class: 'row', style: 'gap:4px' }, zoomBtn(-1, '−', 'Zoom out'),
+      el('span', { class: 'pct', style: 'text-align:center;min-width:42px' }, `${Math.round(zoom * 100)}%`), zoomBtn(1, '+', 'Zoom in')));
+  return el('div', { class: 'flow' }, el('div', { class: 'flow-panel' }, bar, scroller));
 }
-function treeNode(t, depth) {
+function flowItems(tasks, key, depth) {
+  if (tasks.length <= FLOW_MAX + 1) return tasks.map(t => flowNode(t, depth));
+  const open = flowOpen.has(key);
+  const firstOpen = tasks.findIndex(t => t.status !== 'done');
+  const from = Math.min(firstOpen < 0 ? 0 : firstOpen, tasks.length - FLOW_MAX);
+  const shown = open ? tasks : tasks.filter((t, i) => (i >= from && i < from + FLOW_MAX) || flowKeep.has(t.id));
+  const hidden = tasks.length - shown.length;
+  const out = shown.map(t => flowNode(t, depth));
+  if (open || hidden) out.push(el('li', { class: 'flow-item' }, depth ? el('span', { class: 'flow-arrow' }) : null,
+    el('button', { class: 'flow-more', onclick: () => { if (open) flowOpen.delete(key); else flowOpen.add(key); render(); } },
+      open ? 'Show fewer' : `+ ${hidden} more (show all ${tasks.length})`)));
+  return out;
+}
+function flowNode(t, depth) {
   const kids = childrenOf(t.id);
   const collapsed = !!ui.collapsed[t.id];
-  const li = el('li', { class: [t.status === 'done' ? 'is-done' : '', flashId === t.id ? 'flash' : ''].join(' ').trim() || null });
-  const node = el('div', { class: `node p-${t.priority}` },
-    el('button', { class: `caret${kids.length ? '' : ' none'}`, 'aria-label': collapsed ? 'Expand' : 'Collapse',
-      'aria-expanded': kids.length ? String(!collapsed) : null,
+  const box = el('div', { class: `flow-box s-${t.status}${depth === 0 ? ' main' : ''}` },
+    el('div', { class: 'flow-head' }, doneBox(t),
+      el('button', { class: `title-btn${depth === 0 ? ' main' : ''}`, title: t.title, onclick: () => openTaskEditor(t.id) }, t.title || 'Untitled'),
+      t.priority === 'medium' ? null : el('span', { class: `pri pri-${t.priority}`, title: `${PRIORITIES[t.priority]} priority` })),
+    el('div', { class: 'meta' }, statusSelect(t), taskTags(t), kids.length ? miniProgress(t.id) : null),
+    taskActions(t),
+    kids.length ? el('button', { class: 'flow-toggle', 'aria-expanded': String(!collapsed),
+      'aria-label': `${collapsed ? 'Show' : 'Hide'} ${kids.length} subtask${kids.length === 1 ? '' : 's'} of ${t.title || 'Untitled'}`,
+      title: collapsed ? 'Show subtasks' : 'Hide subtasks',
       onclick: () => { if (collapsed) delete ui.collapsed[t.id]; else ui.collapsed[t.id] = true; saveUi(); render(); } },
-      icon('chev')),
-    doneBox(t),
-    el('span', { class: `pri pri-${t.priority}`, title: `${PRIORITIES[t.priority]} priority` }),
-    el('button', { class: `title-btn${depth === 0 ? ' main' : ''}`, onclick: () => openTaskEditor(t.id) },
-      t.title || 'Untitled', collapsed && kids.length ? el('span', { class: 'muted small' }, `  (${kids.length})`) : null),
-    el('span', { class: 'meta' }, taskTags(t), kids.length ? miniProgress(t.id) : null, statusSelect(t), taskActions(t)));
-  li.append(node);
+      collapsed ? `+${kids.length}` : '−') : null);
+  const li = el('li', { class: `flow-item${t.status === 'done' ? ' is-done' : ''}${flashId === t.id ? ' flash' : ''}` },
+    depth ? el('span', { class: 'flow-arrow' }) : null, box);
   if ((kids.length && !collapsed) || addingUnder === t.id) {
-    const ul = el('ul', {}, collapsed ? [] : kids.map(k => treeNode(k, depth + 1)));
-    if (addingUnder === t.id) ul.append(el('li', {}, inlineAdd(t)));
+    const ul = el('ul', { class: 'flow-kids' }, collapsed ? [] : flowItems(kids, t.id, depth + 1));
+    if (addingUnder === t.id) ul.append(el('li', { class: 'flow-item' }, el('span', { class: 'flow-arrow' }), el('div', { class: 'flow-add' }, inlineAdd(t))));
     li.append(ul);
   }
   return li;
+}
+// Drag the empty background with a mouse to move sideways. Touch already scrolls by itself.
+function dragToPan(box) {
+  let start = null;
+  box.addEventListener('pointerenter', () => box.classList.toggle('pan', box.scrollWidth > box.clientWidth));
+  box.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button || e.target.closest('.flow-box, .flow-add, .flow-more')
+      || e.clientY > box.getBoundingClientRect().top + box.clientHeight) return; // the scrollbar works as usual
+    start = { x: e.clientX, y: e.clientY, left: box.scrollLeft, top: window.scrollY };
+    box.setPointerCapture(e.pointerId); box.classList.add('panning');
+  });
+  box.addEventListener('pointermove', e => {
+    if (!start) return;
+    box.scrollLeft = start.left - (e.clientX - start.x);
+    window.scrollTo(0, start.top - (e.clientY - start.y));
+  });
+  for (const ev of ['pointerup', 'pointercancel']) box.addEventListener(ev, () => { start = null; box.classList.remove('panning'); });
 }
 function inlineAdd(parent) {
   const input = el('input', { type: 'text', placeholder: 'Subtask… (Enter to add, Esc to close)', maxlength: 500,
@@ -2926,8 +3016,12 @@ function render() {
     case 'backup': content = renderBackup(); break;
     default: ui.tab = 'today'; content = renderToday();
   }
-  view.replaceChildren(...[content].flat());
   const viewKey = search ? 'search' : ui.tab;
+  const oldFlow = viewKey === lastView && view.querySelector('.flow-scroll');
+  const flowLeft = oldFlow ? oldFlow.scrollLeft : 0;
+  view.replaceChildren(...[content].flat());
+  const newFlow = view.querySelector('.flow-scroll');
+  if (newFlow) newFlow.scrollLeft = flowLeft;
   view.classList.toggle('enter', viewKey !== lastView);
   lastView = viewKey;
   if (flashId) { const id = flashId; setTimeout(() => { if (flashId === id) flashId = null; }, 50); }
