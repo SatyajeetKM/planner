@@ -123,10 +123,11 @@
   .bar.mini { width: 54px; height: 6px; }
   .pct { font-size: 12px; color: var(--muted); min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 
-  /* Flowchart: boxes joined by arrows, main task on the left, subtasks to the right.
-     --ay is the height at which every line meets its box; --gx is the space the lines run through. */
-  .flow { --ay: 25px; --gx: 52px; --fw: 236px; --ln: color-mix(in srgb, var(--muted) 55%, var(--line2));
-    --w: min(100vw - 48px, 1360px); width: var(--w); margin-left: calc(50% - var(--w) / 2); }
+  /* Flowchart: boxes joined by arrows. Subtasks sit beside their task (flow-side, right or .left), in a row below it (flow-row)
+     or stacked below it (flow-hang). --ay is the height at which a side line meets its box; --gx is the space the lines run through.
+     flowLayout() in the script repeats the sizes --fw, --gx and --hang. */
+  .flow { --ay: 25px; --gx: 52px; --fw: 236px; --hang: 48px; --ln: color-mix(in srgb, var(--muted) 55%, var(--line2));
+    --w: min(100vw - 48px, 1360px); width: var(--w); margin-left: calc(50% - var(--w) / 2); } /* renderMap() repeats --w */
   .flow-bar { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--line); }
   .flow-bar .legend { margin: 0; justify-content: flex-start; flex: 1; min-width: 200px; }
   .flow-panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
@@ -135,16 +136,37 @@
   .flow-canvas { width: max-content; min-width: 100%; padding: 22px 28px 14px; }
   .flow-canvas ul { list-style: none; margin: 0; padding: 0; }
   .flow-item { position: relative; display: flex; align-items: flex-start; padding-bottom: 18px; }
-  .flow-kids > .flow-item:last-child { padding-bottom: 0; }
   .flow-canvas > ul:not(.flow-solo) > .flow-item + .flow-item { border-top: 1px dashed var(--line2); padding-top: 20px; }
-  .flow-kids > .flow-item { padding-left: var(--gx); }
-  /* Elbow from the trunk to this box, then the trunk down to the next one. */
-  .flow-kids > .flow-item::before { content: ""; box-sizing: border-box; position: absolute; left: calc(var(--gx) / 2); top: 0; width: calc(var(--gx) / 2 - 4px); height: var(--ay);
+  .flow-item.center { justify-content: center; }
+  .flow-item.down { flex-direction: column; } .flow-item.down.center { align-items: center; }
+  /* Beside: .left is the same drawing mirrored by writing direction. */
+  .flow-side.left { direction: rtl; } .flow-side.left .flow-box, .flow-side.left .flow-add, .flow-side.left .flow-more { direction: ltr; }
+  .flow-side > .flow-item { padding-inline-start: var(--gx); }
+  .flow-side > .flow-item::before { content: ""; box-sizing: border-box; position: absolute; inset-inline-start: calc(var(--gx) / 2); top: 0; width: calc(var(--gx) / 2 - 4px); height: var(--ay);
+    border: 0 solid var(--ln); border-bottom-width: 2px; border-inline-start-width: 2px; border-end-start-radius: 12px; }
+  .flow-side > .flow-item:first-child::before { inset-inline-start: 0; width: calc(var(--gx) - 4px); border-inline-start-width: 0; border-radius: 0; }
+  .flow-side > .flow-item:not(:last-child)::after { content: ""; position: absolute; inset-inline-start: calc(var(--gx) / 2); top: calc(var(--ay) - 13px); bottom: 0; border-inline-start: 2px solid var(--ln); }
+  .flow-side > .flow-item:first-child:not(:last-child)::after { top: calc(var(--ay) - 1px); }
+  .flow-kids > .flow-item:last-child { padding-bottom: 0; }
+  .flow-arrow { position: absolute; inset-inline-start: calc(var(--gx) - 10px); top: calc(var(--ay) - 6px); width: 9px; height: 10px; background: var(--ln); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  .flow-side.left > .flow-item > .flow-arrow { transform: scaleX(-1); }
+  /* Stacked below, one trunk down the left. */
+  .flow-hang { margin-left: 20px !important; }
+  .flow-hang > .flow-item { padding: 20px 0 0 calc(var(--hang) - 20px); }
+  .flow-hang > .flow-item::before { content: ""; box-sizing: border-box; position: absolute; left: 0; top: 0; width: calc(var(--hang) - 24px); height: calc(20px + var(--ay));
     border: solid var(--ln); border-width: 0 0 2px 2px; border-bottom-left-radius: 12px; }
-  .flow-kids > .flow-item:first-child::before { left: 0; width: calc(var(--gx) - 4px); border-left: 0; border-radius: 0; }
-  .flow-kids > .flow-item:not(:last-child)::after { content: ""; position: absolute; left: calc(var(--gx) / 2); top: calc(var(--ay) - 13px); bottom: 0; border-left: 2px solid var(--ln); }
-  .flow-kids > .flow-item:first-child:not(:last-child)::after { top: calc(var(--ay) - 1px); }
-  .flow-arrow { position: absolute; left: calc(var(--gx) - 10px); top: calc(var(--ay) - 6px); width: 9px; height: 10px; background: var(--ln); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  .flow-hang > .flow-item:not(:last-child)::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; border-left: 2px solid var(--ln); }
+  .flow-hang > .flow-item > .flow-arrow { left: calc(var(--hang) - 30px); top: calc(14px + var(--ay)); }
+  /* In a row below: a stem from the parent, a bar across, an arrow down into each box. */
+  .flow-row { display: flex; gap: 20px; position: relative; padding-top: 48px !important; }
+  .flow-row::before { content: ""; position: absolute; left: calc(50% - 1px); top: 0; height: 25px; border-left: 2px solid var(--ln); }
+  .flow-row > .flow-item { padding: 0; }
+  .flow-row > .flow-item::before { content: ""; box-sizing: border-box; position: absolute; left: 0; right: -20px; top: -24px; height: 20px; border: 0 solid var(--ln); border-top-width: 2px; }
+  .flow-row > .flow-item:first-child::before { left: calc(var(--fw) / 2 - 1px); border-left-width: 2px; border-top-left-radius: 12px; }
+  .flow-row > .flow-item:last-child::before { right: auto; width: calc(var(--fw) / 2 + 1px); border-right-width: 2px; border-top-right-radius: 12px; }
+  .flow-row > .flow-item:not(:first-child):not(:last-child)::after { content: ""; position: absolute; left: calc(var(--fw) / 2 - 1px); top: -24px; height: 20px; border-left: 2px solid var(--ln); }
+  .flow-row > .flow-item > .flow-arrow { left: calc(var(--fw) / 2 - 4.5px); top: -11px; transform: rotate(90deg); }
+  .flow-row .flow-more { width: var(--fw); }
   .flow-box { --sc: var(--todo); --bg-box: var(--panel); position: relative; width: var(--fw); flex: none; min-height: 50px; padding: 11px 16px 11px 11px;
     border-radius: 13px; background: var(--bg-box); border: 1.5px solid color-mix(in srgb, var(--sc) 45%, var(--line)); box-shadow: var(--shadow); transition: box-shadow .2s, border-color .2s; }
   .flow-box.s-doing { --sc: var(--doing); --bg-box: color-mix(in srgb, var(--doing-soft) 55%, var(--panel)); }
@@ -163,10 +185,18 @@
     background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
   [data-theme="dark"] .flow-toggle { color: #0e1017; }
   .flow-toggle::after { content: ""; position: absolute; inset: -7px; }
+  .t-left > .flow-toggle { right: auto; left: -14px; }
+  .t-hang > .flow-toggle, .t-row > .flow-toggle { right: auto; top: auto; bottom: -14px; left: 8px; }
+  .t-row > .flow-toggle { left: 50%; transform: translateX(-50%); }
+  .t-row > .actions { bottom: auto; top: -16px; }
+  .t-left:has(> .flow-toggle) > .flow-head { padding-left: 6px; }
+  .flow-dir { position: relative; } .flow-dir select { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; opacity: 0; cursor: pointer; }
+  .flow-dir:focus-within { outline: 2px solid var(--accent); }
+  .flow-bar select { padding: 4px 8px; font-size: 13px; }
   .flow-more { min-height: 50px; border: 1.5px dashed var(--line2); background: var(--panel); color: var(--accent-text); border-radius: 13px; padding: 8px 16px; font-weight: 600; font-size: 13.5px; }
   .flow-more:hover { border-color: var(--accent); }
   .flow-add { border: 1.5px dashed var(--accent); border-radius: 13px; background: var(--panel); padding: 0 8px 0 4px; width: 330px; }
-  .flow-solo { display: flex; flex-wrap: wrap; gap: 18px 16px; align-items: flex-start; padding-bottom: 14px !important; }
+  .flow-solo { width: 0; min-width: 100%; display: flex; flex-wrap: wrap; gap: 18px 16px; align-items: flex-start; padding-bottom: 14px !important; }
   .flow-solo > .flow-item { padding: 0; }
   .flow-canvas > .period-title:not(:first-child) { border-top: 1px dashed var(--line2); padding-top: 16px; margin-top: 0; }
   .flow-canvas > .period-title { margin: 0 0 10px; }
@@ -207,7 +237,7 @@
     .flow-box:hover .actions, .flow-box:focus-within .actions { pointer-events: auto; }
     .flow-box:hover .actions, .flow-box:focus-within .actions, .list-row:hover .actions, .list-row:focus-within .actions { opacity: 1; }
   }
-  @media (hover: none) { .flow-box .act:not(:first-child) { display: none; } } /* tap the title to edit or delete */
+  @media (hover: none) { .flow-box .act:not(:first-child):not(.flow-dir) { display: none; } } /* tap the title to edit or delete */
   .inline-add { display: flex; gap: 6px; padding: 6px 0 6px 6px; animation: rise .25s var(--ease); }
   .inline-add input { flex: 1; min-width: 0; }
 
@@ -652,7 +682,7 @@ function purgeItem(collection, id) { forget(collection, id); saveState(); }
 
 /* ---------- UI preferences (per device, not part of backup) ---------- */
 function loadUi() {
-  const d = { tab: 'today', viewMode: {}, collapsed: {}, flowZoom: 1, theme: 'auto', listFilter: { status: 'open', priority: 'all' },
+  const d = { tab: 'today', viewMode: {}, collapsed: {}, flowZoom: 1, flowDir: 'auto', flowDirs: {}, theme: 'auto', listFilter: { status: 'open', priority: 'all' },
               routineFilter: 'all', bannerSnoozedUntil: null, calDay: null, calMonth: null,
               problemMode: 'log', problemTag: null };
   try { return { ...d, ...(JSON.parse(localStorage.getItem(UI_KEY)) || {}) }; } catch { return d; }
@@ -718,6 +748,7 @@ const ICONS = {
   backup: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   map: 'M2 9h7v6H2zM15 3h7v6h-7zM15 15h7v6h-7zM9 12h3M15 6h-3v12h3',
+  turn: 'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3',
   list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
   sunrise: 'M17 18a5 5 0 0 0-10 0M12 2v7M4.2 10.2l1.4 1.4M1 18h2M21 18h2M18.4 11.6l1.4-1.4M23 22H1M8 6l4-4 4 4',
   moonset: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
@@ -1117,6 +1148,9 @@ function focusQuickAdd() { const i = document.querySelector('#view .quick input'
 
 const FLOW_MAX = 8; // a longer branch starts at its first unfinished task and offers the rest behind a button
 const FLOW_ZOOMS = [0.5, 0.65, 0.8, 1, 1.2];
+const FLOW_DIRS = { auto: 'Automatic', right: 'To the right', left: 'To the left', both: 'Left and right', down: 'Downward' };
+const flowLast = {};           // the layout each main task had, so it holds still while subtasks are being typed
+let flowRoom = 1000;           // width available for one main task, in unzoomed pixels
 function renderMap(section) {
   const roots = childrenOf(null, section);
   if (!roots.length) return el('div', { class: 'card empty' }, el('span', { class: 'big' }, '🗺️'), 'No tasks yet. Add your first main task above, then branch it into subtasks.');
@@ -1124,6 +1158,8 @@ function renderMap(section) {
   const isBranch = t => addingUnder === t.id || childrenOf(t.id).length > 0;
   const branches = roots.filter(isBranch), solo = roots.filter(t => !isBranch(t));
   const zoom = FLOW_ZOOMS.includes(ui.flowZoom) ? ui.flowZoom : 1;
+  const phone = window.innerWidth <= 640;
+  flowRoom = (phone ? window.innerWidth - 20 - 34 : Math.min(window.innerWidth - 48, 1360) - 58) / zoom;
   const canvas = el('div', { class: 'flow-canvas', style: `zoom:${zoom}` },
     branches.length ? el('ul', {}, branches.map(t => flowNode(t, 0))) : null,
     solo.length && branches.length ? el('div', { class: 'period-title' }, 'No subtasks yet') : null,
@@ -1143,46 +1179,122 @@ function renderMap(section) {
       for (const t of parents) { if (allClosed) delete ui.collapsed[t.id]; else ui.collapsed[t.id] = true; }
       saveUi(); render();
     } }, allClosed ? 'Open all' : 'Close all') : null,
+    branches.length ? el('select', { 'aria-label': 'Direction of every branch', title: 'Where subtasks go',
+      onchange: e => { ui.flowDir = e.target.value; for (const t of visibleTasks(section)) delete ui.flowDirs[t.id]; saveUi(); render(); } }, options(FLOW_DIRS, ui.flowDir)) : null,
     el('span', { class: 'row', style: 'gap:4px' }, zoomBtn(-1, '−', 'Zoom out'),
       el('span', { class: 'pct', style: 'text-align:center;min-width:42px' }, `${Math.round(zoom * 100)}%`), zoomBtn(1, '+', 'Zoom in')));
   return el('div', { class: 'flow' }, el('div', { class: 'flow-panel' }, bar, scroller));
 }
-function flowItems(tasks, key, depth) {
-  if (tasks.length <= FLOW_MAX + 1) return tasks.map(t => flowNode(t, depth));
+// How a main task's subtasks are placed: right, left, both, row (side by side below) or hang (stacked below).
+// Automatic takes the lowest drawing that fits the width. Closed branches count as open, so closing one moves nothing.
+function flowLayout(t) {
+  const phone = window.innerWidth <= 640, fw = phone ? 196 : 236, gx = phone ? 40 : 52, hang = 48, gap = 20;
+  const measure = x => {
+    const kids = childrenOf(x.id).slice(0, FLOW_MAX + 1).map(measure);
+    return { kids, deep: kids.length ? 1 + Math.max(...kids.map(k => k.deep)) : 0,
+      rows: Math.max(1, kids.reduce((n, k) => n + k.rows, 0)), all: kids.reduce((n, k) => n + k.all, 1) };
+  };
+  const m = measure(t), k = m.kids, deepest = list => Math.max(...list.map(x => x.deep));
+  const side = list => (fw + gx) * (1 + deepest(list));
+  const rowFits = k.length > 1 && k.reduce((w, x) => w + fw + x.deep * hang + gap, -gap) <= flowRoom;
+  const pick = ui.flowDirs[t.id] || ui.flowDir;
+  if (pick === 'down') return rowFits ? 'row' : 'hang';
+  if (pick !== 'auto' && FLOW_DIRS[pick]) return pick;
+  const adding = addingUnder && getTask(addingUnder);
+  if (adding && flowLast[t.id] && (adding.id === t.id || ancestorsOf(adding).some(a => a.id === t.id))) return flowLast[t.id];
+  const options = [];
+  if (k.length) {
+    const cut = flowCut(k.map(x => x.rows)), right = k.slice(0, cut), left = k.slice(cut);
+    const rowTall = 1 + Math.max(...k.map(x => x.all));
+    if (rowFits && m.deep === 1 && k.length > 2) options.push(['row', rowTall]);
+    if (left.length && fw + side(right) + side(left) <= flowRoom) options.push(['both', Math.max(...[right, left].map(l => l.reduce((n, x) => n + x.rows, 0)))]);
+    if (fw + side(k) <= flowRoom) options.push(['right', m.rows]);
+    if (rowFits) options.push(['row', rowTall]);
+  }
+  return options.reduce((best, o) => (o[1] < best[1] ? o : best), [k.length || flowRoom < 2 * fw + gx ? 'hang' : 'right', Infinity])[0];
+}
+// Where to split a list in two so both parts are about equally tall. The first part goes right, the rest left.
+function flowCut(rows) {
+  const sum = list => list.reduce((a, b) => a + b, 0);
+  let cut = rows.length, tall = Infinity;
+  for (let i = rows.length; i > 0; i--) {
+    const h = Math.max(sum(rows.slice(0, i)), sum(rows.slice(i)));
+    if (h < tall) { tall = h; cut = i; }
+  }
+  return cut;
+}
+const flowRows = t => (ui.collapsed[t.id] ? 1 : Math.max(1, childrenOf(t.id).slice(0, FLOW_MAX + 1).reduce((n, k) => n + flowRows(k), 0)));
+function flowItems(tasks, key, depth, layout) {
+  if (tasks.length <= FLOW_MAX + 1) return tasks.map(t => flowNode(t, depth, layout));
   const open = flowOpen.has(key);
   const firstOpen = tasks.findIndex(t => t.status !== 'done');
   const from = Math.min(firstOpen < 0 ? 0 : firstOpen, tasks.length - FLOW_MAX);
   const shown = open ? tasks : tasks.filter((t, i) => (i >= from && i < from + FLOW_MAX) || flowKeep.has(t.id));
   const hidden = tasks.length - shown.length;
-  const out = shown.map(t => flowNode(t, depth));
+  const out = shown.map(t => flowNode(t, depth, layout));
   if (open || hidden) out.push(el('li', { class: 'flow-item' }, depth ? el('span', { class: 'flow-arrow' }) : null,
     el('button', { class: 'flow-more', onclick: () => { if (open) flowOpen.delete(key); else flowOpen.add(key); render(); } },
       open ? 'Show fewer' : `+ ${hidden} more (show all ${tasks.length})`)));
   return out;
 }
-function flowNode(t, depth) {
+function flowNode(t, depth, layout) {
   const kids = childrenOf(t.id);
   const collapsed = !!ui.collapsed[t.id];
-  const box = el('div', { class: `flow-box s-${t.status}${depth === 0 ? ' main' : ''}` },
+  if (depth === 0) layout = kids.length || addingUnder === t.id ? flowLast[t.id] = flowLayout(t) : 'right';
+  const box = el('div', { class: `flow-box s-${t.status} t-${layout}${depth === 0 ? ' main' : ''}` },
     el('div', { class: 'flow-head' }, doneBox(t),
       el('button', { class: `title-btn${depth === 0 ? ' main' : ''}`, title: t.title, onclick: () => openTaskEditor(t.id) }, t.title || 'Untitled'),
       t.priority === 'medium' ? null : el('span', { class: `pri pri-${t.priority}`, title: `${PRIORITIES[t.priority]} priority` })),
     el('div', { class: 'meta' }, statusSelect(t), taskTags(t), kids.length ? miniProgress(t.id) : null),
-    taskActions(t),
+    flowActions(t, depth === 0 && kids.length > 0),
     kids.length ? el('button', { class: 'flow-toggle', 'aria-expanded': String(!collapsed),
       'aria-label': `${collapsed ? 'Show' : 'Hide'} ${kids.length} subtask${kids.length === 1 ? '' : 's'} of ${t.title || 'Untitled'}`,
       title: collapsed ? 'Show subtasks' : 'Hide subtasks',
       onclick: () => { if (collapsed) delete ui.collapsed[t.id]; else ui.collapsed[t.id] = true; saveUi(); render(); } },
       collapsed ? `+${kids.length}` : '−') : null);
-  const li = el('li', { class: `flow-item${t.status === 'done' ? ' is-done' : ''}${flashId === t.id ? ' flash' : ''}` },
+  const down = layout === 'row' || layout === 'hang';
+  const li = el('li', { class: ['flow-item', down ? 'down' : '', depth === 0 && (layout !== 'right' && layout !== 'hang') ? 'center' : '',
+      t.status === 'done' ? 'is-done' : '', flashId === t.id ? 'flash' : ''].filter(Boolean).join(' ') },
     depth ? el('span', { class: 'flow-arrow' }) : null, box);
-  if ((kids.length && !collapsed) || addingUnder === t.id) {
-    const ul = el('ul', { class: 'flow-kids' }, collapsed ? [] : flowItems(kids, t.id, depth + 1));
-    if (addingUnder === t.id) ul.append(el('li', { class: 'flow-item' }, el('span', { class: 'flow-arrow' }), el('div', { class: 'flow-add' }, inlineAdd(t))));
-    li.append(ul);
+  li.dataset.task = t.id;
+  if ((!kids.length || collapsed) && addingUnder !== t.id) return li;
+  // Deeper levels keep going the same way; under a row they stack.
+  const items = below => {
+    const list = collapsed ? [] : flowItems(kids, t.id, depth + 1, below);
+    if (addingUnder === t.id) list.push(el('li', { class: 'flow-item' }, el('span', { class: 'flow-arrow' }), el('div', { class: 'flow-add' }, inlineAdd(t))));
+    return list;
+  };
+  if (layout === 'both') {
+    // Built twice at most: which side a subtask is on decides the way its own subtasks go.
+    const rightItems = items('right');
+    const weights = rightItems.map(x => (x.dataset.task ? flowRows(getTask(x.dataset.task)) : 1));
+    const cut = flowCut(weights);
+    li.append(el('ul', { class: 'flow-kids flow-side' }, rightItems.slice(0, cut)));
+    if (cut < rightItems.length) li.prepend(el('ul', { class: 'flow-kids flow-side left' }, items('left').slice(cut)));
+  } else {
+    const list = items(layout === 'row' ? 'hang' : layout);
+    const kind = down ? (layout === 'row' && list.length > 1 ? 'flow-row' : 'flow-hang') : 'flow-side';
+    const ul = el('ul', { class: `flow-kids ${kind}${layout === 'left' ? ' left' : ''}` }, list);
+    if (layout === 'left' && depth === 0) li.prepend(ul); else li.append(ul); // inside .left the writing direction already mirrors it
   }
   return li;
 }
+function flowActions(t, canTurn) {
+  const box = taskActions(t);
+  if (canTurn) box.append(el('span', { class: 'act flow-dir', title: 'Where the subtasks go' }, icon('turn'),
+    el('select', { 'aria-label': `Where the subtasks of ${t.title || 'Untitled'} go`,
+      onchange: e => { ui.flowDirs[t.id] = e.target.value; saveUi(); render(); } }, options(FLOW_DIRS, ui.flowDirs[t.id] || ui.flowDir))));
+  return box;
+}
+let flowWidth = window.innerWidth, flowTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(flowTimer);
+  flowTimer = setTimeout(() => {
+    if (window.innerWidth === flowWidth) return;
+    flowWidth = window.innerWidth;
+    if (document.querySelector('.flow')) renderSoon();
+  }, 200);
+});
 // Drag the empty background with a mouse to move sideways. Touch already scrolls by itself.
 function dragToPan(box) {
   let start = null;
