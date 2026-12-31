@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<!-- Only the planner's own script, Google sign-in and Firebase may run here, and data can only be sent to the addresses listed.
+     The nonce must match the one on the <script> tag below. A new outside service has to be added here first. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; img-src 'self' data:; style-src 'unsafe-inline' https://accounts.google.com/gsi/style; script-src 'nonce-planner' https://accounts.google.com/gsi/client https://www.gstatic.com/firebasejs/ https://apis.google.com; frame-src https://accounts.google.com https://zippy-haiku-518419-e6.firebaseapp.com; connect-src https://accounts.google.com/gsi/ https://apis.google.com https://oauth2.googleapis.com https://www.googleapis.com https://tasks.googleapis.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com">
 <title>Planner</title>
 <style>
   :root {
@@ -612,7 +615,7 @@
 </dialog>
 <div class="toast" id="toast" role="status"></div>
 
-<script>
+<script nonce="planner">
 'use strict';
 /* =====================================================================
    Planner.
@@ -3873,6 +3876,7 @@ function renderBackup() {
       el('p', { class: 'muted small', style: 'margin-top:0' },
         `${cloudOn() ? 'Your data is in this browser and in your cloud database' : 'Your data is stored only in this browser on this device'} (${counts.tasks} tasks, ${counts.routines} routines, ${counts.events} events, ${counts.notes} notes, ${counts.logs} problems). `,
         cloudOn() ? 'The free cloud plan keeps no backups of its own, so download one about once a month. ' : 'Clearing browser data will erase it, so download a backup regularly. ',
+        'The file can be read by anyone who has it and includes notes, calendar events and deleted items still in the recycle bin, so keep it private. ',
         last ? `Last backup: ${new Date(last).toLocaleString()}.` : 'No backup made yet.'),
       el('div', { class: 'row' },
         el('button', { class: 'btn primary', onclick: () => { exportFile(); render(); } }, 'Download backup file'),
@@ -4195,7 +4199,12 @@ async function cloudSignedIn(user) {
   toast(ok ? `Signed in. ${allItems().length} items are saved in the cloud.` : `Signed in, but not saved yet. ${cs.lastError || ''}`);
   return true;
 }
+// Signing out ends everything on this device: the database and the sync with Google Calendar and Google Tasks.
 async function cloudSignOut(wipe) {
+  await pauseGoogle();
+  try { await signOutHere(wipe); } finally { gPaused = false; }
+}
+async function signOutHere(wipe) {
   const saved = await cloudSync();
   const unsaved = !saved || localChanges().length > 0;
   if (wipe && !confirm(unsaved ? 'Some changes on this device are NOT in the cloud yet and will be lost. Remove everything from this device anyway?'
@@ -4204,15 +4213,15 @@ async function cloudSignOut(wipe) {
     if (fb) await fb.au.signOut();
     else indexedDB.deleteDatabase('firebaseLocalStorageDb'); // Firebase did not load (offline), so clear its saved sign-in directly
     cs.signedIn = false; cs.signedOut = true; cs.lastError = null;
+    endGoogle(wipe);
     if (wipe) {
       cs.base = {}; cs.cursor = 0; cs.userId = null; cs.email = ''; cs.lastSyncAt = null;
-      clearToken(); gs.connected = false; gs.account = ''; saveGoogle();
       const settings = state.settings;
       state = emptyState(); state.settings = settings; persistState();
     }
     cPending = false; saveCloud();
   });
-  render(); toast(wipe ? 'Signed out. The data was removed from this device.' : 'Signed out. Your data is still on this device.');
+  render(); toast(wipe ? 'Signed out. The data was removed from this device.' : 'Signed out, and Google sync is off. Your data is still on this device.');
 }
 
 /* Status and settings card */
@@ -4245,7 +4254,7 @@ function cloudCard() {
   const status = s ? el('p', { class: 'small muted', id: 'cloudStatus', role: 'status', style: s[0] === 'bad' ? 'color:var(--danger)' : '' }, s[1]) : null;
   if (cloudOn()) {
     return el('div', { class: 'card' }, el('h3', {}, 'Cloud saving is on'),
-      el('p', { class: 'muted small', style: 'margin-top:0' }, `Signed in as ${cs.email}. Everything in the planner is saved in your private database and shows on every device where you sign in. It still works offline and catches up later.`),
+      el('p', { class: 'muted small', style: 'margin-top:0' }, `Signed in as ${cs.email}. Everything in the planner is saved in your private database and shows on every device where you sign in. It still works offline and catches up later. Signing out also stops the Google Calendar and Google Tasks sync on this device.`),
       status,
       el('div', { class: 'row' },
         el('button', { class: 'btn primary', onclick: async () => { toast((await cloudSync()) ? 'Everything is saved in the cloud' : cs.lastError || 'Not saved yet'); } }, 'Save now'),
@@ -4293,14 +4302,42 @@ let gs = loadGoogle();
 const saveGoogle = () => { try { localStorage.setItem(GOOGLE_KEY, JSON.stringify(gs)); } catch {} };
 const googleClientId = () => (gs.clientId || GOOGLE_CLIENT_ID).trim();
 let gToken = null, gTokenExp = 0, gSyncing = false, gAutoTimer = null;
+let gPaused = false; // signing out: start nothing new and stop a running sync at its next step
+let gSession = 0;    // goes up when Google is disconnected, so an answer that arrives afterwards is dropped
 const hasToken = () => {
   if (!gToken) try { // still valid from before a reload, or from another tab
     const d = JSON.parse(localStorage.getItem(GOOGLE_TOKEN_KEY));
-    if (d && d.clientId === googleClientId() && d.exp > Date.now()) { gToken = d.token; gTokenExp = d.exp; }
+    if (d && d.exp <= Date.now()) localStorage.removeItem(GOOGLE_TOKEN_KEY);
+    else if (d && d.clientId === googleClientId()) { gToken = d.token; gTokenExp = d.exp; }
   } catch {}
   return !!gToken && Date.now() < gTokenExp - 60000;
 };
 function clearToken() { gToken = null; try { localStorage.removeItem(GOOGLE_TOKEN_KEY); } catch {} }
+const gStopped = () => new Error('Google sync was stopped.');
+async function pauseGoogle() { // lets the step that is running finish, so nothing is sent twice later
+  gPaused = true; clearTimeout(gAutoTimer);
+  for (let i = 0; gSyncing && i < 50; i++) await new Promise(ok => setTimeout(ok, 200));
+}
+function endGoogle(wipe) {
+  gSession++; clearTimeout(gAutoTimer); clearToken();
+  Object.assign(gs, { connected: false, account: '', lastError: null, openFails: 0 });
+  if (wipe) Object.assign(gs, { lists: {}, extraLists: {}, calendars: {}, calListAllowed: null, lastSyncAt: null });
+  saveGoogle();
+}
+// Asks Google to end the access itself, on every device. Returns false if Google did not confirm it.
+// (Google's own revoke() also reports success when it could not reach Google, so this asks directly.)
+async function revokeGoogle(token) {
+  try { return (await fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', body: new URLSearchParams({ token }), signal: AbortSignal.timeout(8000) })).ok; }
+  catch { return false; }
+}
+async function disconnectGoogle() {
+  await pauseGoogle();
+  const token = hasToken() ? gToken : null;
+  endGoogle(false); gPaused = false; render();
+  const ended = !!token && await revokeGoogle(token);
+  toast(ended ? 'Disconnected, and Google has ended the planner\'s access' : 'Disconnected on this device. To end the planner\'s access everywhere, remove it in your Google account',
+    ...(ended ? [] : [{ label: 'Open', fn: () => window.open('https://myaccount.google.com/connections', '_blank', 'noopener') }]));
+}
 const tms = v => (v ? Date.parse(v) || 0 : 0);
 const localChanged = x => tms(x.updatedAt) > tms(x.googleSyncedAt);
 
@@ -4318,10 +4355,12 @@ async function getGoogleToken(interactive) {
   if (!interactive) return null;
   if (!googleClientId()) throw new Error('Add your Google OAuth client ID first.');
   await loadGis();
+  const session = gSession;
   return new Promise((ok, fail) => {
     const client = google.accounts.oauth2.initTokenClient({
       client_id: googleClientId(), scope: `${GOOGLE_SCOPES} ${GOOGLE_CAL_LIST_SCOPE}`,
       callback: r => {
+        if (gPaused || session !== gSession) return fail(gStopped());
         if (r.error) return fail(new Error(r.error_description || r.error));
         if (!google.accounts.oauth2.hasGrantedAllScopes(r, ...GOOGLE_SCOPES.split(' '))) return fail(new Error('Please allow both Calendar and Tasks access.'));
         gs.calListAllowed = google.accounts.oauth2.hasGrantedAllScopes(r, GOOGLE_CAL_LIST_SCOPE);
@@ -4336,8 +4375,11 @@ async function getGoogleToken(interactive) {
   });
 }
 async function gfetch(method, url, body, headers) {
+  if (gPaused || !gToken) throw gStopped();
+  const session = gSession;
   const res = await fetch(url, { method, headers: { Authorization: `Bearer ${gToken}`, ...headers, ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined });
+  if (session !== gSession) throw gStopped();
   if (res.status === 401) { clearToken(); throw new Error('Google sign-in expired. Press Sync again.'); }
   if (method === 'DELETE' && (res.status === 404 || res.status === 410)) return null;
   if (!res.ok) { let m = ''; try { m = (await res.json()).error.message; } catch {} throw Object.assign(new Error(`Google said ${res.status}${m ? ': ' + m : ''}`), { status: res.status }); }
@@ -4643,11 +4685,11 @@ const googlePending = () => (gs.tasks && allTasks().some(t => (t.googleId ? loca
   || (gs.calendar && allEvents().some(e => !e.googleCalendarId && (e.googleId ? localChanged(e) : !e.deletedAt)));
 // how: true = you pressed sync, 'tap' = automatic, may open the Google window, 'open' = the same without a tap and without questions, false = automatic, never opens it.
 async function googleSync(how) {
-  if (gSyncing) return;
+  if (gSyncing || gPaused) return;
   if (!googleClientId() || !(gs.calendar || gs.tasks)) return;
   try { if (!(await getGoogleToken(how))) return; }
-  catch (e) { if (how === 'open') return; gs.lastError = e.message; saveGoogle(); if (how) toast(how === 'tap' ? 'Automatic sync could not sign in to Google. Press the sync button to try again.' : e.message); renderSoon(); return; }
-  if (gSyncing) return; // another sync started while signing in
+  catch (e) { if (how === 'open' || gPaused) return; gs.lastError = e.message; saveGoogle(); if (how) toast(how === 'tap' ? 'Automatic sync could not sign in to Google. Press the sync button to try again.' : e.message); renderSoon(); return; }
+  if (gSyncing || gPaused) return; // another sync started, or you signed out, while signing in
   gSyncing = true; renderSyncBtn();
   // One tab at a time, or two tabs would both send the same new task.
   if (navigator.locks) await navigator.locks.request('planner-google', how ? {} : { ifAvailable: true }, lock => (lock ? googleSyncOnce(how) : null)).finally(() => { gSyncing = false; renderSyncBtn(); });
@@ -4657,19 +4699,21 @@ async function googleSyncOnce(how) {
   const stats = { pulled: 0, pushed: 0 };
   const problems = [];
   // Tasks and Calendar run separately, so a problem with one does not hide the other.
-  const part = async (label, fn) => { try { await fn(stats); } catch (e) { console.error(e); problems.push(`${label}: ${e.message}`); } };
-  const hadError = gs.lastError;
+  const part = async (label, fn) => { try { await fn(stats); } catch (e) { if (stopped()) return; console.error(e); problems.push(`${label}: ${e.message}`); } };
+  const hadError = gs.lastError, session = gSession;
+  const stopped = () => gPaused || session !== gSession;
   try {
     refreshFromStorage();
     await cloudSync(true); // first get what other devices already exchanged with Google
     if (gs.calendar) await part('Calendar', syncCalendar); // first, so new voice tasks reach Google Tasks in the same sync
     if (gs.tasks && gToken) await part('Tasks', syncTasks);
+    if (stopped()) return;
     gs.connected = true; gs.lastError = problems.join(' ') || null;
     if (problems.length) { if (how || gs.lastError !== hadError) toast(`Sync problem. ${gs.lastError}`); }
     else { gs.lastSyncAt = nowIso(); if (how === true || stats.pulled) toast(`Google sync done: ${stats.pulled} in, ${stats.pushed} out`); }
   } finally {
     saveGoogle(); saveState(); gSyncing = false;
-    if (!problems.length && googlePending()) scheduleGoogleSync(); // edited while syncing
+    if (!stopped() && !problems.length && googlePending()) scheduleGoogleSync(); // edited while syncing
     if (how === true) render(); else if (stats.pulled || stats.pushed || problems.length || hadError || ui.tab === 'backup') renderSoon(); else renderSyncBtn();
   }
 }
@@ -4739,10 +4783,7 @@ function googleCard() {
         if (!googleClientId()) { toast('Paste your OAuth client ID first'); return; }
         googleSync(true);
       } }, gs.connected ? 'Sync now' : 'Connect Google and sync'),
-      gs.connected || gToken ? el('button', { class: 'btn', onclick: () => {
-        if (gToken && window.google) google.accounts.oauth2.revoke(gToken, () => {});
-        clearToken(); gs.connected = false; gs.account = ''; saveGoogle(); render(); toast('Disconnected from Google');
-      } }, 'Disconnect') : null));
+      gs.connected || gToken ? el('button', { class: 'btn', onclick: disconnectGoogle }, 'Disconnect') : null));
 }
 
 /* ---------- Search ---------- */
@@ -4910,6 +4951,12 @@ document.addEventListener('keydown', e => {
 // Pick up changes made in another tab of the same browser.
 window.addEventListener('storage', e => {
   if (e.key === STORAGE_KEY && refreshFromStorage()) renderSoon();
+  if (e.key === GOOGLE_KEY) {
+    const now = loadGoogle(), ended = gs.connected && !now.connected;
+    if (ended) { gToken = null; gSession++; } // disconnected in another tab
+    if (ended || !gSyncing) gs = now;
+    if (ended) renderSoon();
+  }
   if (e.key === CLOUD_META_KEY && !cRun) { cs = loadCloud(); showCloudStatus(); }
 });
 // A page that was asleep in the background may have missed changes. Save before going to sleep, catch up on return.
