@@ -20,6 +20,25 @@ const descendants = (all, rootId) => {
   }
   return out;
 };
+// The tasks that have to be done first, and those that wait for this one. Older tasks have no dependsOn.
+const linked = (all, t) => (t.dependsOn || []).map(k => all.get(k)).filter(d => d && visible(all, d));
+const waiting = (all, t) => [...all.values()].filter(x => (x.dependsOn || []).includes(t.id) && visible(all, x));
+// Would tasks wait for each other in a circle? The same check as hasLoop() on the website, where it is explained.
+const hasLoop = all => {
+  if (![...all.values()].some(t => t.dependsOn?.length)) return false;
+  const next = new Map(), into = new Map();
+  for (const id of all.keys()) for (const k of ['S', 'F']) { next.set(k + id, []); into.set(k + id, 0); }
+  const edge = (a, b) => { next.get(a).push(b); into.set(b, into.get(b) + 1); };
+  for (const t of all.values()) {
+    edge(`F${t.id}`, `S${t.id}`);
+    if (all.has(t.parentId)) { edge(`F${t.parentId}`, `F${t.id}`); edge(`S${t.id}`, `S${t.parentId}`); }
+    for (const d of t.dependsOn || []) if (all.has(d)) edge(`S${t.id}`, `F${d}`);
+  }
+  const free = [...into.keys()].filter(k => !into.get(k));
+  for (let i = 0; i < free.length; i++) for (const k of next.get(free[i])) { into.set(k, into.get(k) - 1); if (!into.get(k)) free.push(k); }
+  return free.length < into.size;
+};
+const refuseLoop = (all, changed) => { if (hasLoop(new Map([...all, ...changed.map(t => [t.id, t])]))) throw new PlannerError('That would make tasks wait for each other in a circle. A task also cannot wait for its own main task or subtasks.'); };
 const order = t => Number(t.sortOrder) || 0;
 const siblings = (all, parentId, section) => [...all.values()]
   .filter(t => !t.deletedAt && !t.archivedAt && (t.parentId || null) === parentId && (parentId || t.section === section))
@@ -60,9 +79,9 @@ export function listTasks(all, q) {
   return { total: found.length, tasks: found.slice(q.offset, q.offset + q.limit).map(t => view(all, t)) };
 }
 export function getTask(all, a) {
-  const t = find(all, a.id), notes = String(t.notes || '');
+  const t = find(all, a.id), notes = String(t.notes || ''), brief = x => ({ id: x.id, title: x.title, status: x.status });
   return {
-    ...view(all, t), blocked_by: t.blockedBy || '', waiting_on: t.waitingOn || '', follow_up_date: t.followUpDate || null,
+    ...view(all, t), blocked_by: t.blockedBy || '', done_first: linked(all, t).map(brief), unlocks: waiting(all, t).map(brief), waiting_on: t.waitingOn || '', follow_up_date: t.followUpDate || null,
     notes: notes.slice(0, MAX_NOTES), ...(notes.length > MAX_NOTES ? { notes_cut: true } : {}),
   };
 }
@@ -84,6 +103,12 @@ export function updateTask(all, a, now = new Date().toISOString()) {
   if (a.due_date !== undefined) t.dueDate = a.due_date;
   if (a.status !== undefined) { t.status = a.status; t.completedAt = a.status === 'done' ? old.completedAt || now : null; }
   if (a.blocked_by !== undefined) t.blockedBy = a.blocked_by;
+  if (a.add_done_first !== undefined) t.dependsOn = [...new Set([...(t.dependsOn || []), find(all, a.add_done_first).id])];
+  if (a.remove_done_first !== undefined) {
+    t.dependsOn = (t.dependsOn || []).filter(k => k !== a.remove_done_first);
+    if (!t.dependsOn.length) delete t.dependsOn; // the website leaves the field out too
+  }
+  if (a.add_done_first !== undefined) refuseLoop(all, [t]);
   if (a.waiting_on !== undefined) t.waitingOn = a.waiting_on;
   if (a.follow_up_date !== undefined) t.followUpDate = a.follow_up_date;
   if (a.notes !== undefined) {
@@ -117,6 +142,7 @@ export function moveTask(all, a, now = new Date().toISOString()) {
     row.splice(at, 0, t);
     row.forEach((x, i) => { if (x === t) t.sortOrder = i; else if (order(x) !== i) changed.push({ ...x, sortOrder: i, updatedAt: now }); });
   }
+  if (parentId !== (old.parentId || null)) refuseLoop(all, changed);
   if (section !== old.section) changed.push(...under.map(d => ({ ...d, section, updatedAt: now })));
   if (changed.length > MAX_SAVE) throw new PlannerError('This would change too many tasks at once. Move it in the planner.');
   return { task: t, changed };
@@ -157,7 +183,7 @@ export const TOOLS = [
   },
   {
     name: 'get_task', title: 'Read one planner task',
-    description: 'Read one task in full, including its notes, what blocks it, who it waits on and its follow-up date.',
+    description: 'Read one task in full, including its notes, what blocks it, the tasks that have to be done first (done_first), the tasks that wait for it (unlocks), who it waits on and its follow-up date.',
     inputSchema: object({ id: id('Id of the task, from list_tasks') }, ['id']),
     annotations: { readOnlyHint: true, openWorldHint: false },
     run: async (user, a) => getTask(await (await Database.open(user)).tasks(), a),
@@ -179,7 +205,8 @@ export const TOOLS = [
       id: id('Id of the task, from list_tasks'), title, status: one(STATUSES), priority: one(PRIORITIES),
       due_date: date('Due date, or null to remove it', ['string', 'null']), section: one(SECTIONS),
       notes: { type: 'string', maxLength: MAX_NOTES, description: 'The complete new notes' },
-      blocked_by: { type: 'string', maxLength: 500, description: 'What blocks it, or empty' }, waiting_on: { type: 'string', maxLength: 500, description: 'Who or what it waits on, or empty' },
+      blocked_by: { type: 'string', maxLength: 500, description: 'What blocks it if that is not a task, or empty. For a task use add_done_first' },
+      add_done_first: id('Id of a task that has to be done before this one can start'), remove_done_first: id('Id of a task that no longer has to be done first'), waiting_on: { type: 'string', maxLength: 500, description: 'Who or what it waits on, or empty' },
       follow_up_date: date('Follow-up date, or null to remove it', ['string', 'null']),
     }, ['id']),
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },

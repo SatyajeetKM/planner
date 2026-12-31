@@ -218,6 +218,21 @@ test('all details can be read and edited, and very long notes are never cut', as
   assert.ok((await call(me.access_token, 'update_task', { id: 'long', notes: 'x' })).error);
   await put('tasksById', 'long', task('long', { deletedAt: '2026-12-02T00:00:00.000Z' }));
 });
+test('links between tasks can be read and changed, survive other edits, and never form a circle', async () => {
+  for (const k of ['x', 'y', 'z']) await put('tasksById', k, task(k, { section: 'personal', sortOrder: 50, blockedBy: k === 'y' ? 'old text' : '', color: 'blue', ...(k === 'y' ? { dependsOn: ['x'] } : {}) }));
+  await put('tasksById', 'x1', task('x1', { section: 'personal', parentId: 'x' }));
+  const read = async id => (await call(me.access_token, 'get_task', { id })).data, edit = a => call(me.access_token, 'update_task', a);
+  let y = await read('y'); assert.equal(y.blocked_by, 'old text'); assert.deepEqual(y.done_first, [{ id: 'x', title: 'x', status: 'todo' }]);
+  assert.deepEqual((await read('x')).unlocks.map(t => t.id), ['y']);
+  await edit({ id: 'y', blocked_by: 'new text', priority: 'high' });
+  y = (await stored('y')).task; assert.deepEqual([y.dependsOn, y.blockedBy, y.color], [['x'], 'new text', 'blue']);
+  assert.ok(!(await edit({ id: 'z', add_done_first: 'y' })).error); assert.deepEqual((await stored('z')).task.dependsOn, ['y']);
+  const seq = await getSeq();
+  for (const a of [{ id: 'x', add_done_first: 'z' }, { id: 'x1', add_done_first: 'y' }, { id: 'x1', add_done_first: 'x' }, { id: 'x', add_done_first: 'x' }, { id: 'x', add_done_first: 'nope' }]) assert.ok((await edit(a)).error, JSON.stringify(a));
+  assert.ok((await call(me.access_token, 'move_task', { id: 'x', parent_id: 'y' })).error); assert.equal(await getSeq(), seq);
+  await edit({ id: 'z', remove_done_first: 'y' }); assert.ok(!('dependsOn' in (await stored('z')).task));
+  for (const k of ['x', 'y', 'z', 'x1']) await put('tasksById', k, task(k, { deletedAt: '2026-12-02T00:00:00.000Z' }));
+});
 test('tasks can be reorganized, and the planner itself agrees with the result', async () => {
   for (const [i, k] of ['p', 'q', 'r'].entries()) await put('tasksById', k, task(k, { section: 'personal', sortOrder: 10 + i }));
   await put('tasksById', 'p1', task('p1', { section: 'personal', parentId: 'p' }));
