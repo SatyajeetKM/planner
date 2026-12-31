@@ -27,6 +27,7 @@
     --todo-soft: #262b3b; --doing-soft: #1c2a45; --stuck-soft: #3a2a1a; --done-soft: #173527;
     --shadow-sm: 0 1px 2px rgba(0,0,0,.4); --shadow: 0 1px 3px rgba(0,0,0,.3); --shadow-lg: 0 14px 50px rgba(0,0,0,.6);
   }
+  [data-theme="light"] { color-scheme: light; } [data-theme="dark"] { color-scheme: dark; } /* date pickers and tick boxes follow the theme */
   html[data-side="mini"] { --side: 68px; }
   html[data-density="compact"] { --row-pad: 6px; --card-pad: 12px; }
   html[data-density="spacious"] { --row-pad: 16px; --card-pad: 22px; }
@@ -383,6 +384,22 @@
   .field > span { font-size: 13px; color: var(--muted); font-weight: 600; }
   .field input[type=text], .field select { width: 100%; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .field input[type=date], .field input[type=time] { width: 100%; min-width: 0; }
+  .sec { border-top: 1px solid var(--line); margin: 0 -18px; padding: 0 18px; }
+  .sec > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; list-style: none; } .sec > summary::-webkit-details-marker { display: none; }
+  .sec > summary svg { width: 16px; height: 16px; color: var(--muted); transition: transform .2s var(--ease); } .sec[open] > summary svg { transform: rotate(90deg); }
+  .sec > summary b { font-weight: 650; flex: none; } .sec > summary:hover b { color: var(--accent-text); }
+  .sec-sum { flex: 1; min-width: 0; text-align: right; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sec[open] .sec-sum { visibility: hidden; }
+  .sec-body { padding: 4px 0 2px; }
+  .smart { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+  .smart-title { font-weight: 650; overflow-wrap: anywhere; margin-right: 4px; }
+  .smart-chip { display: inline-flex; align-items: center; gap: 5px; border: 0; border-radius: 999px; padding: 4px 8px 4px 10px; font-weight: 600; background: var(--accent-soft); color: var(--accent-text); }
+  .smart-chip svg { width: 13px; height: 13px; } .smart-chip svg:last-child { opacity: .7; } .smart-chip:hover svg:last-child { opacity: 1; }
+  .smart-chip.p-high { background-color: var(--danger-soft); color: var(--danger); }
+  .quick-task .quick:has(+ .smart:not([hidden])) { margin-bottom: 8px; } .quick-task .smart { margin: 0 8px 14px; }
+  .dlg-body > .smart { margin: -4px 0 14px; } .inline-add { flex-wrap: wrap; } .inline-add .smart { flex-basis: 100%; padding: 0 4px 6px; }
+  .filters select.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+  mark { background: color-mix(in srgb, var(--medium) 38%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
   .days { display: flex; gap: 5px; flex-wrap: wrap; }
   .days label { border: 1px solid var(--line); border-radius: 9px; padding: 5px 9px; font-size: 13px; display: flex; gap: 5px; align-items: center; cursor: pointer; }
   .days label:has(input:checked) { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
@@ -449,6 +466,7 @@
     .btn, .btn.small, .icon-btn, .act, .seg button, .today-filter button, .note-line, .title-btn.label { min-height: 44px; } .act, .icon-btn { min-width: 44px; }
     .act { width: 44px; height: 44px; } .icon-btn { height: 44px; }
     input[type=text], input[type=date], input[type=time], input[type=number], input[type=search], select, textarea { min-height: 44px; font-size: 16px; } /* below 16px iPhones zoom in */
+    .smart-chip { min-height: 44px; border: 5px solid transparent; background-clip: padding-box; margin: -4px -3px; }
     .chip-btn, button.chip, button.tag, .status-sel { min-height: 44px; border: 7px solid transparent !important; background-clip: padding-box !important; margin: -6px -5px; }
     .status-sel { font-size: 13px; height: 44px; line-height: 1; padding: 0 10px !important; } button.chip { padding: 2px 11px; }
     .btn.date-menu { height: 44px; font-size: 14px; width: 128px; }
@@ -490,7 +508,8 @@
     nav.bottom .badge { position: absolute; top: 0; left: 55%; min-width: 16px; line-height: 16px; font-size: 10px; padding: 0 4px; }
     main { padding-bottom: 100px; }
     .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
-    .two { grid-template-columns: 1fr; }
+    .two:not(.keep) { grid-template-columns: 1fr; }
+    .filters select { flex: 1 1 40%; min-width: 0; } .filters:not(.open) .extra { display: none; }
     .flow { --fw: 196px; --gx: 40px; --w: calc(100vw - 20px); }
     .flow-canvas { padding: 16px 16px 10px; }
     .flow-add { width: 270px; }
@@ -519,7 +538,7 @@
   <header class="top">
     <div class="wrap top-row">
       <span class="logo only-phone" style="flex:none;align-items:center;justify-content:center"></span>
-      <div class="search-box" id="searchBox"><input id="search" class="search" type="search" placeholder="Search" title="Search everything ( / )" aria-label="Search everything"></div>
+      <div class="search-box" id="searchBox"><input id="search" class="search" type="search" placeholder="Search" title="Search everything ( / ). Add #work or !high to narrow it down." aria-label="Search everything"></div>
       <button id="cloudBtn" class="icon-btn only-phone" hidden></button>
       <button id="syncBtn" class="icon-btn" aria-label="Sync with Google" hidden></button>
       <button id="quickAddBtn" class="icon-btn primary" title="Quick add (n)" aria-label="Quick add"></button>
@@ -542,7 +561,7 @@
 <script>
 'use strict';
 /* =====================================================================
-   Planner, rounds 1 to 3.
+   Planner.
    Data lives in the browser (localStorage) and, once you sign in, also in your own Firebase database.
    All reads and writes go through loadState(), saveState(), upsertItem()
    and purgeItem(). The cloud part watches those and syncs in the background.
@@ -651,6 +670,7 @@ function normalizeTask(raw) {
   t.status = oneOf(t.status, STATUSES, 'todo');
   t.priority = oneOf(t.priority, PRIORITIES, 'medium');
   t.dueDate = keyOrNull(t.dueDate); t.followUpDate = keyOrNull(t.followUpDate);
+  if (!t.dueDate || !timeOrNull(t.dueTime)) delete t.dueTime; // like `favorite`, exists only on tasks that have one, so other tasks are not uploaded again
   t.blockedBy = str(t.blockedBy); t.waitingOn = str(t.waitingOn);
   t.completedAt = isoOrNull(t.completedAt); t.archivedAt = isoOrNull(t.archivedAt);
   t.tags = Array.isArray(t.tags) ? t.tags.filter(x => typeof x === 'string') : [];
@@ -879,6 +899,8 @@ const ICONS = {
   side: 'M3 4h18v16H3zM9 4v16',
   full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
   focus: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  flag: 'M5 21V4M5 4h13l-3 4.5 3 4.5H5',
+  filter: 'M3 5h18l-7 8.5V20l-4-2v-4.5z',
   warn: 'M12 3L2 20h20zM12 10v4M12 17h.01',
   flame: 'M12 22a7 7 0 0 0 7-7c0-5-4-6-5-13-4 3-4 7-4 9-1-1-2-2-2-4-2 2-3 5-3 8a7 7 0 0 0 7 7z',
   link: 'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1',
@@ -984,6 +1006,7 @@ function ancestorsOf(t) {
 const isVisible = t => !t.deletedAt && !t.archivedAt && ancestorsOf(t).every(a => !a.deletedAt && !a.archivedAt);
 const visibleTasks = section => allTasks().filter(t => (!section || t.section === section) && isVisible(t));
 const isOverdue = t => t.dueDate && t.status !== 'done' && t.dueDate < todayKey();
+const dueKey = t => `${t.dueDate || '9999'} ${t.dueTime || '99'}`; // sorts by day, then by time, tasks without one last
 const pathText = t => ancestorsOf(t).map(a => a.title || 'Untitled').join(' › ');
 const nextSortOrder = (parentId, section) => {
   const sibs = childrenOf(parentId, section);
@@ -1025,7 +1048,7 @@ function rankTasks(tasks) {
     || (a.dueDate === k ? 0 : 1) - (b.dueDate === k ? 0 : 1)
     || (b.status === 'doing') - (a.status === 'doing')
     || PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]
-    || (a.dueDate || '9999').localeCompare(b.dueDate || '9999')
+    || dueKey(a).localeCompare(dueKey(b))
     || a.createdAt.localeCompare(b.createdAt));
 }
 const focusTasks = () => visibleTasks().filter(t => t.focusDate === todayKey());
@@ -1195,7 +1218,8 @@ function jumpTo(selector) {
 // Open the list behind a count. The 'tasks' page lists every section; it has no tab of its own.
 function openTasks(section, status) {
   const page = section || 'tasks';
-  ui.listFilters = { ...ui.listFilters, [page]: { status, priority: 'all' } };
+  const { sort } = filtersOf(page);
+  ui.listFilters = { ...ui.listFilters, [page]: status === 'overdue' ? { due: status, sort } : { status, sort } };
   if (section) ui.viewMode[section] = 'list'; else ui.tasksFrom = ui.tab === 'progress' ? 'progress' : 'today';
   goTab(page);
   if (section) jumpTo('.filters');
@@ -1346,8 +1370,8 @@ function taskTags(t) {
   return [
     readyToClose(t) ? el('button', { type: 'button', class: 'tag ready', title: 'All subtasks are done. Complete this task too if nothing is left to check.',
       onclick: e => { celebrate(e.currentTarget); changeStatus(t, 'done'); setTimeout(render, 180); } }, '✓ Ready to complete') : null,
-    t.dueDate ? el('span', { class: `tag${isOverdue(t) || (open && t.dueDate === k) ? ' overdue' : ''}`, title: `Due date: ${fmtDate(t.dueDate)}` },
-      isOverdue(t) ? `Overdue · ${fmtDate(t.dueDate)}` : t.dueDate === k ? 'Due today' : `Due ${fmtDate(t.dueDate)}`) : null,
+    t.dueDate ? el('span', { class: `tag${isOverdue(t) || (open && t.dueDate === k) ? ' overdue' : ''}`, title: `Due date: ${[fmtDate(t.dueDate), t.dueTime].filter(Boolean).join(' ')}` },
+      [isOverdue(t) ? `Overdue · ${fmtDate(t.dueDate)}` : t.dueDate === k ? 'Due today' : `Due ${fmtDate(t.dueDate)}`, t.dueTime].filter(Boolean).join(' ')) : null,
     t.blockedBy ? el('span', { class: 'tag warn', title: `Blocked by: ${t.blockedBy}` }, 'Blocked') : null,
     t.waitingOn ? el('span', { class: 'tag warn', title: `Waiting on: ${t.waitingOn}` },
       !t.followUpDate ? 'Waiting' : t.followUpDate === k ? 'Follow up today' : needsFollowUp(t) ? `Follow-up overdue · ${fmtDate(t.followUpDate)}`
@@ -1363,6 +1387,126 @@ function miniProgress(id) {
   const p = progressOf(id);
   return el('span', { class: 'row', style: 'gap:4px', title: `${p.done} of ${p.total} steps done` },
     el('span', { class: 'bar mini' }, el('i', { style: `width:${pctOf(p)}%` })), el('span', { class: 'pct' }, `${p.done}/${p.total}`));
+}
+
+/* ---------- Quick Add: understands dates, times, #section and !priority in what you type ----------
+   Fixed rules, nothing leaves the browser. No lookbehind in these patterns: older iPhones would not run the page at all. */
+const MONTH = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+const WEEKDAY = '(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday|mon|tues?|thu(?:rs?)?|fri)';
+const NAME3 = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const monthOf = w => NAME3.indexOf(w.slice(0, 3).toLowerCase()) + 1;
+const PRIORITY_WORDS = { high: 'high', h: 'high', 1: 'high', medium: 'medium', med: 'medium', m: 'medium', 2: 'medium', low: 'low', l: 'low', 3: 'low' };
+const NUMBER_WORDS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+const monthFirst = new Intl.DateTimeFormat().formatToParts(new Date()).findIndex(p => p.type === 'month') < new Intl.DateTimeFormat().formatToParts(new Date()).findIndex(p => p.type === 'day');
+// A day of the month as a date, or null if there is no such day. Without a year it is the next time that day comes.
+function dayOf(d, m, y) {
+  const make = yy => { const x = new Date(yy, m - 1, d); return x.getMonth() === m - 1 && x.getDate() === +d ? dateKey(x) : null; };
+  if (y) return make(+y < 100 ? 2000 + +y : +y);
+  const now = parseKey(todayKey()).getFullYear(), k = make(now);
+  return k && k >= todayKey() ? k : make(now + 1);
+}
+function weekdayDate(word, name) {
+  const k = todayKey(), day = DOW.findIndex(d => name.toLowerCase().startsWith(d.toLowerCase())), today = parseKey(k).getDay();
+  if (/next/i.test(word || '')) return addDays(k, 7 - (today + 6) % 7 + (day + 6) % 7); // that day of the week after this one, weeks start on Monday
+  const ahead = (day - today + 7) % 7;
+  return addDays(k, /this/i.test(word || '') ? ahead : ahead || 7);
+}
+const slashDate = (a, b, y) => (monthFirst ? dayOf(b, +a, y) : dayOf(a, +b, y));
+const DATE_RULES = [
+  ['today|tonight', () => todayKey()],
+  ['tomorrow|tmrw|tmr', () => addDays(todayKey(), 1)],
+  ['(?:the\\s+)?day\\s+after\\s+tomorrow', () => addDays(todayKey(), 2)],
+  ['in\\s+(\\d{1,3}|an?|one|two|three|four|five|six)\\s+(day|week|month)s?', (n, unit) => {
+    const count = NUMBER_WORDS[n.toLowerCase()] || +n, k = todayKey();
+    if (!/month/i.test(unit)) return addDays(k, count * (/week/i.test(unit) ? 7 : 1));
+    const [y, m, d] = k.split('-').map(Number), last = new Date(y, m + count, 0).getDate();
+    return dateKey(new Date(y, m - 1 + count, Math.min(d, last)));
+  }],
+  ['next\\s+week', () => weekdayDate('next', 'Mon')],
+  ['next\\s+month', () => { const [y, m] = todayKey().split('-').map(Number); return dateKey(new Date(y, m, 1)); }],
+  ['(?:at\\s+)?(?:the\\s+)?end\\s+of\\s+(?:the\\s+|this\\s+)?month', () => { const [y, m] = todayKey().split('-').map(Number); return dateKey(new Date(y, m, 0)); }],
+  ['this\\s+weekend', () => weekdayDate('this', 'Sat')],
+  [`(?:(this|next)\\s+)?(${WEEKDAY})`, weekdayDate],
+  ['(this|next)\\s+(sun|wed|sat)', weekdayDate], // on their own these are ordinary words too
+  [`(?:${WEEKDAY},?\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH}(?:,?\\s+(\\d{4}))?`, (d, m, y) => dayOf(d, monthOf(m), y)],
+  [`(?:${WEEKDAY},?\\s+)?${MONTH}\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?(?!\\s*[ap]\\.?m)`, (m, d, y) => dayOf(d, monthOf(m), y)],
+  ['(\\d{4})-(\\d{2})-(\\d{2})', (y, m, d) => dayOf(d, +m, y)],
+  ['(\\d{1,2})/(\\d{1,2})/(\\d{4}|\\d{2})', slashDate],
+];
+const wordRule = src => new RegExp(`(^|[\\s(,])(${src})(?=$|[\\s),.;!?])`, 'gi');
+const DATE_PATTERNS = [...DATE_RULES.map(([src, fn]) => [wordRule(`(?:(?:due\\s+)?(?:on|by|for)\\s+|due\\s+)?(?:${src})`), fn]),
+  [wordRule('(?:(?:due\\s+)?(?:on|by)|due)\\s+(\\d{1,2})/(\\d{1,2})'), slashDate],
+  [wordRule('(?:(?:due\\s+)?(?:on|by)|due)\\s+()(sun|wed|sat)'), weekdayDate]];
+const NOT_A_DUE_DATE = /(?:^|\s)(?:last|past|from|since|until|till|before|after|every|each)\s+$/i; // "every Monday", "notes from Friday"
+const NOT_A_TIME = /(?:(?:^|\s)(?:to|from|until|till|after|before)\s+|[-\u2013\u2014]\s*)$/i; // part of a range such as "10 to 11 am"
+const clock = (h, m, half) => {
+  h = +h; m = +(m || 0);
+  if (half) { if (h < 1 || h > 12) return null; h = h % 12 + (/p/i.test(half) ? 12 : 0); }
+  return h < 24 && m < 60 ? `${pad(h)}:${pad(m)}` : null;
+};
+const guessHalf = h => (/^[1-6]$/.test(h) ? 'pm' : ''); // "at 5" and "at 5:30" are in the afternoon, "at 05:30" is not
+const TIME_AMPM = wordRule('(?:(?:at|by)\\s+|@\\s*)?(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm|a\\.m|p\\.m)\\.?');
+const TIME_AT = wordRule('(?:(?:at|by)\\s+|@\\s*)(\\d{1,2}):(\\d{2})');
+const TIME_BARE = wordRule('(\\d{1,2}):(\\d{2})');
+const TIME_NOON = wordRule('at\\s+(?:noon|midday)');
+const TIME_LAST = /(^|\s)((?:at\s+|@\s*)(\d{1,2}))(?=\s*$)/gi; // "at 5" only at the end: "Look at 5 samples"
+const dayForTime = time => { const d = new Date(); return time > `${pad(d.getHours())}:${pad(d.getMinutes())}` ? todayKey() : addDays(todayKey(), 1); };
+const dayLabel = k => {
+  const n = daysBetween(todayKey(), k);
+  return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : parseKey(k).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', ...(k.slice(0, 4) === todayKey().slice(0, 4) ? {} : { year: 'numeric' }) });
+};
+// Returns the title without the words that were understood, what they mean, and those words as `parts`.
+// `ignored` holds words the user said are part of the title.
+function parseQuick(text, { sections = true, ignored = new Set() } = {}) {
+  const parts = [];
+  let left = text; // the words that are not used yet; used ones become spaces so that positions stay the same
+  const find = (re, valueOf, notAfter) => {
+    const out = [];
+    for (const m of left.matchAll(re)) {
+      const start = m.index + m[1].length, words = m[2], value = valueOf(...m.slice(3));
+      if (value && !ignored.has(words.toLowerCase()) && !(notAfter && notAfter.test(left.slice(0, start)))) out.push({ start, end: start + words.length, words, value });
+    }
+    return out;
+  };
+  const use = (kind, found) => {
+    if (!found) return null;
+    parts.push({ kind, ...found });
+    left = left.slice(0, found.start) + ' '.repeat(found.end - found.start) + left.slice(found.end);
+    return found.value;
+  };
+  const section = sections ? use('section', find(/(^|\s)(#(inbox|personal|work))(?=$|[\s,.;])/gi, w => w.toLowerCase()).pop()) : null;
+  const priority = use('priority', find(/(^|\s)(!(high|medium|med|low|[hml123]))(?=$|[\s,.;])/gi, w => PRIORITY_WORDS[w.toLowerCase()]).pop());
+  // Of several dates the one after "by", "on" or "due" is meant, else the last one.
+  const dates = DATE_PATTERNS.flatMap(([re, fn]) => find(re, fn, NOT_A_DUE_DATE)).sort((a, b) => a.start - b.start || b.end - a.end);
+  const apart = dates.filter((d, i) => !dates.slice(0, i).some(x => x.end > d.start));
+  let dueDate = use('date', apart.filter(d => /^(?:by|on|due)\s/i.test(d.words)).pop() || apart[apart.length - 1]);
+  const time = (re, fn) => find(re, fn, NOT_A_TIME).filter(t => !/^\s*(?:to|until|till|[-\u2013\u2014])\s*\d/i.test(left.slice(t.end))).pop();
+  const dueTime = use('time', time(TIME_AMPM, clock) || time(TIME_AT, (h, m) => clock(h, m, guessHalf(h))) || (dueDate ? time(TIME_BARE, (h, m) => clock(h, m)) : null)
+    || time(TIME_NOON, () => '12:00') || time(TIME_LAST, h => clock(h, 0, guessHalf(h))));
+  if (dueTime && !dueDate) dueDate = dayForTime(dueTime);
+  let title = text;
+  for (const p of [...parts].sort((a, b) => b.start - a.start)) title = `${title.slice(0, p.start)} ${title.slice(p.end)}`;
+  if (parts.length) title = title.replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').replace(/\s+(?=[,.;!?])/g, '').replace(/^[\s,;]+|[\s,;\u2013-]+$/g, '');
+  if (!title.trim()) return { title: text.trim(), section: null, fields: {}, parts: [] }; // nothing left to call it, so the words are the title
+  return { title: title.trim(), section, parts, fields: { ...(priority ? { priority } : {}), ...(dueDate ? { dueDate } : {}), ...(dueTime ? { dueTime } : {}) } };
+}
+// Shows below a text box what was understood in it. Each part can be put back into the title.
+function smartInput(input, { sections = true, onChange } = {}) {
+  const ignored = new Set(), box = el('div', { class: 'smart', 'aria-live': 'polite' });
+  const read = () => parseQuick(input.value, { sections, ignored });
+  const draw = () => {
+    const p = read(), text = { section: () => SECTIONS[p.section], priority: () => `${PRIORITIES[p.fields.priority]} priority`, date: () => dayLabel(p.fields.dueDate),
+      time: () => (p.parts.some(x => x.kind === 'date') ? p.fields.dueTime : `${dayLabel(p.fields.dueDate)} ${p.fields.dueTime}`) };
+    const icons = { section: p.section, priority: 'flag', date: 'calendar', time: 'upcoming' };
+    box.hidden = !p.parts.length;
+    box.replaceChildren(...(p.parts.length ? [el('span', { class: 'smart-title' }, p.title), ...p.parts.map(x =>
+      el('button', { type: 'button', class: `smart-chip${x.kind === 'priority' ? ` p-${p.fields.priority}` : ''}`, title: `Keep "${x.words}" in the title instead`, 'aria-label': `${text[x.kind]()}. Keep "${x.words}" in the title instead`,
+        onclick: () => { ignored.add(x.words.toLowerCase()); draw(); input.focus(); } }, icon(icons[x.kind]), text[x.kind](), icon('close')))] : []));
+    if (onChange) onChange(p);
+  };
+  input.addEventListener('input', draw);
+  draw();
+  return { box, read, draw, reset: () => { ignored.clear(); draw(); } };
 }
 
 /* ---------- Section view (Inbox, Personal, Work) ---------- */
@@ -1385,7 +1529,7 @@ function renderSection(section) {
 
   const parts = [el('div', { class: 'seg tasks-seg only-phone', role: 'group', 'aria-label': 'Section' }, Object.entries(SECTIONS).map(([id, label]) =>
     el('button', { 'aria-pressed': String(section === id), onclick: () => goTab(id) }, label))), hero];
-  parts.push(quickAddForm(isInbox ? 'Capture a task…' : 'Add a main task…', title => addTask(title, section)));
+  parts.push(quickTaskForm(isInbox ? 'Capture a task…' : 'Add a main task…', section));
   parts.push(mode === 'map' ? renderMap(section) : renderList(section));
   return parts;
 }
@@ -1395,6 +1539,17 @@ function quickAddForm(placeholder, onAdd) {
       e.preventDefault();
       if (onAdd(input.value)) { input.value = ''; render(); focusQuickAdd(); }
     } }, icon('plus'), input, el('button', { class: 'btn primary', type: 'submit' }, 'Add'));
+}
+// The same box for tasks: it also understands "tomorrow at 10 am #work !high" and shows what it understood below.
+function quickTaskForm(placeholder, section) {
+  let smart;
+  const form = quickAddForm(placeholder, () => {
+    const p = smart.read(), t = addTask(p.title, p.section || section, null, p.fields);
+    if (t && t.section !== section) toast(`Added to ${SECTIONS[t.section]}`);
+    return t;
+  });
+  smart = smartInput(form.querySelector('input'));
+  return el('div', { class: 'quick-task' }, form, smart.box);
 }
 function focusQuickAdd() { const i = document.querySelector('#view .quick input'); if (i) i.focus(); }
 
@@ -1591,13 +1746,15 @@ function pinchToZoom(box, canvas) {
 function inlineAdd(parent) {
   const input = el('input', { type: 'text', placeholder: 'Subtask… (Enter to add, Esc to close)', maxlength: 500,
     onkeydown: e => { if (e.key === 'Escape') { addingUnder = null; render(); } } });
+  const smart = smartInput(input, { sections: false }); // a subtask stays in the section of its main task
   setTimeout(() => input.focus(), 0);
   return el('form', { class: 'inline-add', onsubmit: e => {
       e.preventDefault();
       if (!input.value.trim()) { addingUnder = null; render(); return; }
-      addTask(input.value, parent.section, parent.id); render();
+      const p = smart.read();
+      addTask(p.title, parent.section, parent.id, p.fields); render();
     } }, input, el('button', { class: 'btn small primary', type: 'submit' }, 'Add'),
-    el('button', { class: 'btn small', type: 'button', onclick: () => { addingUnder = null; render(); } }, 'Done'));
+    el('button', { class: 'btn small', type: 'button', onclick: () => { addingUnder = null; render(); } }, 'Done'), smart.box);
 }
 
 // Every task from every section, opened from the counts on Today and Progress.
@@ -1606,30 +1763,73 @@ function renderAllTasks() {
     el('button', { class: 'btn small', onclick: () => goTab(ui.tasksFrom) }, `‹ ${TAB_NAMES[ui.tasksFrom] || 'Today'}`),
     el('h2', {}, 'All tasks')), renderList(null)];
 }
+// The filters above every list of tasks, and above the tasks that a search found.
+const NO_FILTERS = { status: 'open', priority: 'all', section: 'all', due: 'all', wait: 'all', sort: 'priority' };
+const DUE_FILTERS = {
+  all: ['Any due date', () => true],
+  overdue: ['Overdue', t => isOverdue(t)],
+  today: ['Due today', t => t.dueDate === todayKey()],
+  week: ['Due in the next 7 days', t => t.dueDate >= todayKey() && t.dueDate <= addDays(todayKey(), 7)],
+  later: ['Due later than that', t => t.dueDate > addDays(todayKey(), 7)],
+  none: ['No due date', t => !t.dueDate],
+};
+const WAIT_FILTERS = {
+  all: ['Blocked or not', () => true],
+  free: ['Not blocked or waiting', t => !t.blockedBy && !t.waitingOn],
+  blocked: ['Blocked', t => !!t.blockedBy],
+  waiting: ['Waiting on someone', t => !!t.waitingOn],
+  follow: ['Follow-up is due', t => needsFollowUp(t)],
+};
+const byUrgency = (a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || dueKey(a).localeCompare(dueKey(b));
+const SORTS = {
+  priority: ['Sort by priority', byUrgency],
+  due: ['Sort by due date', (a, b) => dueKey(a).localeCompare(dueKey(b)) || byUrgency(a, b)],
+  newest: ['Newest first', (a, b) => b.createdAt.localeCompare(a.createdAt)],
+  changed: ['Last changed first', (a, b) => b.updatedAt.localeCompare(a.updatedAt)],
+  title: ['Sort A to Z', (a, b) => a.title.localeCompare(b.title)],
+};
+const labelsOf = map => Object.fromEntries(Object.entries(map).map(([k, [label]]) => [k, label]));
+function filtersOf(page) {
+  const f = { ...NO_FILTERS, ...ui.listFilters[page] };
+  if (f.status === 'overdue') { f.status = 'open'; f.due = 'overdue'; } // where it was before it moved to the due dates
+  return f;
+}
+function filterTasks(tasks, f) {
+  const { due, wait } = { due: DUE_FILTERS[f.due] || DUE_FILTERS.all, wait: WAIT_FILTERS[f.wait] || WAIT_FILTERS.all };
+  return tasks.filter(t => (f.status === 'all' || (f.status === 'open' ? t.status !== 'done' : f.status === 'next' ? isNextAction(t) : t.status === f.status))
+    && (f.priority === 'all' || t.priority === f.priority) && (f.section === 'all' || t.section === f.section) && due[1](t) && wait[1](t));
+}
+let filtersOpen = false; // phones show the less common filters behind a button
+// `usual` holds the values that count as "no filter" here.
+function filterBar(f, usual, count, withSection, sorts, onChange) {
+  const pick = (key, label, choices, cls) => el('select', { 'aria-label': label, class: [cls, key !== 'sort' && f[key] !== usual[key] ? 'on' : ''].join(' ').trim() || null,
+    onchange: e => { onChange({ ...f, [key]: e.target.value }); const again = document.querySelector(`#view .filters [aria-label="${label}"]`); if (again) again.focus({ preventScroll: true }); } }, options(choices, f[key]));
+  const more = (f.due !== usual.due) + (f.wait !== usual.wait);
+  const active = more + (f.status !== usual.status) + (f.priority !== usual.priority) + (withSection && f.section !== usual.section);
+  return el('div', { class: `filters${filtersOpen ? ' open' : ''}` },
+    withSection ? pick('section', 'Section filter', { all: 'All sections', ...SECTIONS }) : null,
+    pick('status', 'Status filter', { open: 'Not done', next: 'Next actions', all: 'All statuses', ...STATUSES }),
+    pick('priority', 'Priority filter', { all: 'All priorities', ...PRIORITIES }),
+    el('button', { type: 'button', class: 'btn small only-phone', 'aria-expanded': String(filtersOpen), onclick: () => { filtersOpen = !filtersOpen; render(); } },
+      icon('filter'), filtersOpen ? 'Fewer' : more ? `More · ${more}` : 'More'),
+    pick('due', 'Due date filter', labelsOf(DUE_FILTERS), 'extra'),
+    pick('wait', 'Blocked filter', labelsOf(WAIT_FILTERS), 'extra'),
+    pick('sort', 'Order of the list', sorts, 'extra'),
+    el('span', { class: 'muted small' }, `${count} task${count === 1 ? '' : 's'}`),
+    active ? el('button', { type: 'button', class: 'btn small', onclick: () => onChange({ ...usual, sort: f.sort }) }, 'Clear filters') : null);
+}
 function renderList(section) { // null lists every section
   const isInbox = section === 'inbox';
   const page = section || 'tasks';
-  const f = ui.listFilters[page] || { status: 'open', priority: 'all' };
-  let tasks = visibleTasks(section);
-  if (f.status === 'open') tasks = tasks.filter(t => t.status !== 'done');
-  else if (f.status === 'next') tasks = tasks.filter(isNextAction);
-  else if (f.status === 'overdue') tasks = tasks.filter(isOverdue);
-  else if (f.status !== 'all') tasks = tasks.filter(t => t.status === f.status);
-  if (f.priority !== 'all') tasks = tasks.filter(t => t.priority === f.priority);
-  tasks.sort((a, b) => (a.status === 'done') - (b.status === 'done')
-    || PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]
-    || (a.dueDate || '9999').localeCompare(b.dueDate || '9999')
-    || a.createdAt.localeCompare(b.createdAt));
-  const setF = (k, v) => { ui.listFilters = { ...ui.listFilters, [page]: { ...f, [k]: v } }; saveUi(); render(); };
-  const filters = el('div', { class: 'filters' },
-    el('select', { 'aria-label': 'Status filter', onchange: e => setF('status', e.target.value) },
-      options({ open: 'Not done', next: 'Next actions', all: 'All statuses', ...STATUSES, overdue: 'Overdue' }, f.status)),
-    el('select', { 'aria-label': 'Priority filter', onchange: e => setF('priority', e.target.value) },
-      options({ all: 'All priorities', ...PRIORITIES }, f.priority)),
-    el('span', { class: 'muted small' }, `${tasks.length} task${tasks.length === 1 ? '' : 's'}`));
+  const f = filtersOf(page);
+  if (section) f.section = 'all';
+  const tasks = filterTasks(visibleTasks(section), f), [, order] = SORTS[f.sort] || SORTS.priority;
+  tasks.sort((a, b) => (a.status === 'done') - (b.status === 'done') || order(a, b) || a.createdAt.localeCompare(b.createdAt));
+  const filters = filterBar(f, NO_FILTERS, tasks.length, !section, labelsOf(SORTS), next => { ui.listFilters = { ...ui.listFilters, [page]: next }; saveUi(); render(); });
   const card = el('div', { class: 'card list-card' });
   if (f.status === 'next') card.append(el('div', { class: 'muted small', style: 'padding:8px 8px 4px' }, 'Next actions: unfinished tasks with no subtasks left to do that are not blocked or waiting on anyone.'));
-  if (!tasks.length) card.append(el('div', { class: 'empty' }, el('span', { class: 'big' }, icon(isInbox ? 'inbox' : 'search')), isInbox && f.status === 'open' ? 'Inbox zero. Nice!' : 'Nothing matches these filters.'));
+  if (!tasks.length) card.append(el('div', { class: 'empty' }, el('span', { class: 'big' }, icon(isInbox ? 'inbox' : 'search')),
+    isInbox && !visibleTasks('inbox').some(t => t.status !== 'done') && f.status === 'open' ? 'Inbox zero. Nice!' : 'Nothing matches these filters.'));
   for (const t of tasks) card.append(listRow(t, isInbox, !section));
   return el('div', {}, filters, card);
 }
@@ -1674,6 +1874,7 @@ function openTaskEditor(id) {
     status: el('select', {}, options(STATUSES, t.status)),
     priority: el('select', {}, options(PRIORITIES, t.priority)),
     dueDate: el('input', { type: 'date', value: t.dueDate || '' }),
+    dueTime: el('input', { type: 'time', value: t.dueTime || '' }),
     blockedBy: el('input', { type: 'text', value: t.blockedBy, placeholder: 'What is blocking this?' }),
     waitingOn: el('input', { type: 'text', value: t.waitingOn, placeholder: 'Who or what are you waiting on?' }),
     followUpDate: el('input', { type: 'date', value: t.followUpDate || '' }),
@@ -1704,7 +1905,7 @@ function openTaskEditor(id) {
     const changes = {
       title: f.title.value.trim() || 'Untitled', notes: f.notes.value,
       status: f.status.value, priority: f.priority.value,
-      dueDate: f.dueDate.value || null, blockedBy: f.blockedBy.value.trim(),
+      dueDate: f.dueDate.value || (f.dueTime.value ? dayForTime(f.dueTime.value) : null), dueTime: f.dueTime.value, blockedBy: f.blockedBy.value.trim(),
       waitingOn: f.waitingOn.value.trim(), followUpDate: f.followUpDate.value || null,
       links: readLinks(f.links),
     };
@@ -1722,24 +1923,38 @@ function openTaskEditor(id) {
     return updated;
   };
   const ctime = new Date(t.createdAt).toLocaleString(), utime = new Date(t.updatedAt).toLocaleString();
+  // A group of fields that opens on a click. While it is closed, its heading says what is in it.
+  const group = (name, label, open, summary, ...fields) => {
+    const line = el('span', { class: 'sec-sum' }), box = el('details', { class: 'sec', 'data-sec': name, open }, el('summary', {}, icon('chev'), el('b', {}, label), line), el('div', { class: 'sec-body' }, fields));
+    const draw = () => { line.textContent = summary().filter(Boolean).join(' · '); };
+    box.addEventListener('input', draw); box.addEventListener('change', draw); draw();
+    return box;
+  };
+  const say = (label, v) => (v.trim() ? `${label} ${short(v.trim())}` : null), linkCount = () => f.links.value.split(/\s+/).filter(Boolean).length;
+  const parentName = () => { const p = f.parent.value && getTask(f.parent.value); return p ? short(p.title) : null; };
   openDialog('Edit task', [
     field('Title', f.title),
-    el('div', { class: 'two' }, field('Section', f.section), field('Parent task', f.parent)),
-    el('div', { class: 'two' }, field('Status', f.status), field('Priority', f.priority)),
-    field('Due date', f.dueDate),
-    field('Blocked by', f.blockedBy),
-    el('div', { class: 'two' }, field('Waiting on', f.waitingOn), field('Follow-up date', f.followUpDate)),
+    el('div', { class: 'two keep' }, field('Status', f.status), field('Priority', f.priority)),
+    el('div', { class: 'two keep' }, field('Due date', f.dueDate), field('Time', f.dueTime)),
     el('label', { class: 'row', style: 'margin:-4px 0 14px' }, f.focus, `One of today's top ${TOP_N}`),
-    isProject(t) ? el('label', { class: 'row', style: 'margin:-4px 0 14px' }, f.favorite, 'Favourite project, shown in the menu') : null,
-    field('Notes', f.notes),
-    field('Links', f.links), linkList(t.links),
-    meeting ? el('p', { class: 'small' }, 'From meeting: ',
-      el('button', { class: 'btn small', type: 'button', onclick: () => { save(); openEventEditor(meeting.id); } },
-        `${meeting.title || 'Untitled'} · ${fmtDate(meeting.date)}`)) : null,
-    el('div', { class: 'row small muted' }, 'Order among siblings:',
-      el('button', { class: 'btn small', type: 'button', onclick: () => { save(); moveSibling(getTask(t.id), -1); render(); } }, '↑ Up'),
-      el('button', { class: 'btn small', type: 'button', onclick: () => { save(); moveSibling(getTask(t.id), 1); render(); } }, '↓ Down')),
-    el('p', { class: 'small muted' }, `Created ${ctime} · Updated ${utime}`),
+    group('place', 'Section and project', t.section === 'inbox', () => [SECTIONS[f.section.value], parentName(), f.favorite.checked ? 'Favourite' : null],
+      el('div', { class: 'two' }, field('Section', f.section), field('Parent task', f.parent)),
+      isProject(t) ? el('label', { class: 'row', style: 'margin:-4px 0 14px' }, f.favorite, 'Favourite project, shown in the menu') : null),
+    group('wait', 'Blocked or waiting', !!(t.blockedBy || t.waitingOn || t.followUpDate),
+      () => [say('Blocked by', f.blockedBy.value), say('Waiting on', f.waitingOn.value), f.followUpDate.value ? `Follow up ${fmtDate(f.followUpDate.value)}` : null],
+      field('Blocked by', f.blockedBy),
+      el('div', { class: 'two' }, field('Waiting on', f.waitingOn), field('Follow-up date', f.followUpDate))),
+    group('info', 'Notes and links', !!(t.notes || t.links.length || meeting),
+      () => [f.notes.value.trim() ? short(f.notes.value.trim().split('\n')[0]) : null, linkCount() ? `${linkCount()} link${linkCount() === 1 ? '' : 's'}` : null],
+      field('Notes', f.notes), field('Links', f.links), linkList(t.links),
+      meeting ? el('p', { class: 'small' }, 'From meeting: ',
+        el('button', { class: 'btn small', type: 'button', onclick: () => { save(); openEventEditor(meeting.id); } },
+          `${meeting.title || 'Untitled'} · ${fmtDate(meeting.date)}`)) : null),
+    group('more', 'Order and history', false, () => [`Updated ${fmtDate(dateKey(new Date(t.updatedAt)))}`],
+      el('div', { class: 'row small muted' }, 'Order among siblings:',
+        el('button', { class: 'btn small', type: 'button', onclick: () => { save(); moveSibling(getTask(t.id), -1); render(); } }, '↑ Up'),
+        el('button', { class: 'btn small', type: 'button', onclick: () => { save(); moveSibling(getTask(t.id), 1); render(); } }, '↓ Down')),
+      el('p', { class: 'small muted' }, `Created ${ctime} · Updated ${utime}`)),
   ], [
     el('div', { class: 'left' },
       el('button', { class: 'btn danger', onclick: () => { closeDialog(); deleteTaskWithUndo(getTask(t.id)); } }, icon('trash'), 'Delete'),
@@ -1762,13 +1977,35 @@ function openTaskEditor(id) {
 }
 
 function openQuickAdd() {
-  const input = el('input', { type: 'text', placeholder: 'What needs doing?', maxlength: 500 });
-  const section = el('select', {}, options(SECTIONS, 'inbox'));
-  const add = () => { if (addTask(input.value, section.value)) { toast(`Added to ${SECTIONS[section.value]}`); input.value = ''; render(); input.focus(); } };
-  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
-  openDialog('Quick add', [field('Task', input), field('Add to', section)],
+  const f = {
+    title: el('input', { type: 'text', placeholder: 'Review report tomorrow at 10 am #work !high', maxlength: 500 }),
+    section: el('select', {}, options(SECTIONS, 'inbox')),
+    priority: el('select', {}, options(PRIORITIES, 'medium')),
+    dueDate: el('input', { type: 'date' }), dueTime: el('input', { type: 'time' }),
+  };
+  let section = 'inbox', chosen = {}; // what you set in the fields wins over what the text says
+  const values = p => {
+    const v = { section, priority: 'medium', dueDate: '', dueTime: '', ...(p.section ? { section: p.section } : {}), ...p.fields, ...chosen };
+    if (v.dueTime && !v.dueDate && !('dueDate' in chosen)) v.dueDate = dayForTime(v.dueTime);
+    return v;
+  };
+  const smart = smartInput(f.title, { onChange: p => { const v = values(p); for (const k of ['section', 'priority', 'dueDate', 'dueTime']) if (f[k].value !== v[k]) f[k].value = v[k]; } });
+  for (const k of ['section', 'priority', 'dueDate', 'dueTime']) f[k].addEventListener('change', () => { chosen[k] = f[k].value; if (k !== 'dueDate') smart.draw(); });
+  const add = () => {
+    const p = smart.read(), v = values(p);
+    const t = addTask(p.title, v.section, null, { priority: v.priority, dueDate: v.dueDate || null, dueTime: v.dueTime });
+    if (!t) { f.title.focus(); return; }
+    toast(`Added to ${[SECTIONS[t.section], t.dueDate ? dayLabel(t.dueDate) : null, t.dueTime].filter(Boolean).join(' · ')}`);
+    if (chosen.section) section = chosen.section; // several tasks for one place
+    chosen = {}; f.title.value = ''; smart.reset(); render(); f.title.focus();
+  };
+  f.title.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+  openDialog('Quick add', [field('Task', f.title), smart.box,
+    el('div', { class: 'two keep' }, field('Add to', f.section), field('Priority', f.priority)),
+    el('div', { class: 'two keep' }, field('Due date', f.dueDate), field('Time', f.dueTime)),
+    el('p', { class: 'small muted', style: 'margin:0 0 6px' }, 'You can type the details too: "tomorrow", "next Friday", "15 Jan", "in 3 days", "at 10 am", #work, #personal, !high, !low.')],
     [el('button', { class: 'btn', onclick: closeDialog }, 'Close'), el('button', { class: 'btn primary', onclick: add }, 'Add')]);
-  setTimeout(() => input.focus(), 0);
+  setTimeout(() => f.title.focus(), 0);
 }
 document.getElementById('quickAddBtn').addEventListener('click', openQuickAdd);
 
@@ -2028,7 +2265,7 @@ function changeDates(was, field, changes) {
   render();
   toast(changes[field] ? `${field === 'dueDate' ? 'Moved to' : 'Follow up on'} ${fmtDate(changes[field])}` : 'Saved', { label: 'Undo', fn: () => {
     const now = getTask(was.id);
-    if (now) upsertItem('tasksById', { ...now, dueDate: was.dueDate, focusDate: was.focusDate, waitingOn: was.waitingOn, followUpDate: was.followUpDate });
+    if (now) upsertItem('tasksById', { ...now, dueDate: was.dueDate, dueTime: was.dueTime, focusDate: was.focusDate, waitingOn: was.waitingOn, followUpDate: was.followUpDate });
     render();
   } });
 }
@@ -2308,7 +2545,7 @@ function renderCalendar() {
     const key = dateKey(new Date(y, m - 1, d));
     const evs = eventsOn(key), clashes = clashesOn(key, evs), due = deadlinesOn(key);
     const items = [...evs.map(e => ({ kind: e.kind, text: `${e.startTime ? e.startTime + ' ' : ''}${e.title || 'Untitled'}` })),
-                   ...due.map(t => ({ kind: 'due', text: `Due: ${t.title || 'Untitled'}` }))];
+                   ...due.map(t => ({ kind: 'due', text: `Due${t.dueTime ? ` ${t.dueTime}` : ''}: ${t.title || 'Untitled'}` }))];
     const desc = [`${evs.length} event${evs.length === 1 ? '' : 's'}`, due.length ? `${due.length} due` : null, clashes.size ? 'clash' : null].filter(Boolean).join(', ');
     grid.append(el('button', { class: `cal-cell${key === k ? ' today' : ''}${key === sel ? ' sel' : ''}`, 'aria-label': `${fmtLong(key)}: ${desc}`,
         'aria-pressed': key === sel ? 'true' : 'false', onclick: () => select(key) },
@@ -3603,48 +3840,99 @@ function googleCard() {
 }
 
 /* ---------- Search ---------- */
-function clearSearch() { search = ''; document.getElementById('search').value = ''; }
-function renderSearch() {
-  const q = search.toLowerCase();
-  const hit = (...fields) => fields.some(v => v && v.toLowerCase().includes(q));
-  const tasks = allTasks().filter(t => !t.deletedAt && hit(t.title, t.notes, t.blockedBy, t.waitingOn));
-  const routines = liveRoutines().filter(r => hit(r.title));
-  const events = liveEvents().filter(e => hit(e.title, e.location, e.notes)).sort((a, b) => b.date.localeCompare(a.date));
-  const notes = liveNotes().filter(n => hit(n.title, n.body));
-  const logs = liveLogs().filter(l => hit(l.problem, l.cause, l.methodsTried, l.whatWorked, l.tryFirst, l.tags.join(' ')));
-  const out = [el('div', { class: 'row spread', style: 'margin-bottom:12px' },
-    el('h2', {}, 'Search results'), el('button', { class: 'btn small', onclick: () => { clearSearch(); render(); } }, 'Clear'))];
-  const tc = el('div', { class: 'card', style: 'padding:6px 10px' }, el('h3', { style: 'margin:8px 0 0' }, `Tasks (${tasks.length})`));
-  for (const t of tasks) {
-    const row = listRow(t, false, true);
-    if (t.archivedAt || !isVisible(t)) row.append(el('span', { class: 'tag' }, 'Archived'));
-    tc.append(row);
+const SEARCH_USUAL = { ...NO_FILTERS, status: 'all', sort: 'match' };
+const SEARCH_MAX = 50;
+let searchFilters = { ...SEARCH_USUAL }, searchKind = 'all', searchAll = false; // for this search only
+function clearSearch() { search = ''; document.getElementById('search').value = ''; resetSearch(); }
+function resetSearch() { searchFilters = { ...SEARCH_USUAL, sort: searchFilters.sort }; searchKind = 'all'; searchAll = false; }
+// "gpr report #work !high": every word has to be found, in any order. #section and !priority narrow it down.
+function parseSearch(text) {
+  const out = { words: [], section: null, priority: null };
+  for (const w of text.toLowerCase().split(/\s+/).filter(Boolean)) {
+    if (w[0] === '#' && SECTIONS[w.slice(1)]) out.section = w.slice(1);
+    else if (w[0] === '!' && PRIORITY_WORDS[w.slice(1)]) out.priority = PRIORITY_WORDS[w.slice(1)];
+    else out.words.push(w.length > 1 ? w.replace(/^#/, '') : w);
   }
-  const rc = el('div', { class: 'card', style: 'padding:6px 10px' }, el('h3', { style: 'margin:8px 0 0' }, `Routines (${routines.length})`));
-  for (const r of routines) rc.append(el('div', { class: 'list-row' }, el('div', { class: 'grow' },
-    el('button', { class: 'title-btn', style: 'padding:0', onclick: () => openRoutineEditor(r.id) }, r.title || 'Untitled'),
-    el('span', { class: 'path' }, `${SECTIONS[r.section]} · ${PERIODS[r.period]} · ${frequencyText(r)}`))));
-  const section = (title, items, row) => {
-    if (!items.length) return null;
-    return el('div', { class: 'card', style: 'padding:6px 10px' }, el('h3', { style: 'margin:8px 0 0' }, `${title} (${items.length})`), items.map(row));
+  return out;
+}
+// The text with the found words marked.
+function marked(text, words) {
+  if (!words.length) return [text];
+  const re = new RegExp(`(${[...words].sort((a, b) => b.length - a.length).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi');
+  return text.split(re).map((part, i) => (i % 2 ? el('mark', {}, part) : part));
+}
+// Where a word was found, if that is not the title.
+function foundIn(words, title, fields) {
+  const missing = words.filter(w => !title.toLowerCase().includes(w));
+  for (const [label, text] of fields) for (const w of missing) {
+    const at = (text || '').toLowerCase().indexOf(w);
+    if (at < 0) continue;
+    const from = Math.max(0, at - 40), cut = text.slice(from, at + w.length + 60);
+    return el('span', { class: 'path found' }, label ? `${label}: ` : '', from ? '…' : '', marked(cut, words), from + cut.length < text.length ? '…' : '');
+  }
+  return null;
+}
+function renderSearch() {
+  const { words, section: inSection, priority } = parseSearch(search);
+  const has = (...fields) => { const all = fields.filter(Boolean).join('\n').toLowerCase(); return words.every(w => all.includes(w)); };
+  const other = x => !priority && (!inSection || x.section === inSection); // only tasks have a priority, and notes have no section
+  // Tasks: a match in the title comes first, then one in the names of its main tasks, then one in the details.
+  const scores = new Map();
+  for (const t of allTasks()) {
+    if (t.deletedAt || (inSection && t.section !== inSection) || (priority && t.priority !== priority)) continue;
+    const own = [t.title, t.notes, t.blockedBy, t.waitingOn, t.links.join(' ')], path = pathText(t);
+    if (!has(...own, path)) continue;
+    if (words.length && !words.some(w => own.some(v => v.toLowerCase().includes(w)))) continue; // only its main task matches, and that is listed itself
+    scores.set(t, (isVisible(t) ? 0 : 10) + (has(t.title) ? 0 : has(t.title, path) ? 1 : 2));
+  }
+  const found = [...scores.keys()], f = searchFilters, order = f.sort === 'match' ? (a, b) => scores.get(a) - scores.get(b) || (a.status === 'done') - (b.status === 'done') || byUrgency(a, b) : (SORTS[f.sort] || SORTS.priority)[1];
+  const tasks = filterTasks(found, f).sort((a, b) => order(a, b) || a.createdAt.localeCompare(b.createdAt));
+  const routines = liveRoutines().filter(r => other(r) && has(r.title));
+  const events = liveEvents().filter(e => other(e) && has(e.title, e.location, e.notes)).sort((a, b) => b.date.localeCompare(a.date));
+  const notes = inSection ? [] : liveNotes().filter(n => other(n) && has(n.title, n.body));
+  const logs = liveLogs().filter(l => other(l) && has(l.problem, l.cause, l.methodsTried, l.whatWorked, l.tryFirst, l.tags.join(' ')));
+
+  const row = (title, open, path, extra) => el('div', { class: 'list-row' }, el('div', { class: 'grow' },
+    el('button', { class: 'title-btn', style: 'padding:0', onclick: open }, marked(title || 'Untitled', words)), path ? el('span', { class: 'path' }, path) : null, extra));
+  const taskRow = t => {
+    const r = listRow(t, false, true, foundIn(words, t.title, [['Notes', t.notes], ['Blocked by', t.blockedBy], ['Waiting on', t.waitingOn], ['Link', t.links.join(' ')]]));
+    r.querySelector('.title-btn').replaceChildren(...marked(t.title || 'Untitled', words));
+    if (!isVisible(t)) r.append(el('span', { class: 'tag' }, 'Archived'));
+    return r;
   };
-  const ec = section('Events', events, e => el('div', { class: 'list-row' }, el('div', { class: 'grow' },
-    el('button', { class: 'title-btn', style: 'padding:0', onclick: () => openEventEditor(e.id) }, e.title || 'Untitled'),
-    el('span', { class: 'path' }, [EVENT_KINDS[e.kind], fmtDate(e.date), timeText(e), e.repeat !== 'none' ? EVENT_REPEATS[e.repeat] : null].filter(Boolean).join(' · ')))));
-  const nc = section('Notes', notes, n => el('div', { class: 'list-row' }, el('div', { class: 'grow' },
-    el('button', { class: 'title-btn', style: 'padding:0', onclick: () => openNoteEditor(n.id) }, n.title || 'Untitled'),
-    n.body ? el('span', { class: 'path' }, n.body.length > 120 ? n.body.slice(0, 119) + '…' : n.body) : null)));
-  const lc = section('Problems and solutions', logs, l => el('div', { class: 'list-row' }, el('div', { class: 'grow' },
-    el('button', { class: 'title-btn', style: 'padding:0', onclick: () => openLogEditor(l.id) }, l.problem || 'Untitled'),
-    el('span', { class: 'path' }, [isSolved(l) ? 'Solved' : 'Open', fmtDate(l.date), l.tryFirst ? `Try first: ${l.tryFirst}` : null].filter(Boolean).join(' · ')))));
-  if (!tasks.length && !routines.length && !events.length && !notes.length && !logs.length) out.push(el('div', { class: 'card empty' }, 'No matches.'));
-  else out.push(tasks.length ? tc : null, routines.length ? rc : null, ec, nc, lc);
-  return out.filter(Boolean);
+  const kinds = {
+    tasks: ['Tasks', found.length, tasks.length, () => [...(searchAll ? tasks : tasks.slice(0, SEARCH_MAX)).map(taskRow),
+      tasks.length ? null : el('div', { class: 'empty' }, 'Nothing matches these filters.'),
+      tasks.length > SEARCH_MAX && !searchAll ? el('button', { class: 'btn small', style: 'margin:8px', onclick: () => { searchAll = true; render(); } }, `Show ${tasks.length - SEARCH_MAX} more`) : null]],
+    routines: ['Routines', routines.length, routines.length, () => routines.map(r => row(r.title, () => openRoutineEditor(r.id), `${SECTIONS[r.section]} · ${PERIODS[r.period]} · ${frequencyText(r)}`))],
+    events: ['Events', events.length, events.length, () => events.map(e => row(e.title, () => openEventEditor(e.id),
+      [EVENT_KINDS[e.kind], fmtDate(e.date), timeText(e), e.repeat !== 'none' ? EVENT_REPEATS[e.repeat] : null].filter(Boolean).join(' · '), foundIn(words, e.title, [['Location', e.location], ['Notes', e.notes]])))],
+    notes: ['Notes', notes.length, notes.length, () => notes.map(n => row(n.title, () => openNoteEditor(n.id), null, foundIn(words, n.title, [['', n.body]])
+      || (n.body ? el('span', { class: 'path' }, n.body.length > 120 ? n.body.slice(0, 119) + '…' : n.body) : null)))],
+    logs: ['Problems and solutions', logs.length, logs.length, () => logs.map(l => row(l.problem, () => openLogEditor(l.id),
+      [isSolved(l) ? 'Solved' : 'Open', fmtDate(l.date), l.tryFirst ? `Try first: ${l.tryFirst}` : null].filter(Boolean).join(' · '),
+      foundIn(words, `${l.problem}\n${l.tryFirst}`, [['What worked', l.whatWorked], ['Cause', l.cause], ['Tried', l.methodsTried], ['Tags', l.tags.join(', ')]])))],
+  };
+  const present = Object.keys(kinds).filter(k => kinds[k][1]);
+  const kind = present.includes(searchKind) ? searchKind : 'all';
+  const out = [el('div', { class: 'row spread', style: 'margin-bottom:6px' },
+    el('h2', {}, 'Search results'), el('button', { class: 'btn small', onclick: () => { clearSearch(); render(); } }, 'Clear')),
+    el('p', { class: 'muted small', style: 'margin:0 0 12px' }, 'Narrow it down by adding #work, #personal, #inbox, !high, !medium or !low.')];
+  if (present.length > 1) out.push(el('div', { class: 'today-filter', style: 'margin-bottom:12px', role: 'group', 'aria-label': 'Show' }, ['all', ...present].map(k =>
+    el('button', { type: 'button', 'aria-pressed': String(kind === k), onclick: () => { searchKind = k; render(); } }, k === 'all' ? 'Everything' : kinds[k][0], k === 'all' ? null : el('b', {}, String(kinds[k][1]))))));
+  if (!present.length) out.push(el('div', { class: 'card empty' }, el('span', { class: 'big' }, icon('search')), 'No matches.'));
+  for (const k of present) {
+    if (kind !== 'all' && kind !== k) continue;
+    const [label, , count, rows] = kinds[k];
+    if (k === 'tasks' && found.length > 1) out.push(filterBar(f, SEARCH_USUAL, count, !inSection, { match: 'Best match first', ...labelsOf(SORTS) }, next => { searchFilters = next; searchAll = false; render(); }));
+    out.push(el('div', { class: 'card', style: 'padding:6px 10px' }, el('h3', { style: 'margin:8px 0 0' }, `${label} (${count})`), rows()));
+  }
+  return out;
 }
 let searchTimer;
 document.getElementById('search').addEventListener('input', e => {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => { search = e.target.value.trim(); render(); }, 120);
+  searchTimer = setTimeout(() => { search = e.target.value.trim(); if (!search) resetSearch(); searchAll = false; render(); }, 120);
 });
 
 /* ---------- Main render ---------- */
