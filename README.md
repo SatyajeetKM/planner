@@ -12,4 +12,4 @@ Data is saved in the browser. After signing in with Google under **Backup & sync
 
 ## Claude connector
 
-[`connector/`](connector/) is an optional service that lets Claude list, add and change tasks. Its [README](connector/README.md) covers setup, how it is protected and how to switch it off.
+[`connector/`](connector/) is an optional service that lets Claude read, add, change and move tasks. Its [README](connector/README.md) covers setup, how it is protected and how to switch it off.

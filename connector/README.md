@@ -1,19 +1,19 @@
 # Planner connector for Claude
 
-A small service that lets Claude list, add and change tasks in the planner, even while the planner is closed. It runs on Cloudflare's free plan.
+A small service that lets Claude read, add, change and move tasks in the planner, even while the planner is closed. It runs on Cloudflare's free plan.
 
 ## How it is protected
 
 - **Your Google sign-in is the only way in.** When Claude connects, you sign in with Google. The published [`firestore.rules`](../firestore.rules) accept only your account, so anyone else is refused.
 - **There is no master key.** The connector acts as you, through the same rules as the website. It has no service account key and no secret of its own, so nothing here has to be kept out of the repository.
 - **Sign-ins go only to Claude.** Any other app is refused before it can ask you anything.
-- **Few abilities.** It can list tasks, add a task and change a task's title, status, priority, due date or section. It has no tool to delete, or to read task notes, notes, events, routines or the problem log.
+- **Few abilities.** It can read tasks with their details, add a task, change a task, and reorganize tasks (another section, under another task, or another order). It has no tool to delete, or to read the Notes tab, events, routines or the problem log.
 - **What is stored.** Cloudflare KV holds the sign-in, encrypted with a key that only Claude's token can unlock. Tasks are never stored or logged there. A sign-in ends after 30 days without use.
 
 ## What could still go wrong
 
 - Someone who gets into your Claude account can use the connector. Someone who gets into your GitHub or Cloudflare account could change its code, and changed code could reach the whole planner. Turn on two-step verification for all of them, and for Google.
-- Text Claude reads elsewhere, such as an email, could try to trick it into changing tasks. Keep Claude's permission for `add_task` and `update_task` on "ask first" if that worries you.
+- Text Claude reads elsewhere, such as an email, could try to trick it into changing tasks. Keep Claude's permission for `add_task`, `update_task` and `move_task` on "ask first" if that worries you.
 
 ## Setting it up
 
