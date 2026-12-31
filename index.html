@@ -7,46 +7,46 @@
 <title>Planner</title>
 <style>
   :root {
-    --bg: #f3f4f8; --bg2: #eceef5; --panel: #ffffff; --panel2: #fafbfd; --text: #1b2033; --muted: #6b7389; --line: #e1e4ec; --line2: #d3d8e3;
-    --accent: #5b5bf0; --accent2: #8b5cf6; --accent-soft: #ecebfe; --accent-text: #4a46d8;
-    --danger: #e0475a; --danger-soft: #fdecee;
-    --todo: #8a93a6; --doing: #3b82f6; --stuck: #f08a24; --done: #16a36a;
-    --todo-soft: #f0f1f5; --doing-soft: #e8f0fe; --stuck-soft: #fef1e4; --done-soft: #e3f6ed;
-    --high: #ef4766; --medium: #f2b01e; --low: #38a3e8;
-    --shadow-sm: 0 1px 2px rgba(25,30,60,.06);
-    --shadow: 0 1px 2px rgba(25,30,60,.05), 0 4px 14px rgba(25,30,60,.06);
-    --shadow-lg: 0 10px 40px rgba(25,30,60,.18);
-    --radius: 16px; --ease: cubic-bezier(.2,.8,.2,1);
-    --grad: linear-gradient(135deg, var(--accent), var(--accent2));
+    --bg: #f7f8fc; --bg2: #eceef5; --panel: #ffffff; --panel2: #fafbfd; --text: #172033; --muted: #5f6e85; --line: #e4e7ef; --line2: #cfd5e1;
+    --accent: #6366f1; --accent-hover: #4f46e5; --accent-soft: #eceefe; --accent-text: #4f46e5;
+    --danger: #dc2626; --danger-soft: #fdecec;
+    --todo: #64748b; --doing: #2563eb; --stuck: #d97706; --done: #059669;
+    --todo-soft: #eff1f6; --doing-soft: #e7eefd; --stuck-soft: #fdf1df; --done-soft: #e0f5ec;
+    --high: #dc2626; --medium: #f2b01e; --low: #38a3e8;
+    --shadow-sm: 0 1px 2px rgba(23,32,51,.06);
+    --shadow: 0 1px 2px rgba(23,32,51,.05);
+    --shadow-lg: 0 10px 40px rgba(23,32,51,.18);
+    --radius: 14px; --ease: cubic-bezier(.2,.8,.2,1);
+    --side: 236px; --row-pad: 11px; --card-pad: 16px;
   }
   [data-theme="dark"] {
-    --bg: #0e1017; --bg2: #151824; --panel: #181b27; --panel2: #1d2130; --text: #e8eaf2; --muted: #9098ae; --line: #2a2f40; --line2: #353b50;
-    --accent: #7c7cff; --accent2: #a77bff; --accent-soft: #25254a; --accent-text: #a9a9ff;
+    --bg: #0f111a; --bg2: #232838; --panel: #191d2b; --panel2: #1e2333; --text: #e8eaf2; --muted: #98a2b8; --line: #2a3042; --line2: #3b4359;
+    --accent: #6366f1; --accent-hover: #7477f5; --accent-soft: #272a50; --accent-text: #aeb1ff;
     --danger: #ff6b7d; --danger-soft: #3a1f27;
-    --todo: #949cb2; --doing: #5b9dff; --stuck: #ffa04d; --done: #34d18b;
-    --todo-soft: #232736; --doing-soft: #1c2a45; --stuck-soft: #3a2a1a; --done-soft: #173527;
-    --shadow-sm: 0 1px 2px rgba(0,0,0,.4); --shadow: 0 2px 10px rgba(0,0,0,.35); --shadow-lg: 0 14px 50px rgba(0,0,0,.6);
+    --todo: #98a2b8; --doing: #5b9dff; --stuck: #ffa04d; --done: #34d18b;
+    --todo-soft: #262b3b; --doing-soft: #1c2a45; --stuck-soft: #3a2a1a; --done-soft: #173527;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,.4); --shadow: 0 1px 3px rgba(0,0,0,.3); --shadow-lg: 0 14px 50px rgba(0,0,0,.6);
   }
+  html[data-side="mini"] { --side: 68px; }
+  html[data-density="compact"] { --row-pad: 6px; --card-pad: 12px; }
+  html[data-density="spacious"] { --row-pad: 16px; --card-pad: 22px; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   [hidden] { display: none !important; }
   html, body { margin: 0; color: var(--text);
     font: 15px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  body { min-height: 100vh; background: var(--bg);
-    background-image: radial-gradient(1200px 500px at 10% -10%, var(--accent-soft), transparent 60%),
-                      radial-gradient(900px 400px at 110% 0%, var(--bg2), transparent 60%);
-    background-attachment: fixed; transition: background-color .3s; }
+  body { min-height: 100vh; background: var(--bg); transition: background-color .3s; }
   button, input, select, textarea { font: inherit; color: inherit; }
   button { cursor: pointer; }
   svg.ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-  .wrap { max-width: 1000px; margin: 0 auto; padding: 0 16px; }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 16px; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 
   /* Header */
   header.top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--panel) 82%, transparent);
     backdrop-filter: saturate(1.6) blur(14px); -webkit-backdrop-filter: saturate(1.6) blur(14px); border-bottom: 1px solid var(--line); }
-  .top-row { display: flex; gap: 10px; align-items: center; padding: 12px 0 8px; }
+  .top-row { display: flex; gap: 10px; align-items: center; padding-top: 10px; padding-bottom: 10px; }
   .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 19px; letter-spacing: -.02em; margin-right: 6px; }
-  .logo { width: 32px; height: 32px; border-radius: 10px; background: var(--grad); display: grid; place-items: center; color: #fff; box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 40%, transparent); }
+  .logo { width: 32px; height: 32px; border-radius: 10px; background: var(--accent); display: grid; place-items: center; color: #fff; }
   .logo svg { width: 18px; height: 18px; stroke-width: 2.6; }
   .search-box { flex: 1; min-width: 0; position: relative; }
   .search-box svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
@@ -56,14 +56,74 @@
     display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: transform .15s var(--ease), background .2s; }
   .icon-btn:hover { background: var(--panel2); transform: translateY(-1px); }
   .icon-btn:active { transform: scale(.94); }
-  .icon-btn.primary { background: var(--grad); border: 0; color: #fff; font-weight: 600; box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 45%, transparent); }
-  nav.tabs { display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: 10px; }
-  nav.tabs button { border: 0; background: none; padding: 8px 13px; border-radius: 10px; white-space: nowrap; color: var(--muted);
-    display: inline-flex; align-items: center; gap: 7px; font-weight: 500; transition: background .2s, color .2s; }
-  nav.tabs button:hover { background: var(--bg2); color: var(--text); }
-  nav.tabs button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent-text); font-weight: 650; }
+  .icon-btn.primary { background: var(--accent); border: 0; color: #fff; font-weight: 600; }
+  .icon-btn.primary:hover, .btn.primary:hover { background: var(--accent-hover); }
   .badge { display: inline-block; min-width: 19px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; line-height: 19px; text-align: center; }
-  nav.bottom { display: none; }
+  nav.bottom, .only-phone { display: none !important; }
+
+  /* Sidebar: grouped pages, or only their icons. --side is its width; the page and the flowchart make room for it. */
+  .page { margin-left: var(--side); }
+  .side { position: fixed; inset: 0 auto 0 0; width: var(--side); z-index: 11; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--line); }
+  .side-top { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 8px 16px; }
+  .side-nav { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 0 10px 10px; scrollbar-width: thin; }
+  .side-group { font-size: 12px; font-weight: 650; color: var(--muted); padding: 12px 10px 4px; }
+  .side-row { display: flex; align-items: center; }
+  .side button.nav { position: relative; width: 100%; min-width: 0; min-height: 36px; border: 0; background: none; border-radius: 9px; padding: 6px 10px; color: var(--text); display: flex; align-items: center; gap: 11px; text-align: left; font-weight: 500; }
+  .side button.nav > svg { color: var(--muted); }
+  .side button.nav:hover { background: var(--bg2); }
+  .side button.nav[aria-current] { background: var(--accent-soft); color: var(--accent-text); font-weight: 650; } .side button.nav[aria-current] > svg { color: inherit; }
+  .side .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .side .count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 600; }
+  .side .act { width: 30px; height: 30px; } .side .act svg { width: 15px; height: 15px; }
+  @media (hover: hover) { .side .act.star:not([aria-pressed="true"]) { opacity: 0; } .side-row:hover .act.star, .side .act.star:focus-visible { opacity: 1; } }
+  .side-foot { border-top: 1px solid var(--line); padding: 8px 10px; }
+  .side-foot .nav { font-size: 13px; } .side-foot .nav[data-state="ok"] > svg { color: var(--done); } .side-foot .nav[data-state="bad"] > svg { color: var(--danger); }
+  [data-side="mini"] .side-top { flex-direction: column; gap: 8px; padding: 12px 0 4px; }
+  [data-side="mini"] .side :is(.lbl, .count, .word, .projects) { display: none; }
+  [data-side="mini"] .side-group { height: 1px; padding: 0; margin: 8px 10px; background: var(--line); font-size: 0; }
+  [data-side="mini"] .side-group:first-child { display: none; }
+  [data-side="mini"] .side button.nav { justify-content: center; padding: 6px 0; min-height: 40px; }
+  [data-side="mini"] .side .badge { position: absolute; top: 1px; right: 3px; min-width: 16px; line-height: 16px; font-size: 10px; padding: 0 4px; }
+
+  /* Today: two columns when the page is wide enough. In one column the parts follow each other in this order: now, side, later. */
+  .today { container-type: inline-size; }
+  .today-cols { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 16px; }
+  .today .hero { margin: 0 0 16px; }
+  @container (min-width: 800px) { .today-cols { grid-template-columns: minmax(0, 65fr) minmax(0, 35fr); grid-template-areas: "now side" "later side"; grid-template-rows: auto 1fr; }
+    .t-now { grid-area: now; } .t-aside { grid-area: side; } .t-later { grid-area: later; }
+    .hero.overview .chips { flex: 0 1 46%; justify-content: flex-end; margin: 0; } }
+  .ih { display: flex; align-items: center; gap: 8px; } .ih svg { color: var(--muted); }
+  .focus-card { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); border-left: 4px solid var(--accent); }
+  .focus-card .eyebrow { color: var(--accent-text); font-size: 13px; font-weight: 650; }
+  .focus-card .title-btn { font-size: 20px; font-weight: 700; letter-spacing: -.01em; padding: 0; line-height: 1.3; display: block; width: 100%; margin: 2px 0; }
+  .focus-card .meta { margin: 10px 0 14px; }
+  .t-aside .ev-time { min-width: 0; width: 100%; } .t-aside .ev-row { gap: 4px; }
+  .t-aside .quick { margin: 0; box-shadow: none; background: var(--panel2); }
+  .mini-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-size: 12.5px; margin-top: 6px; }
+  .mini-cal .dow { color: var(--muted); font-size: 11px; font-weight: 600; padding: 2px 0; }
+  .mini-cal button { border: 0; background: none; border-radius: 8px; padding: 0; height: 32px; position: relative; font-variant-numeric: tabular-nums; }
+  .mini-cal button:hover { background: var(--bg2); }
+  .mini-cal button.today { background: var(--accent); color: #fff; font-weight: 700; }
+  .mini-cal i { position: absolute; bottom: 3px; left: calc(50% - 2.5px); width: 5px; height: 5px; border-radius: 50%; background: var(--doing); } .mini-cal i.k-due { background: var(--danger); } .mini-cal .today i { background: #fff; }
+  details.card > summary { cursor: pointer; font-weight: 650; list-style-position: inside; } details.card > summary .muted { font-weight: 500; }
+  .note-line { display: block; width: 100%; border: 0; background: none; text-align: left; padding: 7px 4px; border-radius: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .note-line:hover { color: var(--accent-text); }
+  .order-row { display: flex; align-items: center; gap: 10px; padding: 3px 0; }
+
+  /* Swipe a task on a touch screen: right completes it, left moves it to tomorrow. */
+  .card:has(> .list-row) { overflow-x: clip; }
+  .list-row[data-task] { touch-action: pan-y; }
+  .list-row.swiping { position: relative; transition: none; background: var(--panel2); }
+  .list-row.swiping::before, .list-row.swiping::after { position: absolute; top: 0; bottom: 0; width: 100%; display: flex; align-items: center; padding: 0 18px; font-weight: 650; font-size: 14px; background: var(--bg2); color: var(--muted); }
+  .list-row.swiping::before { content: "Done"; right: 100%; justify-content: flex-end; } .list-row.swiping.is-done::before { content: "Reopen"; }
+  .list-row.swiping:not(.is-done)::after { content: "Tomorrow"; left: 100%; }
+  .list-row.armed::before { background: var(--done); color: #fff; } .list-row.armed::after { background: var(--accent); color: #fff; }
+  [data-theme="dark"] .list-row.armed::before { color: #0f111a; }
+
+  /* Flowchart on the whole screen */
+  .flow.full { position: fixed; inset: 0; z-index: 20; width: auto; margin: 0; background: var(--panel); }
+  .flow.full .flow-panel { height: 100%; border: 0; border-radius: 0; display: flex; flex-direction: column; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  .flow.full .flow-scroll { flex: 1; overflow: auto; overscroll-behavior: contain; }
+  html.flow-open { overflow: hidden; }
 
   main { padding: 18px 0 70px; }
   main.enter > * { animation: rise .35s var(--ease) both; }
@@ -72,7 +132,7 @@
   .banner { margin: 14px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
     display: flex; gap: 10px; align-items: center; flex-wrap: wrap; animation: rise .4s var(--ease); }
   .banner span { flex: 1; min-width: 180px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; margin-bottom: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: var(--card-pad); margin-bottom: 16px; }
   h2 { font-size: 24px; margin: 0; letter-spacing: -.02em; }
   h3 { font-size: 16px; margin: 0 0 8px; letter-spacing: -.01em; }
   .muted { color: var(--muted); }
@@ -84,8 +144,9 @@
     display: inline-flex; align-items: center; gap: 6px; transition: transform .15s var(--ease), border-color .2s, background .2s, box-shadow .2s; }
   .btn:hover { border-color: var(--line2); background: var(--panel2); }
   .btn:active { transform: scale(.96); }
-  .btn.primary { background: var(--grad); border-color: transparent; color: #fff; box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 35%, transparent); }
-  .btn.primary:hover { box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 45%, transparent); }
+  .btn.primary { background: var(--accent); border-color: transparent; color: #fff; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .btn[aria-current] { background: var(--accent-soft); color: var(--accent-text); }
   .btn.danger { color: var(--danger); }
   .btn.danger:hover { border-color: var(--danger); background: var(--danger-soft); }
   .btn.small, .chip-btn { padding: 4px 10px; font-size: 13px; border-radius: 8px; }
@@ -100,15 +161,14 @@
   .quick > svg { margin-left: 8px; color: var(--accent); }
   .quick input { flex: 1; min-width: 0; border: 0 !important; box-shadow: none !important; background: none; padding: 8px 4px; }
   .empty { padding: 34px 20px; text-align: center; color: var(--muted); }
-  .empty .big { font-size: 38px; display: block; margin-bottom: 6px; animation: float 3s ease-in-out infinite; }
-  @keyframes float { 50% { transform: translateY(-5px); } }
+  .empty .big { display: block; margin-bottom: 6px; color: var(--line2); } .empty .big svg { width: 34px; height: 34px; stroke-width: 1.6; }
 
   /* Hero */
   .hero { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; padding: 18px; margin: 14px 0 0; }
   .hero .grow { min-width: 200px; }
   .hero .hello { color: var(--muted); font-size: 13px; font-weight: 500; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
-  .chip { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; display: inline-flex; gap: 5px; align-items: center; }
+  .chip { white-space: nowrap; flex: none; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; display: inline-flex; gap: 5px; align-items: center; }
   .chip b { font-variant-numeric: tabular-nums; }
   button.chip { border: 0; transition: box-shadow .15s; }
   button.chip:hover, button.stat:hover { box-shadow: 0 0 0 1.5px currentColor; }
@@ -131,11 +191,11 @@
      or stacked below it (flow-hang). --ay is the height at which a side line meets its box; --gx is the space the lines run through.
      flowLayout() in the script repeats the sizes --fw, --gx and --hang. */
   .flow { --ay: 25px; --gx: 52px; --fw: 236px; --hang: 48px; --ln: color-mix(in srgb, var(--muted) 55%, var(--line2));
-    --w: min(100vw - 48px, 1360px); width: var(--w); margin-left: calc(50% - var(--w) / 2); } /* renderMap() repeats --w */
+    --w: min(100vw - var(--side) - 48px, 1360px); width: var(--w); margin-left: calc(50% - var(--w) / 2); } /* renderMap() repeats --w */
   .flow-bar { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--line); }
   .flow-bar .legend { margin: 0; justify-content: flex-start; flex: 1; min-width: 200px; }
   .flow-panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
-  .flow-scroll { overflow-x: auto; background: var(--panel2) radial-gradient(var(--line) 1.2px, transparent 1.3px) 0 0 / 20px 20px; }
+  .flow-scroll { overflow-x: auto; touch-action: pan-x pan-y; background: var(--panel2) radial-gradient(var(--line) 1.2px, transparent 1.3px) 0 0 / 20px 20px; }
   .flow-scroll.pan { cursor: grab; } .flow-scroll.panning { cursor: grabbing; user-select: none; }
   .flow-canvas { width: max-content; min-width: 100%; padding: 22px 28px 14px; }
   .flow-canvas ul { list-style: none; margin: 0; padding: 0; }
@@ -220,22 +280,22 @@
   input[type=checkbox]:not(.check) { width: 17px; height: 17px; accent-color: var(--accent); margin: 0; }
   .meta { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .status-sel { appearance: none; -webkit-appearance: none; padding: 3px 10px !important; font-size: 12px; border-radius: 999px !important; border: 0 !important; font-weight: 650; cursor: pointer; text-align: center; }
-  .st-todo { color: var(--todo); background: var(--todo-soft) !important; }
-  .st-doing { color: var(--doing); background: var(--doing-soft) !important; }
-  .st-stuck { color: var(--stuck); background: var(--stuck-soft) !important; }
-  .st-done { color: var(--done); background: var(--done-soft) !important; }
+  .st-todo { color: color-mix(in srgb, var(--todo) 80%, var(--text)); background: var(--todo-soft) !important; }
+  .st-doing { color: color-mix(in srgb, var(--doing) 80%, var(--text)); background: var(--doing-soft) !important; }
+  .st-stuck { color: color-mix(in srgb, var(--stuck) 80%, var(--text)); background: var(--stuck-soft) !important; }
+  .st-done { color: color-mix(in srgb, var(--done) 80%, var(--text)); background: var(--done-soft) !important; }
   .pri { width: 9px; height: 9px; border-radius: 50%; flex: none; }
   .pri-high { background: var(--high); box-shadow: 0 0 0 3px color-mix(in srgb, var(--high) 20%, transparent); } .pri-medium { background: var(--medium); } .pri-low { background: var(--low); }
   .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--bg2); color: var(--muted); white-space: nowrap; font-weight: 500; }
   .tag.overdue { color: var(--danger); background: var(--danger-soft); font-weight: 650; }
-  .tag.warn { color: var(--stuck); background: var(--stuck-soft); }
+  .tag.warn { color: color-mix(in srgb, var(--stuck) 75%, var(--text)); background: var(--stuck-soft); }
   .tag.ready { border: 0; color: var(--done); background: var(--done-soft); font-weight: 650; cursor: pointer; }
   .tag.ready:hover { box-shadow: 0 0 0 1.5px currentColor; }
   .hint { font-size: 13px; font-weight: 600; margin-top: 2px; overflow-wrap: anywhere; }
-  .date-menu { cursor: pointer; padding: 3px 8px; font-size: 12px; width: auto; }
+  .btn.date-menu { cursor: pointer; padding: 3px 5px; font-size: 12px; width: 112px; }
   .act.star[aria-pressed="true"] { color: var(--stuck); } .act.star[aria-pressed="true"] path { fill: currentColor; }
   .act.star { order: 1; }
-  .today-tasks .tag.focus { display: none; } /* the filled star says it */
+  .today .tag.focus { display: none; } /* the filled star says it */
   .list-row.detailed .act.star { order: 0; } .list-row.detailed .meta { flex-basis: 100%; padding-left: 49px; }
   .today-filter b { margin-left: 6px; font-variant-numeric: tabular-nums; }
   .today-filter { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -264,7 +324,7 @@
 
   /* List view */
   .list-card { padding: 4px 8px; }
-  .list-row { display: flex; gap: 10px; align-items: center; padding: 11px 8px; border-bottom: 1px solid var(--line); flex-wrap: wrap; border-radius: 10px; transition: background .2s; }
+  .list-row { display: flex; gap: 10px; align-items: center; padding: var(--row-pad) 8px; border-bottom: 1px solid var(--line); flex-wrap: wrap; border-radius: 10px; transition: background .2s; }
   .list-row:hover { background: var(--panel2); }
   .list-row:last-child { border-bottom: 0; }
   .list-row .grow { display: flex; flex-direction: column; }
@@ -273,13 +333,14 @@
   .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
 
   /* Routines */
-  .period-title { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 16px 0 4px; font-weight: 700; display: flex; gap: 6px; align-items: center; }
-  .routine-row { display: flex; align-items: center; gap: 12px; padding: 10px 6px; border-bottom: 1px solid var(--line); flex-wrap: wrap; border-radius: 10px; transition: background .2s; }
+  .period-title { font-size: 13px; color: var(--muted); margin: 16px 0 4px; font-weight: 700; display: flex; gap: 6px; align-items: center; }
+  .routine-row { display: flex; align-items: center; gap: 12px; padding: calc(var(--row-pad) - 1px) 6px; border-bottom: 1px solid var(--line); flex-wrap: wrap; border-radius: 10px; transition: background .2s; }
   .routine-row:hover { background: var(--panel2); }
   .routine-row:last-child { border-bottom: 0; }
   .routine-row.is-done .rt-title { text-decoration: line-through; color: var(--muted); }
   .routine-row.is-skipped .rt-title { color: var(--muted); font-style: italic; }
-  .streak { font-size: 12px; color: var(--stuck); font-weight: 700; white-space: nowrap; background: var(--stuck-soft); padding: 2px 8px; border-radius: 99px; }
+  .streak { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: color-mix(in srgb, var(--stuck) 75%, var(--text)); font-weight: 700; white-space: nowrap; background: var(--stuck-soft); padding: 2px 8px; border-radius: 99px; }
+  .streak svg, .tag svg { width: 12px; height: 12px; } .tag:has(svg) { display: inline-flex; align-items: center; gap: 4px; }
   .streak:empty { display: none; }
   .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin: 8px auto 0; max-width: 330px; }
   .grid .dow { font-size: 11px; color: var(--muted); text-align: center; font-weight: 600; }
@@ -319,7 +380,7 @@
   .dlg-foot { padding: 12px 18px 16px; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; border-top: 1px solid var(--line); background: var(--panel2); border-radius: 0 0 20px 20px; }
   .dlg-foot .left { margin-right: auto; display: flex; gap: 8px; flex-wrap: wrap; }
   .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; }
-  .field > span { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .field > span { font-size: 13px; color: var(--muted); font-weight: 600; }
   .field input[type=text], .field select { width: 100%; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .days { display: flex; gap: 5px; flex-wrap: wrap; }
@@ -354,7 +415,7 @@
   .cal-cell:hover { border-color: var(--line2); }
   .cal-cell.sel { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   .cal-num { font-size: 12px; font-weight: 700; min-width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; }
-  .cal-cell.today .cal-num { background: var(--grad); color: #fff; }
+  .cal-cell.today .cal-num { background: var(--accent); color: #fff; }
   .cal-ev { font-size: 11px; line-height: 1.35; padding: 1px 5px; border-radius: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     background: var(--k-soft); color: var(--k-text); font-weight: 600; max-width: 100%; }
   .cal-more { font-size: 10.5px; color: var(--muted); padding-left: 4px; }
@@ -375,7 +436,7 @@
   .sol-card .try { background: var(--done-soft); border-radius: 10px; padding: 9px 12px; margin: 10px 0 4px; overflow-wrap: anywhere; }
   .sol-card .try b { color: var(--done); }
   .kv { margin: 8px 0 0; }
-  .kv dt { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; margin-top: 6px; }
+  .kv dt { font-size: 11px; color: var(--muted); font-weight: 700; margin-top: 6px; }
   .kv dd { margin: 2px 0 0; }
   .more-list { display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
   .more-list .btn { padding: 12px 14px; }
@@ -383,23 +444,48 @@
   #syncBtn.spin svg { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
+  /* Fingers need about 44px. Small labels keep their look: a see-through border makes only the part you tap larger. */
+  @media (pointer: coarse), (max-width: 640px) {
+    .btn, .btn.small, .icon-btn, .act, .seg button, .today-filter button, .note-line, .title-btn.label { min-height: 44px; } .act, .icon-btn { min-width: 44px; }
+    .act { width: 44px; height: 44px; } .icon-btn { height: 44px; }
+    input[type=text], input[type=date], input[type=time], input[type=number], input[type=search], select, textarea { min-height: 44px; font-size: 16px; } /* below 16px iPhones zoom in */
+    .chip-btn, button.chip, button.tag, .status-sel { min-height: 44px; border: 7px solid transparent !important; background-clip: padding-box !important; margin: -6px -5px; }
+    .status-sel { font-size: 13px; height: 44px; line-height: 1; padding: 0 10px !important; } button.chip { padding: 2px 11px; }
+    .btn.date-menu { height: 44px; font-size: 14px; width: 128px; }
+    .check { position: relative; width: 24px; height: 24px; } .check::before { content: ""; position: absolute; inset: -12px -11px; }
+    .title-btn:not(.flow-head *) { position: relative; } .title-btn:not(.flow-head *)::before { content: ""; position: absolute; inset: -11px 0; }
+    .flow-box .act { width: 44px; height: 44px; } .flow-box { padding-bottom: 28px; } .flow-box .actions { bottom: -18px; } .t-row > .actions { bottom: auto; top: -30px; } .flow-toggle::after { inset: -11px; }
+    .flow-item { padding-bottom: 30px; }
+    .mini-cal button { height: 44px; } .side button.nav { min-height: 44px; } .side .act { width: 44px; height: 44px; }
+    input[type=checkbox]:not(.check) { width: 22px; height: 22px; } label:has(> input[type=checkbox]) { min-height: 44px; }
+  }
   @media (max-width: 640px) {
+    :root, html[data-side] { --side: 0px; }
+    .side, #themeBtn, #quickAddBtn { display: none; } .only-phone:not([hidden]) { display: flex !important; }
+    .t-aside .mini-card { display: none; } /* the Calendar button is always in reach */
+    .hero.overview .chips { flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; margin: 0 -14px; padding: 6px 14px; scrollbar-width: none; }
+    .today-filter { flex-wrap: nowrap; overflow-x: auto; margin: 0 -14px; padding: 0 14px; scrollbar-width: none; } .today-filter button { flex: none; }
+    .list-row .actions { display: none; } /* tap the title to edit or delete */
+    .tasks-seg { margin-bottom: 12px; } .tasks-seg button { flex: 1; justify-content: center; }
+    .flow.full { width: 100%; } .flow.full .legend { display: none; }
+    dialog { margin: auto 0 0; width: 100%; max-width: 100%; max-height: 92vh; max-height: 92dvh; border-radius: 20px 20px 0 0; border-width: 1px 0 0; }
+    dialog[open] { display: flex; flex-direction: column; animation-name: sheetIn; } @keyframes sheetIn { from { transform: translateY(60px); opacity: 0; } }
+    .dlg-body { flex: 1; min-height: 0; max-height: none; } .dlg-foot { border-radius: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+    .more-list .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .cal { gap: 3px; }
     .cal-cell { min-height: 50px; padding: 3px 2px; align-items: center; }
     .cal-ev, .cal-more { display: none; }
     .cal-dots { display: flex; }
     .cal-cell > .row { justify-content: center; }
     .ev-time { min-width: 0; width: 100%; }
-    .brand span:not(.logo) { display: none; }
-    .brand { margin-right: 0; }
-    nav.tabs { display: none; }
-    nav.bottom { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; justify-content: space-around;
+    nav.bottom { display: flex !important; position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; justify-content: space-around;
       background: color-mix(in srgb, var(--panel) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
       border-top: 1px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
     nav.bottom button { border: 0; background: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px;
-      font-size: 10.5px; font-weight: 600; padding: 5px 2px; border-radius: 10px; flex: 1; min-width: 0; position: relative; }
-    nav.bottom button[aria-selected="true"] { color: var(--accent-text); }
-    nav.bottom button[aria-selected="true"] svg { transform: translateY(-1px) scale(1.1); }
+      font-size: 11px; font-weight: 600; padding: 5px 2px; min-height: 48px; border-radius: 10px; flex: 1; min-width: 0; position: relative; }
+    nav.bottom button[aria-current] { color: var(--accent-text); }
+    nav.bottom button[aria-current] svg { transform: translateY(-1px) scale(1.1); }
+    nav.bottom .add { flex: none; width: 52px; height: 48px; border-radius: 15px; background: var(--accent); color: #fff; justify-content: center; margin: 0 6px; } nav.bottom .add svg { width: 25px; height: 25px; }
     nav.bottom svg { width: 21px; height: 21px; transition: transform .2s var(--ease); }
     nav.bottom .badge { position: absolute; top: 0; left: 55%; min-width: 16px; line-height: 16px; font-size: 10px; padding: 0 4px; }
     main { padding-bottom: 100px; }
@@ -423,22 +509,27 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22c58b"/><stop offset="1" stop-color="#5b5bf0"/></linearGradient>
 </defs></svg>
-<header class="top">
-  <div class="wrap">
-    <div class="top-row">
-      <span class="brand"><span class="logo" id="logo"></span><span>Planner</span></span>
-      <div class="search-box" id="searchBox"><input id="search" class="search" type="search" placeholder="Search everything…  ( / )" aria-label="Search"></div>
-      <button id="cloudBtn" class="icon-btn" hidden></button>
+<aside class="side" id="side">
+  <div class="side-top"><span class="brand"><span class="logo"></span><span class="word">Planner</span></span>
+    <button id="sideToggle" class="act"></button></div>
+  <nav class="side-nav" id="sideNav" aria-label="Pages"></nav>
+  <div class="side-foot" id="sideFoot"></div>
+</aside>
+<div class="page">
+  <header class="top">
+    <div class="wrap top-row">
+      <span class="logo only-phone" style="flex:none;align-items:center;justify-content:center"></span>
+      <div class="search-box" id="searchBox"><input id="search" class="search" type="search" placeholder="Search" title="Search everything ( / )" aria-label="Search everything"></div>
+      <button id="cloudBtn" class="icon-btn only-phone" hidden></button>
       <button id="syncBtn" class="icon-btn" aria-label="Sync with Google" hidden></button>
       <button id="quickAddBtn" class="icon-btn primary" title="Quick add (n)" aria-label="Quick add"></button>
       <button id="themeBtn" class="icon-btn" title="Light / dark mode" aria-label="Theme"></button>
     </div>
-    <nav class="tabs" id="tabs" role="tablist"></nav>
+  </header>
+  <div class="wrap">
+    <div id="banner"></div>
+    <main id="view"></main>
   </div>
-</header>
-<div class="wrap">
-  <div id="banner"></div>
-  <main id="view"></main>
 </div>
 <nav class="bottom" id="bottomNav" aria-label="Sections"></nav>
 <dialog id="dlg">
@@ -706,7 +797,8 @@ function purgeItem(collection, id) { forget(collection, id); saveState(); }
 function loadUi() {
   const d = { tab: 'today', viewMode: {}, collapsed: {}, flowZoom: 1, flowDir: 'auto', flowDirs: {}, theme: 'auto', listFilters: {}, tasksFrom: 'today',
               routineFilter: 'all', bannerSnoozedUntil: null, calDay: null, calMonth: null,
-              problemMode: 'log', problemTag: null, autoComplete: false };
+              problemTag: null, autoComplete: false,
+              side: null, density: 'comfortable', navOrder: {}, recent: [], lastTasks: 'personal', statsOpen: true, swiped: false };
   try { return { ...d, ...(JSON.parse(localStorage.getItem(UI_KEY)) || {}) }; } catch { return d; }
 }
 function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch {} }
@@ -779,6 +871,17 @@ const ICONS = {
   notes: 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5',
   problems: 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z',
   star: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z',
+  upcoming: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+  tasks: 'M9 6h12M9 12h12M9 18h12M3 6l1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2',
+  solutions: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5',
+  archive: 'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
+  settings: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  side: 'M3 4h18v16H3zM9 4v16',
+  full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+  focus: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  warn: 'M12 3L2 20h20zM12 10v4M12 17h.01',
+  flame: 'M12 22a7 7 0 0 0 7-7c0-5-4-6-5-13-4 3-4 7-4 9-1-1-2-2-2-4-2 2-3 5-3 8a7 7 0 0 0 7 7z',
+  link: 'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   pin: 'M12 17v5M9 3h6l-1 7 4 3v2H6v-2l4-3z',
   cloud: 'M17.5 19a4.5 4.5 0 1 0-1.4-8.8 6.5 6.5 0 1 0-9.8 7.6 5 5 0 0 0 2.2 1.2z',
@@ -1054,21 +1157,32 @@ function applyTheme() {
   const btn = document.getElementById('themeBtn');
   btn.replaceChildren(icon(ui.theme === 'auto' ? 'auto' : dark ? 'moon' : 'sun'));
   btn.title = `Theme: ${ui.theme} (click to change)`;
+  document.documentElement.dataset.density = ui.density;
 }
 mq.addEventListener('change', applyTheme);
 document.getElementById('themeBtn').addEventListener('click', () => {
   ui.theme = { auto: 'light', light: 'dark', dark: 'auto' }[ui.theme] || 'auto';
-  saveUi(); applyTheme(); toast(`Theme: ${ui.theme}`);
+  saveUi(); applyTheme(); if (ui.tab === 'settings') render(); toast(`Theme: ${ui.theme}`);
 });
 
 /* ---------- Tabs ---------- */
-const TABS = [
-  ['today', 'Today', 'Today'], ['inbox', 'Inbox', 'Inbox'], ['personal', 'Personal', 'Personal'], ['work', 'Work', 'Work'],
-  ['calendar', 'Calendar', 'Calendar'], ['routines', 'Routines', 'Routines'], ['notes', 'Notes', 'Notes'],
-  ['problems', 'Problems', 'Problems'], ['progress', 'Progress', 'Progress'], ['bin', 'Recycle bin', 'Bin'], ['backup', 'Backup & sync', 'Backup'],
-];
-const MOBILE_TABS = ['today', 'inbox', 'personal', 'work', 'calendar']; // the rest go under "More" on phones
-function goTab(id) { clearSearch(); ui.tab = id; saveUi(); closeDialog(); render(); window.scrollTo(0, 0); }
+const TABS = Object.entries({ today: 'Today', inbox: 'Inbox', upcoming: 'Upcoming', calendar: 'Calendar', personal: 'Personal', work: 'Work', routines: 'Routines',
+  notes: 'Notes', problems: 'Problems', solutions: 'Solutions', progress: 'Progress', archive: 'Archive', bin: 'Recycle bin', settings: 'Settings', backup: 'Backup & sync' });
+const TAB_NAMES = Object.fromEntries(TABS);
+const NAV_GROUPS = { Daily: ['today', 'inbox', 'upcoming', 'calendar'], Workspace: ['personal', 'work', 'routines'],
+  Knowledge: ['notes', 'problems', 'solutions'], Insights: ['progress'], System: ['archive', 'bin', 'settings', 'backup'] };
+const NOT_IN_MORE = ['today', 'calendar', ...Object.keys(SECTIONS)]; // these have their own place in the bar on phones
+// The pages of a group in the order chosen under Settings. A page that is new since then goes last.
+function navItems(group) {
+  const ids = NAV_GROUPS[group], saved = (ui.navOrder[group] || []).filter(id => ids.includes(id));
+  return [...saved, ...ids.filter(id => !saved.includes(id))];
+}
+const isPhone = () => window.innerWidth <= 640;
+function goTab(id) {
+  clearSearch(); flowFull = false; ui.tab = id;
+  if (SECTIONS[id]) ui.lastTasks = id;
+  saveUi(); closeDialog(); render(); window.scrollTo(0, 0);
+}
 // Scroll to a card on the current page and move keyboard focus there.
 function jumpTo(selector) {
   const target = document.querySelector(`#view ${selector}`);
@@ -1086,7 +1200,7 @@ function openTasks(section, status) {
   goTab(page);
   if (section) jumpTo('.filters');
 }
-const countChip = (n, label, color, onclick) => el('button', { type: 'button', class: 'chip', style: `color:var(--${color});background:var(--${color}-soft)`, onclick }, el('b', {}, String(n)), label);
+const countChip = (n, label, color, onclick) => el('button', { type: 'button', class: 'chip', style: `color:color-mix(in srgb, var(--${color}) 80%, var(--text));background-color:var(--${color}-soft)`, onclick }, el('b', {}, String(n)), label);
 const tasksDoneText = section => { const p = tasksProgress(section); return `${p.done} of ${p.total} task${p.total === 1 ? '' : 's'} done`; };
 function statusChips(section) {
   const c = countsOf(visibleTasks(section));
@@ -1100,23 +1214,75 @@ function tabCount(id) {
   return 0;
 }
 function renderTabs() {
-  const current = ui.tab === 'tasks' ? ui.tasksFrom : ui.tab;
-  const tabBtn = ([id, label, shortLabel], short) => {
-    const count = tabCount(id);
-    return el('button', { role: 'tab', 'aria-selected': !search && current === id ? 'true' : 'false', onclick: () => goTab(id) },
-      icon(id), short ? shortLabel : label, count ? el('span', { class: 'badge' }, String(count)) : null);
+  const focused = document.activeElement && document.activeElement.dataset.nav; // drawing the menu again must not lose your place
+  const current = search ? null : ui.tab === 'tasks' ? ui.tasksFrom : ui.tab;
+  const badge = n => (n ? el('span', { class: 'badge' }, String(n)) : null);
+  const page = id => {
+    const n = tabCount(id), open = OWNER_SECTIONS[id] ? visibleTasks(id).filter(t => t.status !== 'done').length : 0;
+    return el('button', { class: 'nav', 'data-nav': id, title: TAB_NAMES[id], 'aria-current': current === id ? 'page' : null, onclick: () => goTab(id) },
+      icon(id), el('span', { class: 'lbl' }, TAB_NAMES[id]), badge(n), open ? el('span', { class: 'count', title: `${open} not done` }, String(open)) : null);
   };
-  document.getElementById('tabs').replaceChildren(...TABS.map(t => tabBtn(t, false)));
-  const extra = TABS.filter(([id]) => !MOBILE_TABS.includes(id));
-  const extraCount = extra.reduce((n, [id]) => n + tabCount(id), 0);
-  const moreSelected = !search && !MOBILE_TABS.includes(current);
-  const moreLabel = moreSelected ? TABS.find(([id]) => id === current)[2] : 'More';
+  const project = t => el('div', { class: 'side-row' },
+    el('button', { class: 'nav', 'data-nav': `p:${t.id}`, title: t.title, onclick: () => openProject(t.id) }, el('span', { class: 'lbl' }, t.title || 'Untitled')), favoriteButton(t));
+  const favorites = favoriteProjects(), recent = recentProjects();
+  document.getElementById('sideNav').replaceChildren(...Object.keys(NAV_GROUPS).flatMap(g => [
+    el('div', { class: 'side-group' }, g), ...navItems(g).map(page),
+    ...(g === 'Workspace' ? [['Favourites', favorites], ['Recent projects', recent]].filter(([, list]) => list.length)
+      .map(([label, list]) => el('div', { class: 'projects' }, el('div', { class: 'side-group' }, label), list.map(project))) : [])]));
+  const tab = (id, label, on, count, onclick) => el('button', { 'data-nav': `b:${id}`, 'aria-current': on ? 'page' : null, onclick }, icon(id), label, badge(count));
+  const extra = TABS.map(([id]) => id).filter(id => !NOT_IN_MORE.includes(id));
   document.getElementById('bottomNav').replaceChildren(
-    ...TABS.filter(([id]) => MOBILE_TABS.includes(id)).map(t => tabBtn(t, true)),
-    el('button', { role: 'tab', 'aria-selected': moreSelected ? 'true' : 'false', onclick: () => openDialog('More', el('div', { class: 'more-list' },
-      extra.map(([id, label]) => el('button', { class: `btn${current === id ? ' primary' : ''}`, onclick: () => goTab(id) },
-        icon(id), el('span', { class: 'grow', style: 'text-align:left' }, label), tabCount(id) ? el('span', { class: 'badge' }, String(tabCount(id))) : null))), []) },
-      icon(moreSelected ? current : 'more'), moreLabel, extraCount ? el('span', { class: 'badge' }, String(extraCount)) : null));
+    tab('today', 'Today', current === 'today', 0, () => goTab('today')),
+    tab('tasks', 'Tasks', !!SECTIONS[current], tabCount('inbox'), () => goTab(SECTIONS[ui.lastTasks] ? ui.lastTasks : 'personal')),
+    el('button', { class: 'add', 'aria-label': 'Quick add', onclick: openQuickAdd }, icon('plus')),
+    tab('calendar', 'Calendar', current === 'calendar', 0, () => goTab('calendar')),
+    tab('more', 'More', extra.includes(current), tabCount('routines'), () => openMore(current)));
+  if (focused) { const again = [...document.querySelectorAll('[data-nav]')].find(b => b.dataset.nav === focused); if (again) again.focus({ preventScroll: true }); }
+}
+function openMore(current) {
+  const favorites = favoriteProjects();
+  const ids = Object.keys(NAV_GROUPS).flatMap(navItems).filter(id => !NOT_IN_MORE.includes(id));
+  openDialog('More', el('div', { class: 'more-list' }, el('div', { class: 'btns' }, ids.map(id =>
+    el('button', { class: 'btn', 'aria-current': current === id ? 'page' : null, onclick: () => goTab(id) }, icon(id), TAB_NAMES[id],
+      tabCount(id) ? el('span', { class: 'badge' }, String(tabCount(id))) : null))),
+  favorites.length ? el('div', {}, el('div', { class: 'period-title', style: 'margin-top:4px' }, 'Favourite projects'),
+    favorites.map(t => el('button', { class: 'note-line', onclick: () => openProject(t.id) }, t.title || 'Untitled'))) : null));
+}
+// Icons only, or with names. Until you choose, it depends on the width of the window.
+function applySide() {
+  const mini = ui.side ? ui.side === 'mini' : window.innerWidth < 1080;
+  const btn = document.getElementById('sideToggle'), label = mini ? 'Widen the menu' : 'Shrink the menu to icons';
+  document.documentElement.dataset.side = mini ? 'mini' : 'full';
+  btn.title = label; btn.setAttribute('aria-label', label); btn.setAttribute('aria-expanded', String(!mini));
+}
+const sideWidth = () => (isPhone() ? 0 : document.documentElement.dataset.side === 'mini' ? 68 : 236); // the same as --side
+document.getElementById('sideToggle').append(icon('side'));
+document.getElementById('sideToggle').addEventListener('click', () => {
+  ui.side = document.documentElement.dataset.side === 'mini' ? 'full' : 'mini';
+  saveUi(); applySide(); render();
+});
+window.addEventListener('resize', applySide);
+
+/* ---------- Projects: main tasks you marked as favourite or opened lately ---------- */
+const isProject = t => !t.parentId && t.section !== 'inbox';
+// `favorite` exists only on tasks that were marked once, so other tasks are not changed (and uploaded again) by it.
+const favoriteProjects = () => visibleTasks().filter(t => isProject(t) && t.favorite === true).sort((a, b) => a.title.localeCompare(b.title));
+const recentProjects = () => ui.recent.map(getTask).filter(t => t && isVisible(t) && isProject(t) && t.favorite !== true && childrenOf(t.id).length).slice(0, 3);
+function noteRecent(t) { const { id } = ancestorsOf(t)[0] || t; ui.recent = [id, ...ui.recent.filter(x => x !== id)].slice(0, 10); saveUi(); }
+function favoriteButton(t) {
+  const on = t.favorite === true, label = on ? 'Remove from favourites' : 'Add to favourites';
+  return el('button', { class: 'act star', 'aria-pressed': String(on), title: label, 'aria-label': `${label}: ${t.title || 'Untitled'}`,
+    onclick: () => { upsertItem('tasksById', { ...getTask(t.id), favorite: !on }); render(); } }, icon('star'));
+}
+// Shows the project's branch in the flowchart of its section.
+function openProject(id) {
+  const t = getTask(id);
+  if (!t) return;
+  noteRecent(t);
+  ui.viewMode[t.section] = 'map'; delete ui.collapsed[id]; flashId = id;
+  goTab(t.section);
+  const node = [...document.querySelectorAll('#view .flow-item')].find(n => n.dataset.task === id);
+  if (node) node.querySelector(':scope > .flow-box').scrollIntoView({ block: 'center', inline: 'center' });
 }
 
 /* ---------- Backup reminder banner ---------- */
@@ -1190,7 +1356,7 @@ function taskTags(t) {
     isStale(t) ? el('span', { class: 'tag', title: `Not touched for ${STALE_DAYS}+ days` }, 'Stale') : null,
     isExtraList(t.googleListId) ? el('span', { class: 'tag', title: 'Google Tasks list' }, gs.extraLists[t.googleListId]) : null,
     t.meetingId && state.eventsById[t.meetingId] ? el('span', { class: 'tag', title: `From meeting: ${state.eventsById[t.meetingId].title}` }, 'Meeting') : null,
-    t.links.length ? el('span', { class: 'tag', title: `${t.links.length} link${t.links.length === 1 ? '' : 's'}` }, `🔗 ${t.links.length}`) : null,
+    t.links.length ? el('span', { class: 'tag', title: `${t.links.length} link${t.links.length === 1 ? '' : 's'}` }, icon('link'), String(t.links.length)) : null,
   ];
 }
 function miniProgress(id) {
@@ -1217,7 +1383,8 @@ function renderSection(section) {
         el('button', { 'aria-pressed': mode === m ? 'true' : 'false',
           onclick: () => { ui.viewMode[section] = m; saveUi(); render(); } }, icon(m), label))));
 
-  const parts = [hero];
+  const parts = [el('div', { class: 'seg tasks-seg only-phone', role: 'group', 'aria-label': 'Section' }, Object.entries(SECTIONS).map(([id, label]) =>
+    el('button', { 'aria-pressed': String(section === id), onclick: () => goTab(id) }, label))), hero];
   parts.push(quickAddForm(isInbox ? 'Capture a task…' : 'Add a main task…', title => addTask(title, section)));
   parts.push(mode === 'map' ? renderMap(section) : renderList(section));
   return parts;
@@ -1232,30 +1399,33 @@ function quickAddForm(placeholder, onAdd) {
 function focusQuickAdd() { const i = document.querySelector('#view .quick input'); if (i) i.focus(); }
 
 const FLOW_MAX = 8; // a longer branch starts at its first unfinished task and offers the rest behind a button
-const FLOW_ZOOMS = [0.5, 0.65, 0.8, 1, 1.2];
+const FLOW_ZOOMS = [0.5, 0.65, 0.8, 1, 1.2]; // the buttons; two fingers can stop anywhere from the first to FLOW_ZOOM_MAX
+const FLOW_ZOOM_MAX = 1.5;
+const flowZoomOf = z => (z >= FLOW_ZOOMS[0] && z <= FLOW_ZOOM_MAX ? z : 1);
 const FLOW_DIRS = { auto: 'Automatic', right: 'To the right', left: 'To the left', both: 'Left and right', down: 'Downward' };
 const flowLast = {};           // the layout each main task had, so it holds still while subtasks are being typed
+let flowFull = false;          // the flowchart covers the whole screen
 let flowRoom = 1000;           // width available for one main task, in unzoomed pixels
 function renderMap(section) {
   const roots = childrenOf(null, section);
-  if (!roots.length) return el('div', { class: 'card empty' }, el('span', { class: 'big' }, '🗺️'), 'No tasks yet. Add your first main task above, then branch it into subtasks.');
+  if (!roots.length) return el('div', { class: 'card empty' }, el('span', { class: 'big' }, icon('map')), 'No tasks yet. Add your first main task above, then branch it into subtasks.');
   if (flashId) flowKeep.add(flashId);
   const isBranch = t => addingUnder === t.id || childrenOf(t.id).length > 0;
   const branches = roots.filter(isBranch), solo = roots.filter(t => !isBranch(t));
-  const zoom = FLOW_ZOOMS.includes(ui.flowZoom) ? ui.flowZoom : 1;
-  const phone = window.innerWidth <= 640;
-  flowRoom = (phone ? window.innerWidth - 20 - 34 : Math.min(window.innerWidth - 48, 1360) - 58) / zoom;
+  const zoom = flowZoomOf(ui.flowZoom);
+  const room = window.innerWidth - sideWidth();
+  flowRoom = (flowFull ? window.innerWidth - 58 : isPhone() ? window.innerWidth - 20 - 34 : Math.min(room - 48, 1360) - 58) / zoom;
   const canvas = el('div', { class: 'flow-canvas', style: `zoom:${zoom}` },
     branches.length ? el('ul', {}, branches.map(t => flowNode(t, 0))) : null,
     solo.length && branches.length ? el('div', { class: 'period-title' }, 'No subtasks yet') : null,
     solo.length ? el('ul', { class: 'flow-solo' }, flowItems(solo, `solo:${section}`, 0)) : null);
   const scroller = el('div', { class: 'flow-scroll', tabindex: 0, role: 'region', 'aria-label': `${SECTIONS[section]} flowchart` }, canvas);
-  dragToPan(scroller);
+  dragToPan(scroller); pinchToZoom(scroller, canvas);
 
   const parents = visibleTasks(section).filter(t => childrenOf(t.id).length);
   const allClosed = parents.length > 0 && parents.every(t => ui.collapsed[t.id]);
   const zoomBtn = (dir, sign, label) => {
-    const next = FLOW_ZOOMS[FLOW_ZOOMS.indexOf(zoom) + dir];
+    const next = dir > 0 ? FLOW_ZOOMS.find(z => z > zoom + .01) : FLOW_ZOOMS.findLast(z => z < zoom - .01);
     return el('button', { class: 'btn small', 'aria-label': label, title: label, disabled: !next, onclick: () => { ui.flowZoom = next; saveUi(); render(); } }, sign);
   };
   const bar = el('div', { class: 'flow-bar' },
@@ -1267,13 +1437,14 @@ function renderMap(section) {
     branches.length ? el('select', { 'aria-label': 'Direction of every branch', title: 'Where subtasks go',
       onchange: e => { ui.flowDir = e.target.value; for (const t of visibleTasks(section)) delete ui.flowDirs[t.id]; saveUi(); render(); } }, options(FLOW_DIRS, ui.flowDir)) : null,
     el('span', { class: 'row', style: 'gap:4px' }, zoomBtn(-1, '−', 'Zoom out'),
-      el('span', { class: 'pct', style: 'text-align:center;min-width:42px' }, `${Math.round(zoom * 100)}%`), zoomBtn(1, '+', 'Zoom in')));
-  return el('div', { class: 'flow' }, el('div', { class: 'flow-panel' }, bar, scroller));
+      el('span', { class: 'pct', style: 'text-align:center;min-width:42px' }, `${Math.round(zoom * 100)}%`), zoomBtn(1, '+', 'Zoom in')),
+    el('button', { class: 'btn small', 'aria-pressed': String(flowFull), onclick: () => { flowFull = !flowFull; render(); } }, icon(flowFull ? 'close' : 'full'), flowFull ? 'Exit' : 'Full screen'));
+  return el('div', { class: `flow${flowFull ? ' full' : ''}` }, el('div', { class: 'flow-panel' }, bar, scroller));
 }
 // How a main task's subtasks are placed: right, left, both, row (side by side below) or hang (stacked below).
 // Automatic takes the lowest drawing that fits the width. Closed branches count as open, so closing one moves nothing.
 function flowLayout(t) {
-  const phone = window.innerWidth <= 640, fw = phone ? 196 : 236, gx = phone ? 40 : 52, hang = 48, gap = 20;
+  const phone = isPhone(), fw = phone ? 196 : 236, gx = phone ? 40 : 52, hang = 48, gap = 20;
   const measure = x => {
     const kids = childrenOf(x.id).slice(0, FLOW_MAX + 1).map(measure);
     return { kids, deep: kids.length ? 1 + Math.max(...kids.map(k => k.deep)) : 0,
@@ -1387,15 +1558,35 @@ function dragToPan(box) {
   box.addEventListener('pointerdown', e => {
     if (e.pointerType !== 'mouse' || e.button || e.target.closest('.flow-box, .flow-add, .flow-more')
       || e.clientY > box.getBoundingClientRect().top + box.clientHeight) return; // the scrollbar works as usual
-    start = { x: e.clientX, y: e.clientY, left: box.scrollLeft, top: window.scrollY };
+    start = { x: e.clientX, y: e.clientY, left: box.scrollLeft, top: flowFull ? box.scrollTop : window.scrollY };
     box.setPointerCapture(e.pointerId); box.classList.add('panning');
   });
   box.addEventListener('pointermove', e => {
     if (!start) return;
     box.scrollLeft = start.left - (e.clientX - start.x);
-    window.scrollTo(0, start.top - (e.clientY - start.y));
+    const top = start.top - (e.clientY - start.y);
+    if (flowFull) box.scrollTop = top; else window.scrollTo(0, top);
   });
   for (const ev of ['pointerup', 'pointercancel']) box.addEventListener(ev, () => { start = null; box.classList.remove('panning'); });
+}
+// Two fingers zoom the flowchart around the point between them. The branches are laid out again when they lift.
+function pinchToZoom(box, canvas) {
+  let last = 0, zoom = 0;
+  const gap = ([a, b]) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  box.addEventListener('touchstart', e => { if (e.touches.length === 2) { last = gap(e.touches); zoom = flowZoomOf(ui.flowZoom); } }, { passive: true });
+  box.addEventListener('touchmove', e => {
+    if (!last || e.touches.length !== 2) return;
+    if (e.cancelable) e.preventDefault();
+    const now = gap(e.touches), next = Math.min(FLOW_ZOOM_MAX, Math.max(FLOW_ZOOMS[0], zoom * now / last)), by = next / zoom;
+    const x = (e.touches[0].clientX + e.touches[1].clientX) / 2 - box.getBoundingClientRect().left;
+    const down = ((e.touches[0].clientY + e.touches[1].clientY) / 2 - canvas.getBoundingClientRect().top) * (by - 1);
+    canvas.style.zoom = next;
+    box.scrollLeft = (box.scrollLeft + x) * by - x;
+    if (flowFull) box.scrollTop += down; else window.scrollBy(0, down);
+    last = now; zoom = next;
+  }, { passive: false });
+  const end = () => { if (last) { last = 0; ui.flowZoom = Math.round(zoom * 100) / 100; saveUi(); render(); } };
+  box.addEventListener('touchend', end); box.addEventListener('touchcancel', end);
 }
 function inlineAdd(parent) {
   const input = el('input', { type: 'text', placeholder: 'Subtask… (Enter to add, Esc to close)', maxlength: 500,
@@ -1412,7 +1603,7 @@ function inlineAdd(parent) {
 // Every task from every section, opened from the counts on Today and Progress.
 function renderAllTasks() {
   return [el('div', { class: 'row', style: 'margin-bottom:12px' },
-    el('button', { class: 'btn small', onclick: () => goTab(ui.tasksFrom) }, `‹ ${TABS.find(([id]) => id === ui.tasksFrom)[1]}`),
+    el('button', { class: 'btn small', onclick: () => goTab(ui.tasksFrom) }, `‹ ${TAB_NAMES[ui.tasksFrom] || 'Today'}`),
     el('h2', {}, 'All tasks')), renderList(null)];
 }
 function renderList(section) { // null lists every section
@@ -1438,13 +1629,13 @@ function renderList(section) { // null lists every section
     el('span', { class: 'muted small' }, `${tasks.length} task${tasks.length === 1 ? '' : 's'}`));
   const card = el('div', { class: 'card list-card' });
   if (f.status === 'next') card.append(el('div', { class: 'muted small', style: 'padding:8px 8px 4px' }, 'Next actions: unfinished tasks with no subtasks left to do that are not blocked or waiting on anyone.'));
-  if (!tasks.length) card.append(el('div', { class: 'empty' }, el('span', { class: 'big' }, isInbox ? '📥' : '✨'), isInbox && f.status === 'open' ? 'Inbox zero. Nice!' : 'Nothing matches these filters.'));
+  if (!tasks.length) card.append(el('div', { class: 'empty' }, el('span', { class: 'big' }, icon(isInbox ? 'inbox' : 'search')), isInbox && f.status === 'open' ? 'Inbox zero. Nice!' : 'Nothing matches these filters.'));
   for (const t of tasks) card.append(listRow(t, isInbox, !section));
   return el('div', {}, filters, card);
 }
 function listRow(t, withMove, showSection, extra) {
   const path = pathText(t);
-  return el('div', { class: `list-row${t.status === 'done' ? ' is-done' : ''}${flashId === t.id ? ' flash' : ''}` },
+  return el('div', { class: `list-row${t.status === 'done' ? ' is-done' : ''}${flashId === t.id ? ' flash' : ''}`, 'data-task': t.id },
     doneBox(t),
     el('span', { class: `pri pri-${t.priority}`, title: `${PRIORITIES[t.priority]} priority` }),
     el('div', { class: 'grow' },
@@ -1487,8 +1678,10 @@ function openTaskEditor(id) {
     waitingOn: el('input', { type: 'text', value: t.waitingOn, placeholder: 'Who or what are you waiting on?' }),
     followUpDate: el('input', { type: 'date', value: t.followUpDate || '' }),
     focus: el('input', { type: 'checkbox', checked: t.focusDate === todayKey() }),
+    favorite: el('input', { type: 'checkbox', checked: t.favorite === true }),
     links: linksInput(t.links),
   };
+  noteRecent(t);
   f.notes.value = t.notes;
   const meeting = t.meetingId ? state.eventsById[t.meetingId] : null;
   const excluded = new Set([t.id, ...descendantsOf(t.id).map(d => d.id)]);
@@ -1519,6 +1712,7 @@ function openTaskEditor(id) {
     const othersFocused = focusTasks().filter(x => x.id !== t.id).length;
     if (f.focus.checked && fresh.focusDate !== todayKey() && othersFocused >= TOP_N) toast(`Already ${TOP_N} top tasks today, so this one was not added.`);
     changes.focusDate = f.focus.checked && (fresh.focusDate === todayKey() || othersFocused < TOP_N) ? todayKey() : (f.focus.checked ? fresh.focusDate : null);
+    if (f.favorite.checked !== (fresh.favorite === true)) changes.favorite = f.favorite.checked;
     let updated = { ...fresh, ...changes,
       completedAt: changes.status === 'done' ? (fresh.completedAt || nowIso()) : null };
     if (section !== fresh.section || parentId !== fresh.parentId) {
@@ -1536,6 +1730,7 @@ function openTaskEditor(id) {
     field('Blocked by', f.blockedBy),
     el('div', { class: 'two' }, field('Waiting on', f.waitingOn), field('Follow-up date', f.followUpDate)),
     el('label', { class: 'row', style: 'margin:-4px 0 14px' }, f.focus, `One of today's top ${TOP_N}`),
+    isProject(t) ? el('label', { class: 'row', style: 'margin:-4px 0 14px' }, f.favorite, 'Favourite project, shown in the menu') : null,
     field('Notes', f.notes),
     field('Links', f.links), linkList(t.links),
     meeting ? el('p', { class: 'small' }, 'From meeting: ',
@@ -1594,13 +1789,13 @@ function renderRoutines() {
   const p = { done: doneCount, total: due.length };
   const todayCard = el('div', { class: 'card' },
     el('div', { class: 'row', style: 'gap:16px' }, ring(pctOf(p)),
-      el('div', { class: 'grow' }, el('h3', { style: 'margin:0' }, due.length && doneCount === due.length ? 'All done for today 🎉' : `${doneCount} of ${due.length} done today`),
+      el('div', { class: 'grow' }, el('h3', { style: 'margin:0' }, due.length && doneCount === due.length ? 'All done for today' : `${doneCount} of ${due.length} done today`),
         el('div', { class: 'muted small' }, 'Resets every day. Missed days never pile up.'))));
-  if (!due.length) todayCard.append(el('div', { class: 'empty' }, el('span', { class: 'big' }, routines.length ? '🌿' : '🔁'), routines.length ? 'Nothing scheduled today. Enjoy!' : 'No routines yet. Add one below.'));
+  if (!due.length) todayCard.append(el('div', { class: 'empty' }, el('span', { class: 'big' }, icon('routines')), routines.length ? 'Nothing scheduled today. Enjoy!' : 'No routines yet. Add one below.'));
   for (const [period, label] of Object.entries(PERIODS)) {
     const items = due.filter(r => r.period === period);
     if (!items.length) continue;
-    todayCard.append(el('div', { class: 'period-title' }, { morning: '🌅', work: '💼', evening: '🌙' }[period], label));
+    todayCard.append(el('div', { class: 'period-title' }, icon({ morning: 'sunrise', work: 'work', evening: 'moonset' }[period]), label));
     for (const r of items) todayCard.append(routineTodayRow(r, k));
   }
 
@@ -1622,9 +1817,9 @@ function renderRoutines() {
     manage.append(el('div', { class: 'routine-row' },
       el('div', { class: 'grow' },
         el('button', { class: 'title-btn', style: 'padding:0', onclick: () => openRoutineEditor(r.id) }, r.title || 'Untitled'),
-        el('div', { class: 'path' }, [SECTIONS[r.section], PERIODS[r.period], frequencyText(r), r.reminderTime ? `⏰ ${r.reminderTime}` : null].filter(Boolean).join(' · '))),
+        el('div', { class: 'path' }, [SECTIONS[r.section], PERIODS[r.period], frequencyText(r), r.reminderTime ? `at ${r.reminderTime}` : null].filter(Boolean).join(' · '))),
       paused ? el('span', { class: 'tag warn' }, r.pausedTo ? `Paused until ${fmtDate(r.pausedTo)}` : 'Paused') : null,
-      el('span', { class: 'streak' }, streakOf(r) ? `🔥 ${streakOf(r)}` : ''),
+      el('span', { class: 'streak' }, streakOf(r) ? [icon('flame'), String(streakOf(r))] : null),
       el('button', { class: 'btn small', onclick: () => openRoutineEditor(r.id) }, 'Edit')));
   }
   return [head, el('div', { style: 'height:12px' }), todayCard, manage];
@@ -1637,8 +1832,8 @@ function routineTodayRow(r, k, withPeriod) {
       onchange: e => { if (e.target.checked) celebrate(e.target); setRoutineDay(r, k, e.target.checked ? 'done' : null); setTimeout(render, 180); } }),
     el('div', { class: 'grow' },
       el('button', { class: 'title-btn rt-title', style: 'padding:0', onclick: () => openRoutineEditor(r.id) }, r.title || 'Untitled'),
-      el('div', { class: 'path' }, [withPeriod ? PERIODS[r.period] : null, SECTIONS[r.section], r.reminderTime ? `⏰ ${r.reminderTime}` : null, h === 'skipped' ? 'Skipped today' : null].filter(Boolean).join(' · '))),
-    streak ? el('span', { class: 'streak', title: 'Current streak' }, `🔥 ${streak}`) : null,
+      el('div', { class: 'path' }, [withPeriod ? PERIODS[r.period] : null, SECTIONS[r.section], r.reminderTime ? `at ${r.reminderTime}` : null, h === 'skipped' ? 'Skipped today' : null].filter(Boolean).join(' · '))),
+    streak ? el('span', { class: 'streak', title: 'Current streak' }, icon('flame'), String(streak)) : null,
     h === 'done' ? null : el('button', { class: 'btn small', onclick: () => { setRoutineDay(r, k, h === 'skipped' ? null : 'skipped'); render(); } },
       h === 'skipped' ? 'Undo skip' : 'Skip'));
 }
@@ -1827,6 +2022,46 @@ function todayHint(t, listed) {
   const next = nextStepOf(t);
   return next && !listed.has(next.id) ? `Next step: ${next.title || 'Untitled'}` : null;
 }
+function changeDates(was, field, changes) {
+  // A task moved to another day is no longer one of today's top tasks.
+  upsertItem('tasksById', { ...was, ...changes, ...(field === 'dueDate' && changes.dueDate ? { focusDate: null } : {}) });
+  render();
+  toast(changes[field] ? `${field === 'dueDate' ? 'Moved to' : 'Follow up on'} ${fmtDate(changes[field])}` : 'Saved', { label: 'Undo', fn: () => {
+    const now = getTask(was.id);
+    if (now) upsertItem('tasksById', { ...now, dueDate: was.dueDate, focusDate: was.focusDate, waitingOn: was.waitingOn, followUpDate: was.followUpDate });
+    render();
+  } });
+}
+/* Swipes on task rows, on touch screens only */
+const SWIPE_AT = 80; // pixels
+let swipe = null;
+const viewBox = document.getElementById('view');
+viewBox.addEventListener('touchstart', e => {
+  const row = e.touches.length === 1 && !e.target.closest('select, input[type=text]') && e.target.closest('.list-row[data-task]');
+  swipe = row ? { row, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, on: false } : null;
+}, { passive: true });
+viewBox.addEventListener('touchmove', e => {
+  if (!swipe) return;
+  const dx = e.touches[0].clientX - swipe.x, dy = e.touches[0].clientY - swipe.y, { row } = swipe;
+  if (e.touches.length > 1 || (!swipe.on && Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx))) { endSwipe(false); return; }
+  if (!swipe.on && Math.abs(dx) < 12) return;
+  swipe.on = true;
+  swipe.dx = row.classList.contains('is-done') ? Math.max(0, dx) : dx;
+  row.classList.add('swiping'); row.classList.toggle('armed', Math.abs(swipe.dx) >= SWIPE_AT);
+  row.style.transform = `translateX(${swipe.dx}px)`;
+}, { passive: true });
+function endSwipe(act) {
+  if (!swipe) return;
+  const { row, dx, on } = swipe, t = getTask(row.dataset.task);
+  swipe = null;
+  row.classList.remove('swiping', 'armed'); row.style.transform = '';
+  if (!act || !on || !t || Math.abs(dx) < SWIPE_AT) return;
+  if (!ui.swiped) { ui.swiped = true; saveUi(); }
+  if (dx > 0) { changeStatus(t, t.status === 'done' ? 'todo' : 'done'); render(); }
+  else changeDates(t, 'dueDate', { dueDate: addDays(todayKey(), 1) });
+}
+viewBox.addEventListener('touchend', () => endSwipe(true));
+viewBox.addEventListener('touchcancel', () => endSwipe(false));
 // A small menu that moves one of a task's dates. extra maps more choices to what they change (null opens the editor).
 function dateMenu(t, label, field, extra) {
   const k = todayKey();
@@ -1835,14 +2070,7 @@ function dateMenu(t, label, field, extra) {
     const v = e.target.value, was = getTask(t.id);
     const changes = days[v] ? { [field]: addDays(k, Number(v)) } : extra[v];
     if (!changes) { render(); openTaskEditor(t.id); return; }
-    // A task moved to another day is no longer one of today's top tasks.
-    upsertItem('tasksById', { ...was, ...changes, ...(field === 'dueDate' && changes.dueDate ? { focusDate: null } : {}) });
-    render();
-    toast(changes[field] ? `${field === 'dueDate' ? 'Moved to' : 'Follow up on'} ${fmtDate(changes[field])}` : 'Saved', { label: 'Undo', fn: () => {
-      const now = getTask(t.id);
-      if (now) upsertItem('tasksById', { ...now, dueDate: was.dueDate, focusDate: was.focusDate, waitingOn: was.waitingOn, followUpDate: was.followUpDate });
-      render();
-    } });
+    changeDates(was, field, changes);
   } }, el('option', { value: '', selected: true, disabled: true, hidden: true }, label), options(days), options(Object.fromEntries(Object.keys(extra).map(x => [x, x]))));
 }
 function starButton(t) {
@@ -1859,6 +2087,52 @@ function todayRow(t, listed) {
   if (menus.length) row.classList.add('detailed');
   row.querySelector('.meta').before(starButton(t));
   return row;
+}
+// One task to work on now: what you already started, then your top 3, then what is overdue or due, then a suggestion.
+const focusSkipped = new Set(); // "Something else" passes over a task until the page is reloaded
+function currentFocus(open, listed, suggested) {
+  const canDo = t => t.status !== 'stuck' && !t.blockedBy && !t.waitingOn, isTop = TODAY_FILTERS.top[1];
+  const ready = listed.filter(canDo), started = rankTasks(open.filter(t => t.status === 'doing' && canDo(t) && (listed.includes(t) || isNextAction(t))));
+  const order = [...new Set([...started.filter(isTop), ...started, ...ready.filter(isTop), ...ready, ...suggested])];
+  if (order.length && order.every(t => focusSkipped.has(t.id))) focusSkipped.clear();
+  return { task: order.find(t => !focusSkipped.has(t.id)) || null, choices: order.length };
+}
+function focusCard(t, choices, listed) {
+  const why = t.status === 'doing' ? 'You already started this' : t.focusDate === todayKey() ? `One of your top ${TOP_N}`
+    : isOverdue(t) ? 'Overdue' : t.dueDate === todayKey() ? 'Due today' : 'Suggested, nothing more urgent is ready';
+  const path = [SECTIONS[t.section], pathText(t)].filter(Boolean).join(' › '), hint = todayHint(t, listed);
+  return el('div', { class: 'card focus-card' },
+    el('div', { class: 'row spread', style: 'flex-wrap:nowrap' }, el('span', { class: 'eyebrow' }, `Current focus · ${why}`), starButton(t)),
+    el('button', { class: 'title-btn', onclick: () => openTaskEditor(t.id) }, t.title || 'Untitled'),
+    el('div', { class: 'path' }, path), hint ? el('div', { class: 'hint' }, hint) : null,
+    el('div', { class: 'meta' }, el('span', { class: `pri pri-${t.priority}`, title: `${PRIORITIES[t.priority]} priority` }), taskTags(t), childrenOf(t.id).length ? miniProgress(t.id) : null, statusSelect(t)),
+    el('div', { class: 'row' },
+      t.status === 'doing' ? null : el('button', { class: 'btn primary', onclick: () => { changeStatus(t, 'doing'); render(); } }, 'Start'),
+      el('button', { class: `btn${t.status === 'doing' ? ' primary' : ''}`, onclick: e => { celebrate(e.currentTarget); changeStatus(t, 'done'); setTimeout(render, 180); } }, icon('check'), 'Complete'),
+      choices > 1 ? el('button', { class: 'btn', onclick: () => { focusSkipped.add(t.id); render(); } }, 'Something else') : null));
+}
+function miniCalendar(k) {
+  const [y, m] = k.split('-').map(Number);
+  const open = key => { ui.calDay = key; ui.calMonth = key.slice(0, 7); goTab('calendar'); };
+  const grid = el('div', { class: 'mini-cal' }, ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(d => el('div', { class: 'dow' }, d)));
+  for (let i = 0; i < (new Date(y, m - 1, 1).getDay() + 6) % 7; i++) grid.append(el('div'));
+  for (let d = 1; d <= new Date(y, m, 0).getDate(); d++) {
+    const key = dateKey(new Date(y, m - 1, d)), due = deadlinesOn(key).length, evs = eventsOn(key).filter(e => e.kind !== 'work').length;
+    const what = [due ? `${due} due` : null, evs ? `${evs} event${evs === 1 ? '' : 's'}` : null].filter(Boolean).join(', ');
+    grid.append(el('button', { class: key === k ? 'today' : null, title: what || null, 'aria-label': `${fmtLong(key)}${what ? `: ${what}` : ''}`, onclick: () => open(key) },
+      String(d), what ? el('i', { class: due ? 'k-due' : null }) : null));
+  }
+  return el('div', { class: 'card mini-card' }, el('h3', { class: 'ih', style: 'margin:0' }, icon('calendar'), parseKey(k).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })), grid);
+}
+function quickNoteCard() {
+  const notes = liveNotes().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 2);
+  return el('div', { class: 'card' }, el('h3', { class: 'ih' }, icon('notes'), 'Quick note'),
+    quickAddForm('Write a note…', text => {
+      if (!text.trim()) return null;
+      const n = upsertItem('notesById', newNote({ title: text.trim() }));
+      toast('Saved in Notes', { label: 'Open', fn: () => openNoteEditor(n.id) });
+      return n;
+    }), notes.map(n => el('button', { class: 'note-line small', onclick: () => openNoteEditor(n.id) }, n.title || 'Untitled')));
 }
 function renderToday() {
   const k = todayKey();
@@ -1880,51 +2154,61 @@ function renderToday() {
   const doneToday = [...new Set([...plannedDone, ...focusTasks().filter(t => t.status === 'done')])];
   const today = { done: routinesDone + plannedDone.length, total: routinesDone + routinesLeft + planned.length };
 
-  const hero = el('div', { class: 'card hero' },
+  const meetings = evs.filter(e => e.kind === 'meeting').length;
+  const hero = el('div', { class: 'card hero overview' },
     today.total ? ring(pctOf(today)) : ring(0, '–'),
     el('div', { class: 'grow' },
       el('div', { class: 'hello' }, `${hello} · ${fmtLong(k)}`),
       el('h2', {}, 'Today'),
-      el('div', { class: 'chips' },
-        countChip(evs.filter(e => e.kind === 'meeting').length, 'meetings', 'doing', () => jumpTo('.today-schedule')),
-        countChip(routinesLeft, 'routines left', 'todo', () => jumpTo('.today-routines')),
-        dueToday.length ? countChip(dueToday.length, 'due today', 'todo', () => showToday('due')) : null,
-        overdue.length ? countChip(overdue.length, 'overdue', 'danger', () => showToday('overdue')) : null,
-        followUps.length ? countChip(followUps.length, followUps.length === 1 ? 'follow-up' : 'follow-ups', 'stuck', () => showToday('follow')) : null,
-        doneToday.length ? countChip(doneToday.length, doneToday.length === 1 ? 'task done' : 'tasks done', 'done', () => jumpTo('.today-done')) : null,
-        clashes.size ? countChip(clashes.size, 'in a clash', 'stuck', () => jumpTo('.today-schedule')) : null),
-      el('div', { class: 'muted small', style: 'margin-top:8px' }, today.total
-        ? `${today.done} of ${today.total} done, counting today's routines and tasks due today or overdue.` : 'No routines or tasks are due today.')));
-  const overallCard = el('div', { class: 'card' }, el('h3', {}, 'All tasks'),
-    barRow('Overall, without routines', tasksProgress()), statusChips());
+      el('div', { class: 'muted small' }, today.total
+        ? `${today.done} of ${today.total} done, counting today's routines and tasks due today or overdue.` : 'No routines or tasks are due today.')),
+    el('div', { class: 'chips' },
+      meetings ? countChip(meetings, meetings === 1 ? 'meeting' : 'meetings', 'doing', () => jumpTo('.today-schedule')) : null,
+      routinesLeft ? countChip(routinesLeft, routinesLeft === 1 ? 'routine left' : 'routines left', 'todo', () => jumpTo('.today-routines')) : null,
+      dueToday.length ? countChip(dueToday.length, 'due today', 'todo', () => showToday('due')) : null,
+      overdue.length ? countChip(overdue.length, 'overdue', 'danger', () => showToday('overdue')) : null,
+      followUps.length ? countChip(followUps.length, followUps.length === 1 ? 'follow-up' : 'follow-ups', 'stuck', () => showToday('follow')) : null,
+      doneToday.length ? countChip(doneToday.length, doneToday.length === 1 ? 'task done' : 'tasks done', 'done', () => jumpTo('.today-done')) : null,
+      clashes.size ? countChip(clashes.size, 'in a clash', 'stuck', () => jumpTo('.today-schedule')) : null));
+  const all = tasksProgress();
+  const overallCard = el('details', { class: 'card', open: ui.statsOpen, ontoggle: e => { ui.statsOpen = e.currentTarget.open; saveUi(); } },
+    el('summary', {}, 'All tasks ', el('span', { class: 'muted small' }, `· ${tasksDoneText()}`)),
+    barRow('Overall, without routines', all), statusChips());
 
   // Today's tasks: the top 3 first, then what is overdue, due or needs a follow-up, then suggestions
   const picked = focusTasks().length;
   if (todayFilter !== 'all' && !matching(todayFilter).length) todayFilter = 'all';
-  const taskCard = el('div', { class: 'card today-tasks' }, el('h3', {}, `✅ Tasks for today${listed.length ? ` · ${listed.length}` : ''}`));
+  const named = new Set(listed.map(t => (nextStepOf(t) || {}).id)); // already there as somebody's next step
+  const pool = rankTasks(nextActions().filter(t => !listedIds.has(t.id) && !named.has(t.id) && t.section !== 'inbox'));
+  const { task: focus, choices } = currentFocus(open, listed, pool.slice(0, 5));
+  const shownIds = new Set(focus ? [...listedIds, focus.id] : listedIds);
+  const rest = listed.filter(t => t !== focus); // the focus has its own card, so it is not repeated below it
+  const taskCard = el('div', { class: 'card today-tasks' }, el('h3', { class: 'ih' }, icon('tasks'),
+    `${rest.length < listed.length ? 'Also today' : 'Tasks for today'}${rest.length ? ` · ${rest.length}` : ''}`));
   if (listed.length > 1) taskCard.append(el('div', { class: 'today-filter', role: 'group', 'aria-label': 'Show' },
-    [['all', 'All', listed.length], ...Object.entries(TODAY_FILTERS).map(([id, [label]]) => [id, label, matching(id).length])].filter(([, , n]) => n)
-      .map(([id, label, n]) => el('button', { type: 'button', 'aria-pressed': String(todayFilter === id), onclick: () => { todayFilter = id; todayAll = false; render(); } }, label, el('b', {}, String(n))))));
+    [['all', 'All', ''], ...Object.entries(TODAY_FILTERS).map(([id, [label]]) => [id, label, matching(id).length])].filter(([, , n]) => n !== 0)
+      .map(([id, label, n]) => el('button', { type: 'button', 'aria-pressed': String(todayFilter === id), onclick: () => { todayFilter = id; todayAll = false; render(); } }, label, n ? el('b', {}, String(n)) : null))));
   const addRows = (label, tasks, max = Infinity) => {
     if (!tasks.length) return;
     if (label) taskCard.append(el('div', { class: 'period-title' }, label));
-    for (const t of tasks.slice(0, max)) taskCard.append(todayRow(t, listedIds));
+    for (const t of tasks.slice(0, max)) taskCard.append(todayRow(t, shownIds));
     if (tasks.length > max) taskCard.append(el('button', { class: 'btn small', style: 'margin:8px', onclick: () => { todayAll = true; render(); } }, `Show ${tasks.length - max} more`));
   };
   let suggestions = [];
   if (todayFilter !== 'all') addRows('', matching(todayFilter), todayAll ? Infinity : TODAY_MAX);
   else {
-    addRows(`⭐ Top ${TOP_N}`, listed.filter(isTop));
-    if (!picked) taskCard.append(el('div', { class: 'muted small' }, `Pick up to ${TOP_N} tasks that would make today a good day. Tap a star to pick one.`));
-    addRows('⚠️ Needs attention', listed.filter(t => !isTop(t)), todayAll ? Infinity : TODAY_MAX);
-    const named = new Set(listed.map(t => (nextStepOf(t) || {}).id)); // already there as somebody's next step
-    if (picked < TOP_N) suggestions = rankTasks(nextActions().filter(t => !listedIds.has(t.id) && !named.has(t.id) && t.section !== 'inbox')).slice(0, 5);
-    addRows('Suggested next actions', suggestions);
+    addRows(`Top ${TOP_N}`, rest.filter(isTop));
+    if (!picked) taskCard.append(el('div', { class: 'muted small', style: 'margin-top:6px' }, `Pick up to ${TOP_N} tasks that would make today a good day. Tap a star to pick one.`));
+    addRows('Needs attention', rest.filter(t => !isTop(t)), todayAll ? Infinity : TODAY_MAX);
+    if (!rest.length) taskCard.append(el('div', { class: 'muted small', style: 'margin-top:6px' }, focus && listedIds.has(focus.id) ? 'Nothing else is due or needs a follow-up today.' : 'Nothing is due, overdue or needs a follow-up today.'));
+    if (picked < TOP_N) suggestions = pool.filter(t => t !== focus).slice(0, 5);
   }
+  if (isPhone() && !ui.swiped && rest.length) taskCard.append(el('div', { class: 'muted small', style: 'margin-top:10px' }, 'Swipe a task right to complete it, or left to move it to tomorrow.'));
+  const suggestCard = suggestions.length ? el('div', { class: 'card' }, el('h3', { class: 'ih' }, icon('problems'), 'Suggested next actions'), suggestions.map(t => todayRow(t, shownIds))) : null;
 
   // Schedule
   const schedCard = el('div', { class: 'card today-schedule' },
-    el('div', { class: 'row spread' }, el('h3', { style: 'margin:0' }, '📅 Schedule'),
+    el('div', { class: 'row spread' }, el('h3', { class: 'ih', style: 'margin:0' }, icon('upcoming'), 'Schedule'),
       el('div', { class: 'row' },
         el('button', { class: 'btn small', onclick: () => openEventEditor(null, k) }, icon('plus'), 'Event'),
         el('button', { class: 'btn small', onclick: () => { ui.calDay = k; ui.calMonth = k.slice(0, 7); goTab('calendar'); } }, 'Calendar'))));
@@ -1933,25 +2217,72 @@ function renderToday() {
 
   // Routines
   const routCard = el('div', { class: 'card today-routines' },
-    el('div', { class: 'row spread' }, el('h3', { style: 'margin:0' }, `🔁 Routines · ${routinesDone}/${routines.length}`),
+    el('div', { class: 'row spread' }, el('h3', { class: 'ih', style: 'margin:0' }, icon('routines'), `Routines · ${routinesDone}/${routines.length}`),
       el('button', { class: 'btn small', onclick: () => goTab('routines') }, 'All routines')));
   if (!routines.length) routCard.append(el('div', { class: 'muted small', style: 'margin-top:8px' }, 'No routines scheduled today.'));
   for (const r of routines) routCard.append(routineTodayRow(r, k, true));
 
-  const out = [hero, el('div', { style: 'height:16px' }), overallCard, taskCard, schedCard, routCard];
-  if (doneToday.length) out.push(el('div', { class: 'card today-done' }, el('h3', {}, '🎉 Done today'),
+  const later = [suggestCard];
+  if (doneToday.length) later.push(el('div', { class: 'card today-done' }, el('h3', { class: 'ih' }, icon('check'), 'Done today'),
     el('div', { class: 'muted small' }, `Tasks that were due today, overdue or in your top ${TOP_N}.`),
     doneToday.map(t => { const row = listRow(t, false, true); if (isTop(t)) row.querySelector('.meta').before(starButton(t)); return row; })));
-  const shown = new Set([...listed, ...suggestions].map(t => t.id)); // those carry a Stale badge instead
+  const shown = new Set([...shownIds, ...suggestions.map(t => t.id)]); // those carry a Stale badge instead
   const stale = open.filter(t => isStale(t) && !shown.has(t.id) && !childrenOf(t.id).length).sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
   if (stale.length) {
-    const staleCard = el('div', { class: 'card' }, el('h3', {}, `🕸️ Going stale`),
+    const staleCard = el('div', { class: 'card' }, el('h3', { class: 'ih' }, icon('upcoming'), 'Going stale'),
       el('div', { class: 'muted small' }, `Open tasks nobody has touched in ${STALE_DAYS}+ days. Do, reschedule or delete them.`));
     for (const t of stale.slice(0, 5)) staleCard.append(listRow(t, false, true));
     if (stale.length > 5) staleCard.append(el('div', { class: 'muted small', style: 'padding:6px 8px' }, `and ${stale.length - 5} more`));
-    out.push(staleCard);
+    later.push(staleCard);
   }
+  later.push(overallCard);
+  return el('div', { class: 'today' }, hero, el('div', { class: 'today-cols' },
+    el('div', { class: 't-now' }, focus ? focusCard(focus, choices, shownIds) : null, taskCard),
+    el('div', { class: 't-aside' }, schedCard, miniCalendar(k), routCard, quickNoteCard()),
+    el('div', { class: 't-later' }, later)));
+}
+
+/* ---------- Upcoming view: the days after today that have something on them ---------- */
+const UPCOMING_STEP = 14;
+let upcomingDays = UPCOMING_STEP; // until the page is reloaded
+function renderUpcoming() {
+  const k = todayKey(), last = addDays(k, upcomingDays), out = [el('h2', { style: 'margin-bottom:12px' }, 'Upcoming')];
+  for (let i = 1; i <= upcomingDays; i++) {
+    const key = addDays(k, i), evs = eventsOn(key), clashes = clashesOn(key, evs), tasks = [...new Set([...deadlinesOn(key), ...followUpsOn(key)])];
+    if (!evs.length && !tasks.length) continue;
+    out.push(el('div', { class: 'card' }, el('h3', {}, i === 1 ? `Tomorrow · ${fmtLong(key)}` : fmtLong(key)),
+      evs.map(e => eventRow(e, clashes)), rankTasks(tasks).map(t => listRow(t, false, true))));
+  }
+  if (out.length === 1) out.push(el('div', { class: 'card empty' }, el('span', { class: 'big' }, icon('upcoming')), `Nothing planned for the next ${upcomingDays} days.`));
+  const more = visibleTasks().filter(t => t.status !== 'done' && t.dueDate && t.dueDate > last).length;
+  out.push(el('div', { class: 'row' }, el('button', { class: 'btn', onclick: () => { upcomingDays += UPCOMING_STEP; render(); } }, `Show ${UPCOMING_STEP} more days`),
+    el('span', { class: 'muted small' }, `Shown until ${fmtDate(last)}.${more ? ` ${more} task${more === 1 ? ' is' : 's are'} due later.` : ''}`)));
   return out;
+}
+
+/* ---------- Settings view (kept on this device) ---------- */
+const autoCompleteCard = () => el('div', { class: 'card' }, el('h3', {}, 'When all subtasks are done'),
+  el('label', { class: 'row' }, el('input', { type: 'checkbox', checked: ui.autoComplete, onchange: e => { ui.autoComplete = e.target.checked; saveUi(); } }),
+    'Complete the main task automatically'),
+  el('p', { class: 'small muted', style: 'margin:8px 0 0' }, 'When this is off, the task is marked "Ready to complete", so you can check it before you close it. This setting is for this device.'));
+function renderSettings() {
+  const seg = (key, label, choices) => el('div', { class: 'bar-row' }, el('span', { class: 'label' }, label),
+    el('div', { class: 'seg', role: 'group', 'aria-label': label }, Object.entries(choices).map(([v, l]) =>
+      el('button', { 'aria-pressed': String(ui[key] === v), onclick: () => { ui[key] = v; saveUi(); applyTheme(); render(); } }, l))));
+  const move = (group, i, by) => {
+    const ids = navItems(group); [ids[i], ids[i + by]] = [ids[i + by], ids[i]];
+    ui.navOrder = { ...ui.navOrder, [group]: ids }; saveUi(); render();
+  };
+  return [el('h2', { style: 'margin-bottom:4px' }, 'Settings'), el('p', { class: 'muted small', style: 'margin:0 0 12px' }, 'These settings are for this device.'),
+    el('div', { class: 'card' }, el('h3', {}, 'Appearance'), seg('theme', 'Theme', { auto: 'Automatic', light: 'Light', dark: 'Dark' }),
+      seg('density', 'Spacing', { compact: 'Compact', comfortable: 'Comfortable', spacious: 'Spacious' })),
+    autoCompleteCard(),
+    el('div', { class: 'card' }, el('div', { class: 'row spread' }, el('h3', { style: 'margin:0' }, 'Order of the menu'),
+      Object.keys(ui.navOrder).length ? el('button', { class: 'btn small', onclick: () => { ui.navOrder = {}; saveUi(); render(); } }, 'Reset') : null),
+      Object.keys(NAV_GROUPS).filter(g => NAV_GROUPS[g].length > 1).map(g => [el('div', { class: 'period-title' }, g), navItems(g).map((id, i, ids) =>
+        el('div', { class: 'order-row' }, icon(id), el('span', { class: 'grow' }, TAB_NAMES[id]),
+          el('button', { class: 'btn small', 'aria-label': `Move ${TAB_NAMES[id]} up`, disabled: i === 0, onclick: () => move(g, i, -1) }, '↑'),
+          el('button', { class: 'btn small', 'aria-label': `Move ${TAB_NAMES[id]} down`, disabled: i === ids.length - 1, onclick: () => move(g, i, 1) }, '↓')))]))];
 }
 
 /* ---------- Calendar view ---------- */
@@ -2000,7 +2331,7 @@ function renderCalendar() {
   const dayCard = el('div', { class: 'card' },
     el('div', { class: 'row spread' }, el('h3', { style: 'margin:0' }, fmtLong(sel)),
       el('button', { class: 'btn small', onclick: () => openEventEditor(null, sel) }, icon('plus'), 'Event on this day')));
-  if (!evs.length && !due.length && !fups.length) dayCard.append(el('div', { class: 'empty' }, el('span', { class: 'big' }, '🗓️'), 'Nothing planned for this day.'));
+  if (!evs.length && !due.length && !fups.length) dayCard.append(el('div', { class: 'empty' }, el('span', { class: 'big' }, icon('calendar')), 'Nothing planned for this day.'));
   for (const e of evs) dayCard.append(eventRow(e, clashes));
   if (due.length) { dayCard.append(el('div', { class: 'period-title' }, 'Deadlines')); for (const t of due) dayCard.append(listRow(t, false, true)); }
   if (fups.length) { dayCard.append(el('div', { class: 'period-title' }, 'Follow-ups')); for (const t of fups) dayCard.append(listRow(t, false, true)); }
@@ -2113,7 +2444,7 @@ function renderNotes() {
       setTimeout(() => openNoteEditor(n.id), 0);
       return n;
     })];
-  if (!notes.length) { out.push(el('div', { class: 'card empty' }, el('span', { class: 'big' }, '📝'), 'No notes yet. Notes are for anything that is not a task.')); return out; }
+  if (!notes.length) { out.push(el('div', { class: 'card empty' }, el('span', { class: 'big' }, icon('notes')), 'No notes yet. Notes are for anything that is not a task.')); return out; }
   out.push(el('div', { class: 'note-grid' }, notes.map(n => el('div', { class: 'card note-card' },
     el('div', { class: 'row', style: 'flex-wrap:nowrap' },
       el('button', { class: 'title-btn main grow', style: 'padding:0', onclick: () => openNoteEditor(n.id) }, n.title || 'Untitled'),
@@ -2149,14 +2480,11 @@ function openNoteEditor(id) {
 /* ---------- Problem log and solutions library ---------- */
 const liveLogs = () => Object.values(state.logsById).filter(l => !l.deletedAt);
 const isSolved = l => !!(l.whatWorked.trim() || l.tryFirst.trim());
-function renderProblems() {
-  const mode = ui.problemMode === 'library' ? 'library' : 'log';
-  const head = el('div', { class: 'row spread', style: 'margin-bottom:4px' },
-    el('h2', {}, 'Problem solving'),
-    el('div', { class: 'seg', role: 'group', 'aria-label': 'View' },
-      ...[['log', 'Log'], ['library', 'Solutions library']].map(([v, l]) =>
-        el('button', { 'aria-pressed': mode === v ? 'true' : 'false', onclick: () => { ui.problemMode = v; saveUi(); render(); } }, l))));
-  return mode === 'log' ? [head, ...renderLog()] : [head, ...renderLibrary()];
+function renderProblems(library) {
+  const head = el('div', { class: 'row spread', style: 'margin-bottom:4px' }, el('h2', {}, library ? 'Solutions' : 'Problems'),
+    el('div', { class: 'seg only-phone', role: 'group', 'aria-label': 'View' }, [['problems', 'Log'], ['solutions', 'Solutions']].map(([id, l]) =>
+      el('button', { 'aria-pressed': String(library === (id === 'solutions')), onclick: () => goTab(id) }, l))));
+  return library ? [head, ...renderLibrary()] : [head, ...renderLog()];
 }
 function renderLog() {
   const logs = liveLogs().sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
@@ -2167,7 +2495,7 @@ function renderLog() {
     return l;
   })];
   const card = el('div', { class: 'card list-card' });
-  if (!logs.length) card.append(el('div', { class: 'empty' }, el('span', { class: 'big' }, '🧩'),
+  if (!logs.length) card.append(el('div', { class: 'empty' }, el('span', { class: 'big' }, icon('problems')),
     'Log a problem, its cause, what you tried and what worked. Solved problems build your solutions library.'));
   for (const l of logs) {
     const task = l.taskId ? getTask(l.taskId) : null;
@@ -2193,7 +2521,7 @@ function renderLibrary() {
     el('button', { class: 'tag', 'aria-pressed': !tag ? 'true' : 'false', onclick: () => setTag(null) }, `All (${solved.length})`),
     Object.entries(tagCounts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([t, n]) =>
       el('button', { class: 'tag', 'aria-pressed': tag === t ? 'true' : 'false', onclick: () => setTag(t) }, `#${t} (${n})`))));
-  if (!list.length) { out.push(el('div', { class: 'card empty' }, el('span', { class: 'big' }, '📚'), 'No solutions yet. Fill in "What worked" on a logged problem to add it here.')); return out; }
+  if (!list.length) { out.push(el('div', { class: 'card empty' }, el('span', { class: 'big' }, icon('solutions')), 'No solutions yet. Fill in "What worked" on a logged problem to add it here.')); return out; }
   out.push(...list.map(l => solutionCard(l)));
   return out;
 }
@@ -2274,10 +2602,7 @@ function renderProgress() {
         readyToClose(t) ? taskTags(t)[0] : null))]
                    : el('div', { class: 'muted small' }, 'No main tasks yet.')));
   }
-  out.push(el('div', { class: 'card' }, el('h3', {}, 'When all subtasks are done'),
-    el('label', { class: 'row' }, el('input', { type: 'checkbox', checked: ui.autoComplete, onchange: e => { ui.autoComplete = e.target.checked; saveUi(); } }),
-      'Complete the main task automatically'),
-    el('p', { class: 'small muted', style: 'margin:8px 0 0' }, 'When this is off, the task is marked "Ready to complete", so you can check it before you close it. This setting is for this device.')));
+  out.push(autoCompleteCard());
   return out;
 }
 
@@ -2286,7 +2611,6 @@ function renderBin() {
   const deletedTasks = allTasks().filter(t => t.deletedAt && !(t.parentId && getTask(t.parentId) && getTask(t.parentId).deletedAt === t.deletedAt))
     .sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
   const deletedRoutines = allRoutines().filter(r => r.deletedAt).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
-  const archived = allTasks().filter(t => t.archivedAt && !t.deletedAt).sort((a, b) => b.archivedAt.localeCompare(a.archivedAt));
   const OTHER = [['eventsById', 'Event', x => x.title], ['notesById', 'Note', x => x.title], ['logsById', 'Problem', x => x.problem]];
   const deletedOther = OTHER.flatMap(([c, label, name]) => Object.values(state[c]).filter(x => x.deletedAt).map(x => ({ c, label, name: name(x), item: x })))
     .sort((a, b) => b.item.deletedAt.localeCompare(a.item.deletedAt));
@@ -2325,7 +2649,11 @@ function renderBin() {
       el('button', { class: 'btn small danger', onclick: () => { if (confirm(`Delete this ${d.label.toLowerCase()} forever?`)) { purgeItem(d.c, d.item.id); render(); } } }, 'Delete forever')));
   }
 
-  const archCard = el('div', { class: 'card' }, el('h3', {}, 'Archived tasks'));
+  return [el('h2', { style: 'margin-bottom:12px' }, 'Recycle bin'), binCard];
+}
+function renderArchive() {
+  const archived = allTasks().filter(t => t.archivedAt && !t.deletedAt).sort((a, b) => b.archivedAt.localeCompare(a.archivedAt));
+  const archCard = el('div', { class: 'card' });
   if (!archived.length) archCard.append(el('div', { class: 'muted small' }, 'Nothing archived. Use Archive in a task to put finished work away.'));
   for (const t of archived) {
     archCard.append(el('div', { class: 'list-row' },
@@ -2333,7 +2661,7 @@ function renderBin() {
         el('span', { class: 'path' }, [SECTIONS[t.section], pathText(t) || null, `archived ${new Date(t.archivedAt).toLocaleDateString()}`].filter(Boolean).join(' · '))),
       el('button', { class: 'btn small', onclick: () => { upsertItem('tasksById', { ...t, archivedAt: null }); render(); toast('Unarchived'); } }, 'Unarchive')));
   }
-  return [el('h2', { style: 'margin-bottom:12px' }, 'Recycle bin'), binCard, archCard];
+  return [el('h2', { style: 'margin-bottom:12px' }, 'Archive'), archCard];
 }
 
 /* ---------- Backup: export and import ---------- */
@@ -2755,6 +3083,9 @@ function cloudStatus() {
 }
 function renderCloudBtn() {
   const b = document.getElementById('cloudBtn'), s = cloudStatus();
+  const short = { ok: 'Saved in the cloud', busy: 'Saving…', bad: cloudNeedsSignIn() ? 'Not saved: sign in' : 'Not saved in the cloud' };
+  document.getElementById('sideFoot').replaceChildren(el('button', { class: 'nav', 'data-state': s && s[0], title: s ? s[1] : 'Not signed in to the cloud', onclick: cloudClick },
+    icon('cloud'), el('span', { class: 'lbl' }, s ? short[s[0]] : 'Only on this device')));
   b.hidden = !s;
   if (!s) return;
   b.dataset.state = s[0]; b.title = s[1]; b.setAttribute('aria-label', s[1]);
@@ -3221,7 +3552,7 @@ async function openGoogleSync() {
 }
 document.addEventListener('click', async e => {
   if (gTapFailed || gOpening || gSyncing || !gs.connected || !gs.auto || !e.isTrusted || !(window.google && google.accounts && google.accounts.oauth2) || navigator.onLine === false || hasToken()) return;
-  if (ui.tab === 'backup' || !e.target.closest || e.target.closest('#syncBtn, #cloudBtn, a[href]')) return; // these open their own windows
+  if (ui.tab === 'backup' || !e.target.closest || e.target.closest('#syncBtn, #cloudBtn, #sideFoot, a[href]')) return; // these open their own windows
   gTapFailed = true; // until it works
   await googleSync('tap');
   if (hasToken()) gTapFailed = false;
@@ -3336,7 +3667,10 @@ function render() {
     case 'today': content = renderToday(); break;
     case 'calendar': content = renderCalendar(); break;
     case 'notes': content = renderNotes(); break;
-    case 'problems': content = renderProblems(); break;
+    case 'problems': case 'solutions': content = renderProblems(ui.tab === 'solutions'); break;
+    case 'upcoming': content = renderUpcoming(); break;
+    case 'archive': content = renderArchive(); break;
+    case 'settings': content = renderSettings(); break;
     case 'inbox': case 'personal': case 'work': content = renderSection(ui.tab); break;
     case 'tasks': content = renderAllTasks(); break;
     case 'routines': content = renderRoutines(); break;
@@ -3347,10 +3681,11 @@ function render() {
   }
   const viewKey = search ? 'search' : ui.tab;
   const oldFlow = viewKey === lastView && view.querySelector('.flow-scroll');
-  const flowLeft = oldFlow ? oldFlow.scrollLeft : 0;
+  const flowLeft = oldFlow ? oldFlow.scrollLeft : 0, flowTop = oldFlow ? oldFlow.scrollTop : 0;
   view.replaceChildren(...[content].flat());
   const newFlow = view.querySelector('.flow-scroll');
-  if (newFlow) newFlow.scrollLeft = flowLeft;
+  if (newFlow) { newFlow.scrollLeft = flowLeft; newFlow.scrollTop = flowTop; } else flowFull = false;
+  document.documentElement.classList.toggle('flow-open', flowFull);
   view.classList.toggle('enter', viewKey !== lastView);
   lastView = viewKey;
   if (flashId) { const id = flashId; setTimeout(() => { if (flashId === id) flashId = null; }, 50); }
@@ -3359,6 +3694,7 @@ function render() {
 
 // Keyboard: "/" to search, "n" for quick add.
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && flowFull && !document.getElementById('dlg').open && !e.target.closest('input, textarea, select')) { flowFull = false; render(); return; }
   if (e.target.closest('input, textarea, select') || document.getElementById('dlg').open || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === '/') { e.preventDefault(); document.getElementById('search').focus(); }
   else if (e.key === 'n') { e.preventDefault(); openQuickAdd(); }
@@ -3376,20 +3712,22 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) catc
 setInterval(() => { if (todayKey() !== currentDay) { currentDay = todayKey(); render(); } }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && todayKey() !== currentDay) { currentDay = todayKey(); render(); } });
 
-document.getElementById('logo').append(icon('check'));
+for (const l of document.querySelectorAll('.logo')) l.append(icon('check'));
 document.getElementById('searchBox').prepend(icon('search'));
 document.getElementById('quickAddBtn').append(icon('plus'));
 document.getElementById('syncBtn').append(icon('sync'));
 document.getElementById('syncBtn').addEventListener('click', () => googleSync(true));
 if (googleClientId() && gs.connected) loadGis().catch(() => {}); // preload so the sign-in popup opens straight from a click
 document.getElementById('cloudBtn').append(icon('cloud'));
-document.getElementById('cloudBtn').addEventListener('click', async () => {
+document.getElementById('cloudBtn').addEventListener('click', cloudClick);
+async function cloudClick() {
   if (cloudNeedsSignIn()) { cloudSignInAgain(); return; }
   if (!cloudOn()) { goTab('backup'); return; }
   toast((await cloudSync()) ? 'Everything is saved in the cloud' : cs.lastError || 'Not saved yet');
-});
+}
 document.getElementById('dlgClose').append(icon('close'));
 applyTheme();
+applySide();
 render();
 cloudSync();
 restoreCloud();
