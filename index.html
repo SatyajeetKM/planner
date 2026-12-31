@@ -1007,6 +1007,11 @@ function renderTabs() {
 function renderBanner() {
   const box = document.getElementById('banner');
   box.replaceChildren();
+  if (cloudNeedsSignIn() && ui.tab !== 'backup') { // the Backup tab has its own button
+    const btn = el('button', { class: 'btn small primary', onclick: async () => { btn.disabled = true; await cloudSignInAgain(); btn.disabled = false; } }, 'Sign in');
+    box.append(el('div', { class: 'banner' }, el('span', {}, 'You were signed out of the cloud. Changes are only on this device until you sign in.'), btn));
+    return;
+  }
   const items = COLLECTIONS.flatMap(c => Object.values(state[c]));
   if (!items.length) return;
   if (ui.bannerSnoozedUntil && todayKey() < ui.bannerSnoozedUntil) return;
@@ -2155,7 +2160,7 @@ const CLOUD_META_KEY = 'planner.cloud.v1';
 const CLOUD_POLL_MS = 20000; // costs one read while nothing has changed; the free plan has 50,000 a day
 const CLOUD_MAX_ITEM = 900000; // Firestore documents can hold 1 MiB
 function loadCloud() {
-  const d = { email: '', userId: null, signedIn: false, cursor: 0, base: {}, lastSyncAt: null, lastError: null };
+  const d = { email: '', userId: null, signedIn: false, signedOut: false, cursor: 0, base: {}, lastSyncAt: null, lastError: null };
   try { return { ...d, ...(JSON.parse(localStorage.getItem(CLOUD_META_KEY)) || {}) }; } catch { return d; }
 }
 let cs = loadCloud();
@@ -2164,6 +2169,9 @@ function saveCloud() {
   catch (e) { console.error(e); throw new Error('This browser\'s storage is full, so cloud saving stopped.'); }
 }
 const cloudOn = () => !!(CLOUD_CONFIG && cs.signedIn);
+// The sign-in was lost, as opposed to never made or ended with the Sign out button (signedOut).
+let cloudRestoring = false;
+const cloudNeedsSignIn = () => !!(CLOUD_CONFIG && cs.userId && !cs.signedIn && !cs.signedOut && !cloudRestoring);
 let cRun = null, cTimer = null, cPending = false;
 const cloudFresh = new Map(); // items another device just made: give that device time to send them to Google first
 const waitForOtherDevice = t => !!t && !t.googleId && Date.now() - (cloudFresh.get(t.id) || 0) < 2 * 60000;
@@ -2199,7 +2207,10 @@ async function cloudCall(fn) {
     if (code === 'permission-denied') throw cloudError(`The database did not allow ${cs.email}. Check that this email is the one in the Firestore rules.`, 'cloud');
     if (code === 'not-found') throw cloudError('The Firestore database does not exist yet. Create it in the Firebase console.', 'cloud');
     if (code === 'resource-exhausted') throw cloudError('Today\'s free cloud limit is used up. Your changes are kept on this device and upload after the limit resets.', 'cloud');
-    if (code === 'unauthenticated' || code.startsWith('auth/')) throw signedOutError();
+    if (code === 'unauthenticated' || code.startsWith('auth/')) { // Firebase drops the user itself when the sign-in is really over
+      if (!fb.au.currentUser) throw signedOutError();
+      throw cloudError('Google could not confirm your sign-in just now. Your changes are kept on this device and will be tried again.', 'cloud');
+    }
     throw cloudError(`The cloud database had a problem: ${e.message}`, 'cloud');
   } finally { clearTimeout(timer); }
 }
@@ -2382,6 +2393,21 @@ setInterval(() => { if (!document.hidden) cloudSync(); }, CLOUD_POLL_MS);
 window.addEventListener('online', () => cloudSync());
 
 /* Signing in and out */
+// Firebase remembers the sign-in on this device. If only our own note of it was lost, pick it up again without asking.
+async function restoreCloud() {
+  if (!CLOUD_CONFIG || !cs.userId || cs.signedIn || cs.signedOut) return;
+  cloudRestoring = true; renderBanner();
+  try {
+    await loadFirebase();
+    if (!cs.signedIn && fb.au.currentUser && cloudUserId(fb.au.currentUser) === cs.userId) { cs.signedIn = true; cs.lastError = null; saveCloud(); }
+  } catch (e) { console.warn(e); }
+  cloudRestoring = false;
+  if (cloudOn()) cloudSync();
+  renderSoon();
+}
+async function cloudSignInAgain() {
+  try { await cloudSignIn(); } catch (e) { toast(e.message); }
+}
 const SIGN_IN_ERRORS = {
   'auth/popup-closed-by-user': 'The Google window was closed before you finished.', 'auth/cancelled-popup-request': 'The Google window was closed before you finished.',
   'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups for this page and try again.',
@@ -2392,7 +2418,7 @@ const SIGN_IN_ERRORS = {
 async function cloudSignIn() {
   if (!fb) await loadFirebase(); // normally loaded already, so the Google window opens straight from the click
   const provider = new fb.auth.GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
+  provider.setCustomParameters(cs.userId && cs.email ? { login_hint: cs.email } : { prompt: 'select_account' });
   let r;
   try { r = await fb.auth.signInWithPopup(fb.au, provider); }
   catch (e) { throw new Error(SIGN_IN_ERRORS[e.code] || `Google sign-in failed: ${e.message}`); }
@@ -2405,7 +2431,7 @@ async function cloudSignedIn(user) {
     if (hasData) exportFile(); // a safety copy before the first upload
     cs.base = {}; cs.cursor = 0; state.purges = {};
   }
-  cs.userId = project; cs.email = user.email || ''; cs.signedIn = true; cs.lastError = null;
+  cs.userId = project; cs.email = user.email || ''; cs.signedIn = true; cs.signedOut = false; cs.lastError = null;
   persistState(); saveCloud();
   const ok = await cloudSync();
   render();
@@ -2420,7 +2446,7 @@ async function cloudSignOut(wipe) {
   await withCloudLock(async () => {
     if (fb) await fb.au.signOut();
     else indexedDB.deleteDatabase('firebaseLocalStorageDb'); // Firebase did not load (offline), so clear its saved sign-in directly
-    cs.signedIn = false; cs.lastError = null;
+    cs.signedIn = false; cs.signedOut = true; cs.lastError = null;
     if (wipe) {
       cs.base = {}; cs.cursor = 0; cs.userId = null; cs.email = ''; cs.lastSyncAt = null;
       clearToken(); gs.connected = false; gs.account = ''; saveGoogle();
@@ -2449,6 +2475,7 @@ function renderCloudBtn() {
 }
 function showCloudStatus() {
   renderCloudBtn();
+  renderBanner();
   const s = cloudStatus(), p = document.getElementById('cloudStatus');
   if (p && s) { p.textContent = s[1]; p.style.color = s[0] === 'bad' ? 'var(--danger)' : ''; }
   if (p && !cloudOn()) renderSoon();
@@ -2480,8 +2507,9 @@ function cloudCard() {
 /* ---------- Google Calendar and Google Tasks sync ----------
    Runs fully in the browser with Google Identity Services (no server, no secret).
    The OAuth client ID is not a secret. The access token lasts about an hour and is kept in this browser until then, so
-   reopening the planner can sync at once. Google gives browser-only apps no way to renew it without a tap, so with automatic
-   sync on, the first tap after it runs out asks for a new one.
+   reopening the planner can sync at once. Google renews it only through a window. With automatic sync on, the planner opens
+   that window by itself when you open the planner, which works if pop-ups are allowed for this page. Otherwise, and when the
+   hour runs out later, the first tap does it.
    Tasks: Inbox <-> your default Google Tasks list, Personal and Work <-> lists the planner creates.
    Your other Google Tasks lists sync too: their tasks land in Inbox (or in Work/Personal if the list has that name)
    and always stay in their own Google list, whichever planner section you sort them into.
@@ -2498,7 +2526,7 @@ const GOOGLE_SCOPES = 'https://www.googleapis.com/auth/calendar.events https://w
 const GOOGLE_CAL_LIST_SCOPE = 'https://www.googleapis.com/auth/calendar.calendarlist.readonly';
 const G_LIST_TITLES = { personal: 'Personal (Planner)', work: 'Work (Planner)' };
 function loadGoogle() {
-  const d = { clientId: '', connected: false, auto: true, account: '', calendar: true, tasks: true, lists: {}, extraLists: {}, calendars: {}, calListAllowed: null, lastSyncAt: null, lastError: null };
+  const d = { clientId: '', connected: false, auto: true, account: '', calendar: true, tasks: true, lists: {}, extraLists: {}, calendars: {}, calListAllowed: null, lastSyncAt: null, lastError: null, openFails: 0 };
   try { return { ...d, ...(JSON.parse(localStorage.getItem(GOOGLE_KEY)) || {}) }; } catch { return d; }
 }
 let gs = loadGoogle();
@@ -2543,7 +2571,8 @@ async function getGoogleToken(interactive) {
       },
       error_callback: e => fail(new Error(e && e.type === 'popup_closed' ? 'Sign-in window was closed.' : 'Google sign-in failed or the popup was blocked.')),
     });
-    client.requestAccessToken({ prompt: gs.connected ? '' : 'consent', ...(gs.connected && gs.account ? { login_hint: gs.account } : {}) });
+    const account = gs.account || cs.email; // so Google does not ask which account to use
+    client.requestAccessToken({ prompt: interactive === 'open' ? 'none' : gs.connected ? '' : 'consent', ...(gs.connected && account ? { login_hint: account } : {}) });
   });
 }
 async function gfetch(method, url, body, headers) {
@@ -2852,12 +2881,12 @@ async function syncCalendar(stats) {
 // Is there something here that Google does not have yet?
 const googlePending = () => (gs.tasks && allTasks().some(t => (t.googleId ? localChanged(t) : isVisible(t))))
   || (gs.calendar && allEvents().some(e => !e.googleCalendarId && (e.googleId ? localChanged(e) : !e.deletedAt)));
-// how: true = you pressed sync, 'tap' = automatic, may open the Google window, false = automatic, never opens it.
+// how: true = you pressed sync, 'tap' = automatic, may open the Google window, 'open' = the same without a tap and without questions, false = automatic, never opens it.
 async function googleSync(how) {
   if (gSyncing) return;
   if (!googleClientId() || !(gs.calendar || gs.tasks)) return;
   try { if (!(await getGoogleToken(how))) return; }
-  catch (e) { gs.lastError = e.message; saveGoogle(); if (how) toast(how === 'tap' ? 'Automatic sync could not sign in to Google. Press the sync button to try again.' : e.message); renderSoon(); return; }
+  catch (e) { if (how === 'open') return; gs.lastError = e.message; saveGoogle(); if (how) toast(how === 'tap' ? 'Automatic sync could not sign in to Google. Press the sync button to try again.' : e.message); renderSoon(); return; }
   if (gSyncing) return; // another sync started while signing in
   gSyncing = true; renderSyncBtn();
   // One tab at a time, or two tabs would both send the same new task.
@@ -2893,8 +2922,19 @@ function autoGoogleSync() { if (gs.connected && gs.auto && !document.hidden && h
 setInterval(autoGoogleSync, GOOGLE_POLL_MS);
 // Google only opens its sign-in window from a tap, so when the hour is over the next tap anywhere renews it.
 let gTapFailed = false; // do not keep asking if that window was closed or blocked
+// When the planner opens, try without a tap. Stop after 3 blocked tries in a row, so the browser does not show its notice every time.
+const GOOGLE_OPEN_TRIES = 3;
+let gOpening = false;
+async function openGoogleSync() {
+  if (!googleClientId() || !gs.connected || !gs.auto || hasToken() || document.hidden || navigator.onLine === false || gs.openFails >= GOOGLE_OPEN_TRIES) return;
+  gOpening = true;
+  const giveUp = setTimeout(() => { gOpening = false; }, 15000); // never keep the tap below waiting on a stuck window
+  try { await loadGis(); await googleSync('open'); } catch (e) { console.warn(e); }
+  clearTimeout(giveUp); gOpening = false;
+  gs.openFails = hasToken() ? 0 : gs.openFails + 1; saveGoogle();
+}
 document.addEventListener('click', async e => {
-  if (gTapFailed || gSyncing || !gs.connected || !gs.auto || !e.isTrusted || !(window.google && google.accounts && google.accounts.oauth2) || navigator.onLine === false || hasToken()) return;
+  if (gTapFailed || gOpening || gSyncing || !gs.connected || !gs.auto || !e.isTrusted || !(window.google && google.accounts && google.accounts.oauth2) || navigator.onLine === false || hasToken()) return;
   if (ui.tab === 'backup' || !e.target.closest || e.target.closest('#syncBtn, #cloudBtn, a[href]')) return; // these open their own windows
   gTapFailed = true; // until it works
   await googleSync('tap');
@@ -2909,7 +2949,7 @@ function renderSyncBtn() {
 function googleCard() {
   const idInput = el('input', { type: 'text', value: gs.clientId, placeholder: '1234567890-abc.apps.googleusercontent.com', style: 'width:100%' });
   const box = (key, label) => el('label', { class: 'row' }, el('input', { type: 'checkbox', checked: gs[key],
-    onchange: e => { gs[key] = e.target.checked; saveGoogle(); if (key === 'auto') autoGoogleSync(); } }), label);
+    onchange: e => { gs[key] = e.target.checked; if (key === 'auto') gs.openFails = 0; saveGoogle(); if (key === 'auto') autoGoogleSync(); } }), label);
   const status = gs.lastError ? el('p', { class: 'small', style: 'color:var(--danger)' }, `Last problem: ${gs.lastError}`)
     : gs.lastSyncAt ? el('p', { class: 'small muted' }, `Last synced ${new Date(gs.lastSyncAt).toLocaleString()}.${!gs.auto ? '' : hasToken() ? ' Syncs by itself while the planner is open.' : ' The next tap outside this page signs in again and syncs.'}`) : null;
   return el('div', { class: 'card' },
@@ -2924,8 +2964,10 @@ function googleCard() {
       'Voice tasks: ask your assistant to add an event called "Task call the bank" to your main Google Calendar. It becomes a task in Inbox, due on the day of the event. ',
       'The event stays in Google Calendar. Repeating events and meetings with other people stay events.'),
     el('p', { class: 'muted small' },
-      'Automatic sync runs when you open the planner and every minute while it is on screen. Google asks for a new sign-in about once an hour, ',
-      'so your first tap after that may open a Google window for a moment.'),
+      'Automatic sync runs when you open the planner and every minute while it is on screen. Google wants the sign-in renewed about once an hour. ',
+      'Allow pop-ups for this page and the planner does that by itself when you open it: a Google window opens and closes. Otherwise your first tap does it.'),
+    gs.connected && gs.auto && gs.openFails >= GOOGLE_OPEN_TRIES ? el('p', { class: 'small', style: 'color:var(--stuck)' },
+      'The browser blocked the automatic sign-in, so it now waits for your first tap. After allowing pop-ups for this page, switch "Sync automatically" off and on to try again.') : null,
     gs.connected && gs.calendar && gs.calListAllowed === false ? el('p', { class: 'small', style: 'color:var(--stuck)' },
       'Only your main calendar is showing. To see the others, press Disconnect, connect again and allow access to your list of calendars.') : null,
     field('OAuth client ID (from Google Cloud, not a secret)', idInput),
@@ -3055,6 +3097,7 @@ document.getElementById('syncBtn').addEventListener('click', () => googleSync(tr
 if (googleClientId() && gs.connected) loadGis().catch(() => {}); // preload so the sign-in popup opens straight from a click
 document.getElementById('cloudBtn').append(icon('cloud'));
 document.getElementById('cloudBtn').addEventListener('click', async () => {
+  if (cloudNeedsSignIn()) { cloudSignInAgain(); return; }
   if (!cloudOn()) { goTab('backup'); return; }
   toast((await cloudSync()) ? 'Everything is saved in the cloud' : cs.lastError || 'Not saved yet');
 });
@@ -3062,7 +3105,9 @@ document.getElementById('dlgClose').append(icon('close'));
 applyTheme();
 render();
 cloudSync();
+restoreCloud();
 autoGoogleSync();
+openGoogleSync();
 </script>
 </body>
 </html>
