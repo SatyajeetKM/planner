@@ -22,6 +22,12 @@ Problems, experiments, solutions and decisions are saved like everything else. A
 
 Most of the review is worked out from the tasks each time. Three things are noted on a task when they happen, by `trackTask()` in `index.html` and its copy in `connector/src/tasks.js`: due dates moved to a later day, what the task waited for, and since when it is stuck. Your notes, chosen priorities and the numbers on the day you finish a review are saved as one item for each week. A task that is due today or later never counts as forgotten just because nobody touched it.
 
+## Automations
+
+Rules are saved in `rulesById` and are off until you switch them on. They run in the browser while the planner is open, and with cloud saving on only right after a sync. A rule looks at the state of a task, not at clicks, and handles each reason once: `seen` holds what it has handled, so undoing a change does not bring it back. Tasks that a rule adds get an id made from the rule and the date or task, so two devices make the same task. Rules never delete.
+
+**Plan my day** and **Turn notes into tasks** also work in the browser with fixed rules. The planner contacts no AI service: it can write a question for you to copy into an AI, and reads the answer you paste back.
+
 ## Claude connector
 
 [`connector/`](connector/) is an optional service that lets Claude read, add, change and move tasks. Its [README](connector/README.md) covers setup, how it is protected and how to switch it off.
