@@ -213,6 +213,7 @@ test('all details can be read and edited, and very long notes are never cut', as
   assert.equal((await call(me.access_token, 'get_task', { id: 'a' })).data.notes, 'private notes');
   await call(me.access_token, 'update_task', { id: 'a', notes: 'private notes\nmore', blocked_by: 'bank', waiting_on: 'Sam', follow_up_date: '2027-01-05' });
   const t = (await stored('a')).task; assert.deepEqual([t.notes, t.blockedBy, t.waitingOn, t.followUpDate], ['private notes\nmore', 'bank', 'Sam', '2027-01-05']);
+  assert.deepEqual(t.waits, [{ for: 'Sam', since: new Date().toISOString().slice(0, 10) }]); // for the weekly review
   await put('tasksById', 'long', task('long', { notes: 'n'.repeat(20001), deletedAt: null }));
   assert.equal((await call(me.access_token, 'get_task', { id: 'long' })).data.notes_cut, true);
   assert.ok((await call(me.access_token, 'update_task', { id: 'long', notes: 'x' })).error);
@@ -270,4 +271,9 @@ test('when Google ends the sign-in, Claude is told to reconnect and no details l
   refreshDown = true;
   const r = await call(me.access_token, 'list_tasks'); refreshDown = false;
   assert.ok(r.error); assert.match(r.text, /connect the planner connector again/); assert.ok(!r.text.includes('secret-detail'));
+});
+
+test('the copy of trackTask is the same as on the website', () => {
+  const cut = path => { const src = readFileSync(new URL(path, import.meta.url), 'utf8'), at = src.indexOf('function trackTask('); return src.slice(at, src.indexOf('\n}', at) + 2); };
+  assert.ok(cut('../../index.html').length > 500); assert.equal(cut('../src/tasks.js'), cut('../../index.html'));
 });

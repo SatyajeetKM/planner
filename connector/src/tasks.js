@@ -47,6 +47,28 @@ const nextSortOrder = (all, parentId, section) => {
   const last = siblings(all, parentId, section).at(-1);
   return last ? order(last) + 1 : 0;
 };
+// A copy of trackTask() on the website, where it is explained. Its day is in UTC here, because the server does not know the user's time zone.
+function trackTask(was, t, k, moves = true) {
+  if (t.status === 'stuck' && !t.stuckSince && (!was || was.status !== 'stuck')) t.stuckSince = k;
+  if (t.status !== 'stuck') delete t.stuckSince;
+  if (moves && was && was.dueDate && t.dueDate && was.dueDate !== t.dueDate && t.status !== 'done') {
+    const list = [...(t.dueMoves || [])], last = list.length && list[list.length - 1].on === k ? list.pop() : null, from = last ? last.from : was.dueDate; // several moves on one day are one
+    if (t.dueDate > from) list.push({ on: k, from, to: t.dueDate });
+    if (list.length) t.dueMoves = list.slice(-50); else delete t.dueMoves;
+  }
+  const what = (t.waitingOn || '').trim(), had = ((was && was.waitingOn) || '').trim(), waits = [...(t.waits || [])];
+  if (what !== had) {
+    const open = waits.length && !waits[waits.length - 1].until ? waits.pop() : had ? { for: had } : null;
+    // Only worded differently, or something else? The first keeps its start.
+    if (open && what && (what.toLowerCase().includes(had.toLowerCase()) || had.toLowerCase().includes(what.toLowerCase()) || open.since === k)) waits.push({ ...open, for: what });
+    else { if (open) waits.push({ ...open, until: k }); if (what) waits.push({ for: what, since: k }); }
+  }
+  const last = waits[waits.length - 1];
+  if (what && last && !last.until && (last.who || '') !== (t.waitingWho || '')) { const { who, ...rest } = last; waits[waits.length - 1] = t.waitingWho ? { ...rest, who: t.waitingWho } : rest; }
+  if (waits.length) t.waits = waits.slice(-50);
+  if (!what) delete t.waitingWho;
+  return t;
+}
 const find = (all, taskId) => {
   const t = all.get(taskId);
   if (!t || !visible(all, t)) throw new PlannerError('There is no task with that id. Use list_tasks to find the right one.');
@@ -120,6 +142,7 @@ export function updateTask(all, a, now = new Date().toISOString()) {
     t.section = a.section; t.sortOrder = nextSortOrder(all, null, a.section);
     changed.push(...descendants(all, t.id).map(d => ({ ...d, section: a.section, updatedAt: now })));
   }
+  trackTask(old, t, now.slice(0, 10));
   if (changed.length > MAX_SAVE) throw new PlannerError('This task has too many subtasks to move from here. Move it in the planner.');
   return { task: t, changed };
 }
